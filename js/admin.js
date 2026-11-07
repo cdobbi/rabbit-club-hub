@@ -26,15 +26,16 @@
     orphans.forEach((r) => todo.push(["var(--bad)", `Show report on hold: no sanction on file`, `${esc(r.club)} · ${App.fmtShort(r.date)} · results arrived ${App.fmtShort(r.receivedOn)}, points held until the sanction is entered`, "Enter sanction", "newsanction/" + r.id]));
     reqPaid.forEach((e) => todo.push(["var(--warn)", `Sanction request paid, ready to approve`, `${esc(e.club)} · ${esc(e.city)}, ${e.state} · ${App.fmtShort(e.date)} · ${App.money(App.total(e))}`, "Approve", "requests"]));
     if (reqUnpaid.length) todo.push(["var(--warn)", `${reqUnpaid.length} sanction request${reqUnpaid.length > 1 ? "s" : ""} waiting on payment`, reqUnpaid.map((e) => `${esc(e.club)} (${esc(e.source)})`).join(" · "), "View", "requests"]);
-    if (late.length) todo.push(["var(--warn)", `${late.length} show reports not in yet`, `Show secretaries get automatic reminders. Oldest: ${esc(late[0].club)} (${App.days(late[0].date, t)} days)`, "View", "sanctions"]);
+    if (late.length) todo.push(["var(--warn)", `${late.length} show reports not in yet`, `Oldest: ${esc(late[0].club)} (${App.days(late[0].date, t)} days) · demo reminders available`, "View", "sanctions"]);
     if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} exhibitors to match`, "Their points don't count toward a membership until they're matched", "Match", "match"]);
-    if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Reminders go out automatically: 30 days before, on expiry, and 30 days after", "View", "members"]);
+    if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
+    if (d.applications?.length) todo.push(["var(--warn)", `${d.applications.length} demo membership applications`, "Saved locally · payment and membership not confirmed", "Review", "applications"]);
 
     const recent = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
 
     return admin("admin", `
-<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Here's what needs you. Everything else is running on its own.</p>
+<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Your secretary workspace · demo actions are saved locally, not emailed.</p>
 <div class="grid g4" style="margin-bottom:20px">
  <div class="card"><div class="stat">${people}<small>members · ${d.households.length} memberships</small></div></div>
  <div class="card"><div class="stat">${soon.length}<small>renewals due in 60 days</small></div></div>
@@ -47,9 +48,10 @@
  </div>
  <div class="grid" style="align-content:start">
   <div class="card"><h2>Quick actions</h2>
-   <p><a class="btn block" data-go="addmember">+ Add member</a></p>
-   <p><a class="btn ghost block" data-go="newsanction">+ Enter a mailed-in sanction</a></p>
-   <p style="margin-bottom:0"><a class="btn ghost block" data-go="records">⬇ Records &amp; downloads</a></p>
+   <div class="quick-actions"><a class="btn sm" data-go="addmember">+ Add member</a>
+   <a class="btn sm ghost" data-go="newsanction">+ Enter sanction</a>
+   <a class="btn sm ghost" data-go="records">Records &amp; downloads</a>
+   <a class="btn sm ghost" data-go="applications">Demo applications</a></div>
   </div>
   <a class="card" data-go="records" style="color:inherit;text-decoration:none"><h2 style="margin-bottom:4px">Records check</h2>
    ${fails ? `<span class="chip bad">${fails} problem${fails > 1 ? "s" : ""}</span> ` : ""}${warns ? `<span class="chip warn">${warns} to review</span> ` : ""}<span class="chip ok">${checks.length - fails - warns} passed</span>
@@ -83,7 +85,8 @@ ${list.map((h) => `<tr class="click" data-go="m/${h.id}"><td><b>${esc(h.name)}</
     const pays = db().payments.filter((p) => p.householdId === h.id).sort((a, b) => (a.date < b.date ? 1 : -1));
     const ex = db().exhibitors.filter((x) => x.householdId === h.id);
     const renewing = App.ui.renewing === h.id;
-    const price = B.PLAN_PRICES[h.plan] || 0;
+    const plans = Object.keys(B.MEMBERSHIP_FEES.Domestic);
+    const published = plans.includes(h.plan);
     return admin("members", `
 <a data-go="members">← Members</a>
 <div class="row" style="margin:12px 0 20px;flex-wrap:wrap"><div><h1>${esc(h.name)}</h1><div>${App.statusChip(App.status(h))} <span class="chip">${esc(h.plan)}</span> <span class="chip">${h.expires ? "Expires " + App.fmt(h.expires) : "Lifetime"}</span></div></div>
@@ -92,12 +95,14 @@ ${list.map((h) => `<tr class="click" data-go="m/${h.id}"><td><b>${esc(h.name)}</
 <a data-act="placeholder">Change plan</a><a data-act="placeholder">Edit dates</a><a href="mailto:${esc(h.email)}">Email household</a>
 <a data-act="toggleActive" data-id="${h.id}" style="color:var(--bad)">${h.active ? "Deactivate" : "Reactivate"}</a></div></div></div></div>
 ${renewing ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><h2>Renew ${esc(h.name)}</h2>
- <div class="grid" style="grid-template-columns:repeat(4,1fr);align-items:end">
-  <div><label>Years</label><select id="rnYears"><option>1</option><option>2</option><option>3</option></select></div>
+ ${!published ? `<p class="note">"${esc(h.plan)}" is a legacy plan, not a published rate. Choose an eligible current plan explicitly; historical payments stay unchanged.</p>` : ""}
+ <div class="grid renewal-grid">
+  <div><label for="rnPlan">Plan</label><select id="rnPlan" onchange="App.renewQuote()">${!published ? '<option value="">Choose current plan</option>' : ""}${plans.map((p) => `<option ${p === h.plan ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+  <div><label for="rnYears">Years</label><select id="rnYears" onchange="App.renewQuote()"><option>1</option><option>3</option></select></div>
+  <div><label for="rnRegion">Fee schedule</label><select id="rnRegion" onchange="App.renewQuote()">${["Domestic", "Foreign"].map((r) => `<option ${r === (h.region || "Domestic") ? "selected" : ""}>${r}</option>`).join("")}</select></div>
   <div><label>Paid by</label><select id="rnMethod"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select></div>
   <div><label>Check # / reference</label><input id="rnRef" placeholder="#1234"></div>
-  <div><a class="btn ok" data-act="renew" data-id="${h.id}">Save · ${App.money(price)}/yr</a> <a onclick="App.ui.renewing=null;App.render()">Cancel</a></div>
- </div><p class="sub" style="margin:8px 0 0;font-size:13px">Adds the years to the current term and records the payment.</p></div>` : ""}
+ </div><div class="row" style="margin-top:12px"><b id="rnTotal">${published ? App.money(B.membershipFee(h.plan, 1, "renew", h.region || "Domestic")) : "Choose a plan for pricing"}</b><div><a class="btn ok" data-act="renew" data-id="${h.id}">Record renewal payment</a> <a onclick="App.ui.renewing=null;App.render()">Cancel</a></div></div><p class="sub" style="margin:8px 0 0;font-size:13px">Published renewal rate in USD. Adds the term and records payment in this demo only.</p></div>` : ""}
 ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
 <div class="grid g2">
  <div class="grid">
@@ -110,12 +115,24 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
 </div>`, { title: h.name });
   };
 
+  App.renewQuote = () => {
+    const plan = App.$("#rnPlan").value;
+    App.$("#rnTotal").textContent = plan ? App.money(B.membershipFee(plan, +App.$("#rnYears").value, "renew", App.$("#rnRegion").value)) : "Choose a plan for pricing";
+  };
   App.actions.renew = (el) => {
     const h = App.household(el.dataset.id);
     const years = +App.$("#rnYears").value, method = App.$("#rnMethod").value, ref = App.$("#rnRef").value.trim();
+    const plan = App.$("#rnPlan").value, region = App.$("#rnRegion").value;
+    if (!plan) return App.toast("Choose a published plan before recording a renewal.");
+    const err = B.membershipPeopleError(plan, h.people);
+    if (err) return App.toast(err);
+    const amount = B.membershipFee(plan, years, "renew", region);
     const base = h.expires < App.today() ? App.today() : h.expires;
     h.expires = App.addYears(base, years);
-    B.addPayment(App.db, { date: App.today(), kind: "Membership", householdId: h.id, amount: (B.PLAN_PRICES[h.plan] || 0) * years, method, ref, note: h.plan + " renewal · " + years + " yr" });
+    h.plan = plan;
+    h.region = region;
+    h.active = true;
+    B.addPayment(App.db, { date: App.today(), kind: "Membership", householdId: h.id, amount, method, ref, note: h.plan + " renewal · " + years + " yr · " + region });
     App.audit("Membership renewed", `${h.name} · ${years} yr · through ${App.fmt(h.expires)} · ${method} ${ref}`);
     App.ui.renewing = null;
     App.toast("Renewed through " + App.fmt(h.expires));
@@ -130,9 +147,9 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
 
   /* ---------- Add member ---------- */
   V.addmember = () => {
-    const nm = App.ui.nm || (App.ui.nm = { plan: "Individual", years: 1, people: [["", "Adult"]], email: "", phone: "", address: "", state: "", method: "Check", ref: "", err: "" });
-    const plans = Object.keys(B.PLAN_PRICES);
-    const multi = ["Family", "Partnership"].includes(nm.plan);
+    const nm = App.ui.nm || (App.ui.nm = { plan: "Individual", years: 1, region: "Domestic", people: [["", "Adult"]], email: "", phone: "", address: "", state: "", method: "Check", ref: "", err: "" });
+    const plans = Object.keys(B.MEMBERSHIP_FEES.Domestic);
+    const multi = ["Family", "Husband/Wife"].includes(nm.plan);
     const bind = (k) => `oninput="App.ui.nm.${k}=this.value"`;
     return admin("members", `
 <a data-go="members">← Members</a><h1 style="margin-top:12px">Add member</h1><p class="sub">For applications that came in by mail, email, or at a show.</p>
@@ -140,7 +157,8 @@ ${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
 <div class="grid g11">
  <div class="card"><h2>Membership</h2>
   <div class="grid g11"><div class="field"><label>Plan</label><select onchange="App.ui.nm.plan=this.value;App.render()">${plans.map((p) => `<option ${nm.plan === p ? "selected" : ""}>${p}</option>`).join("")}</select></div>
-  <div class="field"><label>Years</label><select onchange="App.ui.nm.years=+this.value">${[1, 2, 3].map((y) => `<option ${nm.years === y ? "selected" : ""}>${y}</option>`).join("")}</select></div></div>
+  <div class="field"><label>Years</label><select onchange="App.ui.nm.years=+this.value;App.render()">${[1, 3].map((y) => `<option ${nm.years === y ? "selected" : ""}>${y}</option>`).join("")}</select></div></div>
+  <div class="field"><label>Fee schedule</label><select onchange="App.ui.nm.region=this.value;App.render()">${["Domestic", "Foreign"].map((r) => `<option ${nm.region === r ? "selected" : ""}>${r}</option>`).join("")}</select></div>
   <label>People</label>
   ${nm.people.map((p, i) => `<div class="grid" style="grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px"><input placeholder="Full name" value="${esc(p[0])}" oninput="App.ui.nm.people[${i}][0]=this.value"><select onchange="App.ui.nm.people[${i}][1]=this.value"><option ${p[1] === "Adult" ? "selected" : ""}>Adult</option><option ${p[1] === "Youth" ? "selected" : ""}>Youth</option></select></div>`).join("")}
   ${multi ? `<a onclick="App.ui.nm.people.push(['','Adult']);App.render()">+ Add person</a>` : ""}
@@ -151,7 +169,7 @@ ${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
   <div class="field"><label>Mailing address</label><input value="${esc(nm.address)}" ${bind("address")}></div>
   <div class="grid g11"><div class="field"><label>Paid by</label><select onchange="App.ui.nm.method=this.value">${["Check", "PayPal", "Cash", "Money order", "Not paid yet"].map((m) => `<option ${nm.method === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
   <div class="field"><label>Check # / reference</label><input value="${esc(nm.ref)}" ${bind("ref")}></div></div>
-  <div class="row"><b>${App.money((B.PLAN_PRICES[nm.plan] || 0) * (nm.plan === "Life" ? 1 : nm.years))}</b><a class="btn" data-act="saveMember">Save member</a></div>
+  <div class="row"><b>${App.money(B.membershipFee(nm.plan, nm.years, "new", nm.region))} USD · new</b><a class="btn" data-act="saveMember">Save member</a></div>
  </div>
 </div>`, { title: "Add member" });
   };
@@ -161,13 +179,14 @@ ${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
     const people = nm.people.filter((p) => p[0].trim());
     if (!people.length) { nm.err = "Add at least one person's name."; return App.render(); }
     if (!/^\S+@\S+\.\S+$/.test(nm.email)) { nm.err = "Enter a valid email address."; return App.render(); }
+    const err = B.membershipPeopleError(nm.plan, people.map(([name, division]) => ({ name, division })));
+    if (err) { nm.err = err; return App.render(); }
+    const amount = B.membershipFee(nm.plan, nm.years, "new", nm.region);
     const id = B.nextId(d, "H");
     const last = people[0][0].trim().split(/\s+/).pop();
-    const lifetime = nm.plan === "Life" || nm.plan === "Complimentary";
-    const expires = lifetime ? null : App.addYears(App.db.club.pointsYear + 1 + "-06-30", nm.years - 1);
-    d.households.push({ id, name: people.length > 1 ? last + " household" : people[0][0].trim(), plan: nm.plan, joined: App.today(), expires, email: nm.email.trim(), phone: nm.phone.trim(), address: nm.address.trim(), state: nm.state.trim(), notes: "", active: true,
+    const expires = App.addYears(App.db.club.pointsYear + 1 + "-06-30", nm.years - 1);
+    d.households.push({ id, name: people.length > 1 ? last + " household" : people[0][0].trim(), plan: nm.plan, region: nm.region, joined: App.today(), expires, email: nm.email.trim(), phone: nm.phone.trim(), address: nm.address.trim(), state: nm.state.trim(), notes: "", active: true,
       people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0].trim(), division: p[1], dob: "" })) });
-    const amount = (B.PLAN_PRICES[nm.plan] || 0) * (nm.plan === "Life" ? 1 : nm.years);
     if (nm.method !== "Not paid yet" && amount > 0) B.addPayment(d, { date: App.today(), kind: "Membership", householdId: id, amount, method: nm.method, ref: nm.ref.trim(), note: nm.plan + " membership" });
     App.audit("Member added", `${people.map((p) => p[0]).join(", ")} · ${nm.plan}${expires ? " through " + App.fmt(expires) : ""}`);
     App.ui.nm = null;
@@ -493,7 +512,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
   <p class="sub" style="font-size:13px;margin:0 0 10px">Youth is free when an Open show is sanctioned the same day. Changes apply to new sanctions only; numbers already issued keep their prefix.</p>
   <a class="btn" data-act="saveSettings">Save</a>
  </div>
- <div class="card"><h2>Membership plans</h2><table><tbody>${Object.entries(B.PLAN_PRICES).map(([p, v]) => `<tr><td>${p}</td><td style="text-align:right">${v ? App.money(v) + (p === "Life" ? " once" : "/yr") : "free"}</td></tr>`).join("")}</tbody></table></div>
+ <div class="card scroll sheet"><h2>Published membership fees (USD)</h2><p class="sub" style="font-size:13px"><a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA fee source</a> · New / renewal. Historical payments are not repriced. Life and Complimentary remain legacy records, not priced offers.</p>${Object.entries(B.MEMBERSHIP_FEES).map(([region, plans]) => `<h3>${region}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${p}</td><td>$${fees[0]} / $${fees[1]}</td><td>$${fees[2]} / $${fees[3]}</td></tr>`).join("")}</tbody></table>`).join("")}</div>
  <div class="card"><h2>Payments</h2><div class="kv"><div>PayPal</div><div>${esc(c.secretary.paypal)}</div><div>Checks to</div><div>${esc(c.secretary.mail)}</div></div></div>
  <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">Everything you add in this demo is saved in this browser only. Reset puts the original fictional seed data back.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
 </div>`, { title: "Settings" });

@@ -12,7 +12,8 @@ a:hover{text-decoration:underline}
 header{background:var(--brand);color:#fff;padding:0 24px;display:flex;align-items:center;gap:24px;min-height:60px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;color:#fff}.logo span{background:#fff;color:var(--brand);border-radius:8px;padding:2px 8px;font-size:14px}
 .logo:hover{text-decoration:none}
-nav{display:flex;gap:4px;flex:1}nav a{color:#f5e6e1;padding:8px 14px;border-radius:8px}nav a.on,nav a:hover{background:rgba(255,255,255,.15);color:#fff;text-decoration:none}
+nav{display:flex;gap:12px;flex:1;align-items:center}nav a{color:#f5e6e1;padding:16px 0;border-bottom:2px solid transparent;font-size:14px;white-space:nowrap}nav a.on,nav a:hover{border-color:#fff;color:#fff;text-decoration:none}
+.nav-toggle{display:none;border:1px solid #ffffff80;background:transparent;color:#fff;padding:7px 10px;border-radius:4px;font:inherit;cursor:pointer}
 .who{display:flex;align-items:center;gap:12px;font-size:14px}.who a{color:#fff}
 .avatar{width:32px;height:32px;border-radius:50%;background:#fff;color:var(--brand);display:grid;place-items:center;font-weight:700;flex:none}
 main{max-width:1100px;margin:0 auto;padding:28px 24px 40px}
@@ -37,7 +38,7 @@ input,select,textarea{font:inherit;padding:9px 12px;border:1px solid var(--line)
 input:focus,select:focus,textarea:focus{outline:2px solid #e8c7bd;border-color:var(--brand2)}
 label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
 .field{margin-bottom:12px}
-.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}.tabs a{padding:6px 14px;border-radius:999px;background:var(--chip);color:var(--ink);font-size:14px;text-decoration:none}.tabs a.on{background:var(--ink);color:#fff}
+.tabs{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}.tabs a{padding:5px 0;border-bottom:2px solid transparent;color:var(--muted);font-size:14px;text-decoration:none}.tabs a.on{border-color:var(--brand);color:var(--brand);font-weight:600}
 .person{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.person:first-of-type{border-top:0}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:14px}.kv>div:nth-child(odd){color:var(--muted)}
@@ -55,6 +56,74 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .menu.open .pop{display:block}.pop a{display:block;padding:10px 14px;color:var(--ink)}.pop a:hover{background:var(--chip);text-decoration:none}
 .login{max-width:420px;margin:40px auto}
 .scroll{overflow-x:auto}
+.tile-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{padding:12px;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.tile h2{font-size:15px;line-height:1.35;margin:8px 0 3px}
+.tile p{margin:3px 0 6px;color:var(--muted)}
+.tile[hidden]{display:none}
+.section-heading{margin-bottom:8px}.section-heading h2{margin:0}
+.sheet{border-radius:6px}.sheet th{background:var(--chip)}
+.sheet th,.sheet td{padding:6px 10px;border-right:1px solid var(--line);font-size:13px}
+.sheet tbody tr:nth-child(even){background:#faf8f5}
+.sheet tbody tr:hover{background:#fbf0eb}
+.sheet td:last-child{font-variant-numeric:tabular-nums}
+.compact{padding-top:18px;padding-bottom:20px}
+.compact .card{padding:12px;border-radius:8px}
+.compact .grid{gap:12px}.compact h1{font-size:25px}.compact h2{font-size:16px;margin-bottom:8px}
+.compact .sub{margin-bottom:12px;font-size:14px}
+.compact .stat{font-size:25px}.compact .stat small{font-size:12px}
+.compact .person{padding:6px 0;font-size:13px}
+.compact th,.compact td{padding:6px 8px;font-size:13px}
+.compact .todo{gap:10px;padding:8px 0;font-size:13px}
+.compact .todo small{font-size:12px;line-height:1.4}
+.quick-actions{display:flex;gap:8px;flex-wrap:wrap}
+.admin-page .g2{align-items:start;grid-template-columns:1.6fr 1fr}
+.admin-page .kv{grid-template-columns:48px minmax(0,1fr);font-size:13px}
+.me-page{padding-bottom:12px}
+.me-page>.grid{gap:10px}.me-page .member-summary,.me-page .member-community{gap:12px}
+.me-page .g11{grid-template-columns:1fr 1fr}
+.me-page .member-community{grid-template-columns:1fr 1.5fr}
+.home-page .hero{padding:22px;margin-bottom:16px}.home-page .hero h1{font-size:27px}
+.home-page .big{padding:14px}.home-page .big .ic{font-size:20px}
+.join-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.join-page{padding-top:12px;padding-bottom:12px}
+.join-body{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.join-person{display:grid;grid-template-columns:minmax(0,1fr) 90px 135px 24px;gap:6px;margin-bottom:4px}
+.headings{font-size:12px;color:var(--muted)}
+.contact-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.join-page .contact-grid{gap:10px}
+.contact-grid>div:nth-child(4){grid-column:1/-1}
+.compact .eligibility{font-size:13px;margin-bottom:8px}
+.join-page input,.join-page select{padding:6px 8px;font-size:14px;border-radius:6px;min-width:0}
+.remove-person{background:none;border:0;color:var(--bad);font-size:20px;cursor:pointer}
+.payment-info{font-size:14px;overflow-wrap:anywhere}
+.renewal-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+@media(max-width:1100px){
+ header{gap:14px;padding:10px 16px;flex-wrap:wrap}
+ .nav-toggle{display:block;margin-left:auto}
+ header nav{display:none;order:4;flex:0 0 100%;white-space:normal;overflow:visible}
+ header.nav-open nav{display:flex;flex-wrap:wrap}
+ header nav a{padding:8px 0}
+ .who{margin-left:0}
+ .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .tile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .join-options{grid-template-columns:1fr 1fr}
+ .join-body,.me-page .g11,.me-page .member-community{grid-template-columns:1fr}
+ .admin-page .g2{grid-template-columns:1fr}
+ .join-person{grid-template-columns:minmax(0,1fr) 80px 125px 24px}
+}
+@media(max-width:480px){
+ .who{gap:8px;font-size:12px}
+ .tile-grid{gap:8px}.tile{padding:10px}
+ .join-person{grid-template-columns:minmax(0,1fr) 80px 24px}
+ .join-person input[type=date]{grid-column:1/3;grid-row:2}
+ .join-person .remove-person{grid-column:3;grid-row:1}
+ .join-person.headings{display:none}
+ .contact-grid{grid-template-columns:1fr}
+ .renewal-grid{grid-template-columns:1fr}
+}
 
 /* Member dashboard */
 .member-summary{display:grid;grid-template-columns:1fr 1.5fr;gap:16px}

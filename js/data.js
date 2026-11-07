@@ -2,7 +2,25 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const TODAY = "2026-11-07";
-  const PLAN_PRICES = { Family: 25, Individual: 15, Youth: 10, Partnership: 20, Life: 250, Complimentary: 0 };
+  const MEMBERSHIP_FEES = {
+    Domestic: { Individual: [15, 10, 30, 25], Youth: [11, 6, 20, 15], "Husband/Wife": [20, 15, 45, 40], Family: [30, 25, 75, 70] },
+    Foreign: { Individual: [25, 20, 55, 50], Youth: [20, 15, 45, 40], "Husband/Wife": [30, 25, 75, 70], Family: [40, 35, 95, 90] },
+  };
+  function membershipFee(plan, years, action, region) {
+    const fees = MEMBERSHIP_FEES[region]?.[plan];
+    if (!fees || ![1, 3].includes(years) || !["new", "renew"].includes(action)) throw new Error("Select a published membership plan, 1 or 3 years, new or renewal, and Domestic or Foreign.");
+    return fees[(years === 3 ? 2 : 0) + (action === "renew" ? 1 : 0)];
+  }
+  function membershipPeopleError(plan, people) {
+    const adults = people.filter((p) => p.division === "Adult").length;
+    const youth = people.filter((p) => p.division === "Youth").length;
+    if (people.some((p) => !p.name.trim() || !["Adult", "Youth"].includes(p.division))) return "Enter a name and division for each person.";
+    if (plan === "Individual" && (adults !== 1 || youth !== 0)) return "Individual covers one adult.";
+    if (plan === "Youth" && (youth !== 1 || adults !== 0)) return "Youth covers one youth.";
+    if (plan === "Husband/Wife" && (adults !== 2 || youth !== 0)) return "Husband/Wife covers two adults in the same household.";
+    if (plan === "Family" && (adults !== 2 || youth > 3)) return "Family covers two adults and up to three children.";
+    return "";
+  }
 
   function feeFor(club, event, show) {
     if (show.type === "Open") return club.fees.open;
@@ -97,7 +115,8 @@
     ];
     for (const [hid, date, method, ref] of memberPays) {
       const h = db.households.find((x) => x.id === hid);
-      addPayment(db, { date, kind: "Membership", householdId: hid, amount: PLAN_PRICES[h.plan], method, ref, note: h.plan + " membership" });
+      const historicalAmounts = { Family: 25, Individual: 15, Youth: 10, Partnership: 20, Life: 250 };
+      addPayment(db, { date, kind: "Membership", householdId: hid, amount: historicalAmounts[h.plan], method, ref, note: h.plan + " membership (historical sample)" });
     }
 
     const E = (o) => {
@@ -193,7 +212,7 @@
     return db;
   }
 
-  const api = { TODAY, PLAN_PRICES, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

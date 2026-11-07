@@ -70,15 +70,19 @@
   };
 
   const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  function navigation(items, on) {
+    return `<button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" data-act="toggleNav">☰ <span>Menu</span></button>
+<nav id="site-nav" aria-label="Main navigation">${items.map(([r, l]) => `<a href="#${r}" data-go="${r}" class="${on === r ? "on" : ""}" ${on === r ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
+  }
   function adminHeader(on) {
-    return `<a class="logo" data-go="admin"><span>${App.esc(App.db.club.abbr)}</span> Admin</a>
-<nav>${ADMIN_NAV.map(([r, l]) => `<a data-go="${r}" class="${on === r ? "on" : ""}">${l}</a>`).join("")}</nav>
+    return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span> Admin</a>
+${navigation(ADMIN_NAV, on)}
 <div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["results", "Results &amp; Standings"], ["events", "Shows"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
-    return `<a class="logo" data-go="home"><span>${App.esc(App.db.club.abbr)}</span> ${App.esc(App.db.club.name)}</a>
-<nav>${nav.map(([r, l]) => `<a data-go="${r}" class="${on === r ? "on" : ""}">${l}</a>`).join("")}</nav>
+    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
+    return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a>
+${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-go="admin" style="opacity:.85">Admin</a></div>`;
   }
 
@@ -88,6 +92,8 @@
     const view = App.views[name] || App.views.admin;
     const result = view(arg);
     const area = result.area;
+    App.$("#hdr").classList.remove("nav-open");
+    App.$("#app").className = ["admin", "me", "join", "results", "home"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#app").innerHTML = result.html;
     document.title = (result.title ? result.title + " · " : "") + App.db.club.abbr + " · Breed Club Hub (demo)";
@@ -103,6 +109,10 @@
   });
 
   App.actions = {
+    toggleNav(el) {
+      const open = App.$("#hdr").classList.toggle("nav-open");
+      el.setAttribute("aria-expanded", String(open));
+    },
     resetDemo() {
       if (!confirm("Reset all demo data back to the original seed? Anything you added in this browser will be erased.")) return;
       App.reset();
@@ -113,6 +123,13 @@
   };
 
   App.start = () => {
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && App.$("#hdr").classList.contains("nav-open")) {
+        const toggle = App.$(".nav-toggle");
+        App.actions.toggleNav(toggle);
+        toggle.focus();
+      }
+    });
     window.addEventListener("hashchange", App.render);
     App.render();
   };

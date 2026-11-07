@@ -1,6 +1,6 @@
 # Breed Club Hub (demo)
 
-A demo of a simpler portal for ARBA rabbit **breed clubs**: membership, sanctions, show reports, and audit-ready records. It's themed for the Rhinelander Rabbit Club of America (RRCA). **Every person, address, and record in it is fictional.**
+A demo of a simpler portal for ARBA rabbit **breed clubs**: membership, sanctions, show reports, and audit-ready records. It's themed for the Rhinelander Rabbit Club of America (RRCA). **Member accounts, shows, results, and financial records are fictional.** The separate Breeders page uses factual public listings from [RRCA's directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/), not private membership records. It is a snapshot, not a live feed; contact the club for listing updates.
 
 > A product of **HopNcode** and **Warren Ledger**. © 2026 All rights reserved.
 
@@ -28,10 +28,25 @@ npm test   # record-integrity tests (Node 18+)
 - **Settings**: sanction prefix and fees, plans, and demo reset.
 
 **Public & members**
-- Home, standings, upcoming shows, and report status.
-- **Request a sanction**: 5 steps with hover explanations; fits on one screen.
-- **Member account**: membership, points, shows, rabbits, household, and club business.
-- **Join**: a 3-step flow.
+- Compact home, spreadsheet-style sample standings, upcoming show tiles, and report status.
+- **Breeders**: searchable, compact tiles, only on the dedicated directory page.
+- Plain navigation links; smaller screens use a keyboard-accessible Menu disclosure. The RRCA logo opens the official club website.
+- **Request a sanction**: 5 steps with hover explanations; compact two-column layout on desktop. Smaller screens scroll naturally rather than clipping fields.
+- **Member account** and **Admin dashboard**: compact cards and tables for first-screen essentials.
+- **Join / Renew**: one page, with people, contact details, fee and payment preference together. Applications are saved locally for demo review, included in JSON backups, and linked from admin Quick actions. They do not activate membership, send email or collect payment. Use fictional data only.
+
+## Membership pricing
+
+Public Join/Renew, admin Add member, admin Renew, and Settings share the published [RRCA fee schedule](https://rhinelanderrabbits.com/join-the-rrca/) checked November 7, 2026. All amounts are USD. Only 1-year and 3-year terms are offered; the 3-year rate is not three times the annual fee.
+
+| Plan | Domestic 1 yr new / renew | Domestic 3 yr new / renew | Foreign 1 yr new / renew | Foreign 3 yr new / renew |
+|---|---|---|---|---|
+| Individual | $15 / $10 | $30 / $25 | $25 / $20 | $55 / $50 |
+| Youth | $11 / $6 | $20 / $15 | $20 / $15 | $45 / $40 |
+| Husband/Wife | $20 / $15 | $45 / $40 | $30 / $25 | $75 / $70 |
+| Family | $30 / $25 | $75 / $70 | $40 / $35 | $95 / $90 |
+
+Husband/Wife covers two adults in the same household. Family covers two adults and up to three children. Existing historical demo payments and legacy Life/Complimentary/Partnership records are preserved. A legacy Partnership renewal requires an explicit choice of an eligible published plan; unsupported plans never silently receive a zero fee.
 
 ## How sanctions work here
 
@@ -39,7 +54,7 @@ npm test   # record-integrity tests (Node 18+)
 2. They pay the breed club (Open $12; Youth $4, or free with an Open sanction the same day).
 3. The secretary confirms payment and approves. Each breed-club number is the club prefix plus the ARBA number (e.g. `RH` + `ZOA0601` = `RHZOA0601`).
 4. The show secretary is emailed the numbers.
-5. After the show, the area club's show secretary sends the show report (results) within 30 days. A report that arrives before its sanction is on file is held until the sanction is entered. Late show secretaries get reminders automatically (30 days after the show, then every 30 days), and admins can send one any time or remind every overdue secretary at once. Each reminder is logged on the show and in the audit log.
+5. After the show, the area club's show secretary sends the show report (results) within 30 days. A report that arrives before its sanction is on file is held until the sanction is entered. Admins can simulate a reminder individually or for every overdue secretary at once. Each reminder is logged on the show and in the audit log. Actual email delivery and scheduled reminders are not implemented.
 
 ## How points work
 
