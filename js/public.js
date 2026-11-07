@@ -50,43 +50,9 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 </tbody></table></div>`}`, "Shows");
   };
 
-  const BREEDERS = [
-    ["Claire and Chelsea Ballard", "", "Jonesboro", "AR", "ballardsbunns@hotmail.com"],
-    ["Beverly & Jessica Bailey", "", "Redwood Valley", "CA", "redwoodcolony@yahoo.com"],
-    ["John & Tacy Currey", "Currey Ranch", "Dixon", "CA", "CR.Rabbits@curreyranch.com"],
-    ["Lorena Ferchaud", "Rough and Ready Rhinelanders", "Rough and Ready", "CA", "lorena.ferchaud@gmail.com"],
-    ["Helen Ordway", "", "Bakersfield", "CA", "heordway@gmail.com"],
-    ["Jennifer Peterson", "FireStorm", "Dixon", "IL", "jenpeterson2025@gmail.com"],
-    ["Troy Richardson", "HammerDown Rabbitry", "Cambridge City", "IN", "troyrichardson42@gmail.com"],
-    ["Lily Hamilton", "Hamilton Rabbitry", "Crown Point", "IN", "hamiltonfarmcp@gmail.com"],
-    ["Luke Vickrey", "", "Markle", "IN", "outlaw-goats@gmail.com"],
-    ["Micah Lowe", "", "Farmersburg", "IN", "daniellelowe8@gmail.com"],
-    ["Freya Barnes", "BC Bunnies", "Paola", "KS", "bcbunniesks@gmail.com"],
-    ["Amy Gehlen/Melissa Morgan", "", "Bucyrus", "KS", "unbridledfarmsks@gmail.com"],
-    ["Bryah Stithem", "Pumpkin King Rabbitry", "Weskan", "KS", "michellestithem@gmail.com"],
-    ["Sarah Buckley", "", "Brunswick", "ME", "sarahsrabbits207@gmail.com"],
-    ["Pat & Charlotte Schmidt", "", "Spencer", "MA", "PLS1976@aol.com"],
-    ["Kristin Bolan", "", "Burt", "MI", "kristin.bolan@yahoo.com"],
-    ["Mary Pouttu", "Pouttu Farm", "Ortonville", "MI", "mpouttu64@yahoo.com"],
-    ["Evelyn Halsey", "", "Springport", "MI", "halseyrabbits@gmail.com"],
-    ["Gail Smith", "", "Sprakers", "NY", "rabbitbusness58@gmail.com"],
-    ["Paige Smith", "Narrow Gate Farm (Paige's Rhinelanders)", "Kernersville", "NC", "psfrog@msn.com"],
-    ["Jina, Earnest, Jillian, Owen, & Willow Kearns", "", "Kenton", "OH", "kearnsheritagefarm@gmail.com"],
-    ["Corrie and Seth David", "Beaver Creek Rabbitry", "Lisbon", "OH", "beavercreekrabbitry@yahoo.com"],
-    ["Tina Stephenson", "Toy Room", "Cincinnati", "OH", "christina.g.classen@gmail.com"],
-    ["Franny McCloskey", "", "Bucks County", "PA", "buckisyellow@gmail.com"],
-    ["Hidden Hollow Lops", "", "Gap", "PA", "hiddenhollowlopspa@gmail.com"],
-    ["Bailey Ledesma/Javier Perez", "", "Bedias", "TX", "bailey.ledesma@gmail.com"],
-    ["Robert, Christi, & Lily Dobbins", "Rhinelander Rabbitry", "Payson", "UT", "rhinelanderselect@gmail.com"],
-    ["Scott Rudolph", "", "Graham", "WA", "rabbitsnlabs@yahoo.com"],
-    ["Martha Adams", "Adams Rex", "Iron River", "WI", "madamrex@gmail.com"],
-    ["Harleigh Carlson", "Harleigh's Happy Hoppers", "Amherst", "WI", "harleigh@glacialhillsfarm.com"],
-    ["Susan Klumb", "Random Ranch Rabbitry", "Random Lake", "WI", "randomranchrabbitry@yahoo.com"],
-    ["Roy & Barb Semb", "", "Whitehall", "WI", "sembrabbits@gmail.com"],
-  ];
-  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="sub">Public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. A reference snapshot, not a live feed.</p>
+  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="sub">Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.</p>
 <div class="toolbar"><input aria-label="Find a breeder" placeholder="Find a breeder by name, rabbitry, city or state…" oninput="App.$$('.breeder-tile').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div>
-<div class="tile-grid">${BREEDERS.map(([name, rabbitry, city, state, email]) => `<article class="card tile breeder-tile"><span class="chip">${state}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${state}</p><a href="mailto:${esc(email)}">Email breeder</a></article>`).join("")}</div>`, "Breeders");
+<div class="tile-grid">${db().breeders.map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeder seed listings are used. Load your local data file or restore a backup containing the imported directory.</p>'}</div>`, "Breeders");
 
   /* ---------- Request a sanction (portal) ---------- */
   V.host = () => {
@@ -173,16 +139,8 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
 <p style="text-align:center;font-size:13px;margin-bottom:0">Not a member yet? <a data-go="join">Join the club</a></p></div>`, "Sign in");
 
   /* ---------- Member account ---------- */
-  const MEMBER_VIEW = [
-    { ex: "Jordan Avery", div: "Open", pts: 487, place: "5th", shows: 4,
-      list: [["2026-10-03", "Golden Bear RF · Open B", "BOB", "Senior Doe · AV-21"], ["2026-09-26", "Prairie Wind RC · Battle of the Blues", "BOS", "Senior Buck · AV-09"], ["2026-08-01", "North Woods RC · Open A", "2nd", "Junior Doe · AV-30"]],
-      rabbits: [["AV-21", "Senior Doe", "Black", "3 BOB", 196], ["AV-09", "Senior Buck", "Blue", "BOS · 2nd × 3", 171], ["AV-30", "Junior Doe", "Black", "2nd × 2", 120]] },
-    { ex: "Lily Avery", div: "Youth", pts: 318, place: "2nd", shows: 3,
-      list: [["2026-09-26", "Prairie Wind RC · Youth A", "BOB", "Senior Doe · LA-12"], ["2026-09-12", "Keystone RB · Youth B", "1st", "Junior Buck · LA-15"], ["2026-07-11", "Great Lakes RCC · Youth A", "BOS", "Senior Doe · LA-12"]],
-      rabbits: [["LA-12", "Senior Doe", "Black", "2 BOB · 1 BOS", 210], ["LA-15", "Junior Buck", "Blue", "1st × 2", 108]] },
-  ];
   V.me = () => {
-    const h = App.household(ME), who = App.ui.meWho, d = MEMBER_VIEW[who];
+    const h = App.household(ME), who = App.ui.meWho, d = db().memberResults[who];
     const showers = [h.people[0], h.people[2]];
     const s = App.status(h);
     return pub(null, `
@@ -201,11 +159,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
  </div>
  <div class="member-community">
   <div class="card"><h2>Household &amp; account</h2>${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div>${esc(p.name)}<br><small style="color:var(--muted)">${esc(p.division)}</small></div></div>`).join("")}<p style="margin-bottom:0"><a data-act="placeholder">Edit my contact info</a> · <a data-go="signin">Sign out</a></p></div>
-  <div class="card"><h2>Club business</h2>
-   <div class="person"><div style="flex:1"><b>Member survey: 2027 nationals location</b><br><small style="color:var(--muted)">Anonymous · closes Nov 30</small></div><a class="btn sm ghost" data-act="placeholder">Answer</a></div>
-   <div class="person"><div style="flex:1"><b>Officer election: Secretary &amp; Treasurer</b><br><small style="color:var(--muted)">Secret ballot · closes Dec 15</small></div><a class="btn sm ghost" data-act="placeholder">Vote</a></div>
-   <div class="person"><div style="flex:1"><b>Announcement</b><br><small style="color:var(--muted)">Winter newsletter deadline is Dec 1. Send photos to the editor.</small></div></div>
-  </div>
+  <div class="card"><h2>Club business</h2>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
  </div>
 </div>`, "My account");
   };
