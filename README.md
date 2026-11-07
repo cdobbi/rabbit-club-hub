@@ -82,6 +82,16 @@ Clicking an email link anywhere in the app opens a keyboard-accessible chooser f
 
 Provider compose links are not email delivery APIs. Nothing is sent automatically; the user reviews and sends from their own account. Demo `.example.com` contacts are fictional and are not deliverable. Actual public breeder contacts remain in the ignored JSON file, not source code. Provider login/account policies may affect opening drafts. No Gmail/Outlook credentials or access tokens are stored by this app.
 
+### Scope clarified by the supplied club-duty excerpts
+
+The supplied Beehive State RBA excerpts describe club officers and directors, not a complete show-entry secretary contract. They distinguish:
+
+- Club secretary: membership applications, club-email inquiries, meeting minutes and sharing minutes with members.
+- Treasurer: funds, banking, detailed financial records, budget and tax-report preparation; officers conduct an annual audit.
+- Directors: approved-budget responsibilities, correspondence and reports; awards/auction/raffle records and funds handoff, social media, equipment inventory/rentals/logistics, concessions, fundraising and venue bids.
+
+These imply future shared records and task ownership, rather than assigning every job to a secretary. The app can eventually assist with applications, minutes, financial exports, inventories and checklists. It does not conduct meetings, hold funds, replace an audit, move equipment, run concessions or satisfy licensing obligations. Those capabilities are not newly implemented by adding a pricing page. The excerpts contain no visible compensation schedule and do not verify the reported show-secretary wage.
+
 ### ShowPro research and the eventual outcome
 
 Checked November 7, 2026. [ShowPro's publisher](https://www.showprogram.com/) identifies ShowPro III as rabbit-show secretary software and links to [the published product description](https://www.kwcages.com/showpro-rabbit-show-program.html). The description documents:
