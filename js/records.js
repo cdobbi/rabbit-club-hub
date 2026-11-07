@@ -97,7 +97,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
     reader.onload = () => {
       try {
         const data = JSON.parse(reader.result);
-        if (!data.club || !Array.isArray(data.households) || !Array.isArray(data.sanctions)) throw new Error("Not a Breed Club Hub backup");
+        B.validateDatabase(data);
         if (!confirm(`Replace everything in this demo with the backup from ${data.exportedAt ? App.fmt(data.exportedAt.slice(0, 10)) : "that file"}?`)) return;
         delete data._notice; delete data.exportedAt;
         App.db = B.ensureWorkspaces(data);

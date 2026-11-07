@@ -81,6 +81,22 @@
     return db;
   }
 
+  function validateDatabase(db) {
+    const arrays = ["households", "payments", "events", "sanctions", "exhibitors", "orphanReports", "audit"];
+    if (!db || db.version !== 1 || !Number.isSafeInteger(db.seq) || db.seq < 0 || !db.club || typeof db.club.adminName !== "string" ||
+        typeof db.club.abbr !== "string" || !db.club.secretary || !db.club.fees ||
+        !Number.isFinite(db.club.fees.open) || !Number.isFinite(db.club.fees.youth) ||
+        !db.standings || !Array.isArray(db.standings.Open) || !Array.isArray(db.standings.Youth) ||
+        arrays.some((key) => !Array.isArray(db[key]))) throw new Error("Not a complete Club Hub data file. Required records or schema version are missing.");
+    if (db.households.some((h) => !h || typeof h.id !== "string" || typeof h.name !== "string" || !Array.isArray(h.people) || h.people.some((p) => !p || typeof p.name !== "string")) ||
+        db.events.some((e) => !e || typeof e.id !== "string" || typeof e.club !== "string" || !Array.isArray(e.shows) || e.shows.some((s) => !s || typeof s.arba !== "string")) ||
+        arrays.filter((key) => !["households", "events"].includes(key)).some((key) => db[key].some((row) => !row || typeof row !== "object"))) throw new Error("The data file contains invalid membership, show or record rows.");
+    if ((db.showClubs !== undefined && (!Array.isArray(db.showClubs) || db.showClubs.some((c) => !c || typeof c.id !== "string" || typeof c.name !== "string" || !Array.isArray(c.members)))) ||
+        (db.showCatalog !== undefined && (!Array.isArray(db.showCatalog) || db.showCatalog.some((e) => !e || typeof e.id !== "string" || !Array.isArray(e.shows)))) ||
+        (db.applications !== undefined && !Array.isArray(db.applications))) throw new Error("The data file contains invalid workspace records.");
+    return ensureWorkspaces(db);
+  }
+
   function handoffReport(db, eventId, showClubId, file, onDate) {
     const event = db.events.find((e) => e.id === eventId);
     const club = db.showClubs.find((c) => c.id === showClubId);
@@ -245,7 +261,7 @@
     return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

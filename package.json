@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "author": "HopNcode and Warren Ledger",
   "scripts": {
+    "start": "node server.js",
     "test": "node --test tests/*.test.js"
   }
 }

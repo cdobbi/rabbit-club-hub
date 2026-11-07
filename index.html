@@ -9,10 +9,13 @@
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<div class="demo-bar"><b>DEMO</b> Sample records · public breeder listings · browser-local only ·
+<div class="demo-bar"><b>DEMO</b> Sample records · public breeder listings · <span id="storage-state" role="status" aria-live="polite">Opening data…</span>
   <a data-go="admin">Admin</a> <a data-go="records">Records &amp; Audit</a> <a data-go="newsanction">Enter a sanction</a>
   <a data-go="home">Public site</a> <a data-go="host">Request a sanction</a> <a data-go="me">Member account</a>
   <a data-act="resetDemo">Reset demo</a></div>
+<div id="storage-problem" class="err" role="alert" hidden>Keep this page open to preserve unsaved edits.
+  <button class="btn sm ghost" data-act="downloadUnsaved">Download unsaved data</button>
+  <button class="btn sm ghost" data-act="retryDataSave">Retry / reload data service</button></div>
 <header id="hdr"></header>
 <div id="workspace-switcher"></div>
 <main id="app"></main>
@@ -24,6 +27,7 @@
 <script src="js/records.js"></script>
 <script src="js/public.js"></script>
 <script src="js/workspaces.js"></script>
+<script src="js/storage.js"></script>
 <script>App.start();</script>
 </body>
 </html>

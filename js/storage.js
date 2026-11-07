@@ -1,0 +1,92 @@
+/* File-backed local demo mode, with explicit save/error status.
+   © 2026 HopNcode and Warren Ledger. All rights reserved. */
+(function () {
+  const browserSave = App.save, start = App.start;
+  let revision, token, pending = null, active = null, blocked = false;
+  const status = (message, error = false) => {
+    const el = App.$("#storage-state");
+    el.textContent = message;
+    el.classList.toggle("storage-error", error);
+    App.$("#storage-problem").hidden = !error;
+  };
+  const fail = (error) => {
+    blocked = true;
+    status("NOT SAVED: " + error.message, true);
+    App.toast("Data is not saved to the file. See the save error at the top.");
+  };
+  async function drain() {
+    while (pending !== null && !blocked) {
+      const snapshot = pending;
+      pending = null;
+      status("Saving local JSON file…");
+      try {
+        const response = await fetch("/api/data", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "X-Club-Hub-Token": token },
+          body: JSON.stringify({ revision, data: JSON.parse(snapshot) }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "The local service rejected the save.");
+        revision = result.revision;
+        status("Saved to local JSON file");
+      } catch (error) {
+        if (pending === null) pending = snapshot;
+        fail(error);
+      }
+    }
+  }
+  const schedule = () => {
+    if (!active && !blocked && pending !== null) {
+      active = drain().finally(() => { active = null; });
+    }
+    return active;
+  };
+  App.flushData = () => active || Promise.resolve();
+  App.actions.retryDataSave = () => {
+    if (!token) return location.reload();
+    blocked = false;
+    schedule();
+  };
+  App.actions.downloadUnsaved = () => {
+    App.download("club-hub-unsaved-backup.json", JSON.stringify(App.db, null, 2), "application/json");
+  };
+  App.start = async () => {
+    if (location.protocol === "file:") {
+      status("Browser-only mode · run npm start for JSON-file saving");
+      App.save = () => {
+        try { browserSave(); }
+        catch (error) { fail(error); }
+      };
+      start();
+      return;
+    }
+    status("Opening local JSON file…");
+    try {
+      const response = await fetch("/api/data", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Cannot open the local data file.");
+      App.db = BCH.validateDatabase(result.data);
+      revision = result.revision;
+      token = result.token;
+      App.save = () => {
+        try {
+          pending = JSON.stringify(App.db);
+          schedule();
+        } catch (error) {
+          fail(error);
+        }
+      };
+      status("Local JSON file ready · auto-save on");
+      window.addEventListener("beforeunload", (event) => {
+        if (pending !== null || active || blocked) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
+      });
+      start();
+    } catch (error) {
+      fail(error);
+      App.$("#app").innerHTML = `<h1>Cannot open the data file</h1><p>${App.esc(error.message)}</p><p>The existing file has not been replaced. Start the local service, check its terminal, then reload this page.</p>`;
+    }
+  };
+})();

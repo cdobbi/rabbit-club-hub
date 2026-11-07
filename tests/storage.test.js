@@ -1,0 +1,80 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { createLocalServer } = require("../server.js");
+
+async function fixture(t) {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "club-hub-test-"));
+  const servers = [];
+  t.after(async () => {
+    for (const server of servers) {
+      if (server.listening) await new Promise((resolve) => server.close(resolve));
+    }
+    await fs.rm(dataDir, { recursive: true });
+  });
+  const start = async () => {
+    const { server, filename } = await createLocalServer({ dataDir });
+    servers.push(server);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = "http://127.0.0.1:" + server.address().port;
+    const initial = await (await fetch(url + "/api/data")).json();
+    return { server, filename, url, initial };
+  };
+  return { dataDir, start, ...(await start()) };
+}
+const put = (f, data, revision = f.initial.revision) => fetch(f.url + "/api/data", {
+  method: "PUT",
+  headers: { "Content-Type": "application/json", "X-Club-Hub-Token": f.initial.token },
+  body: JSON.stringify({ revision, data }),
+});
+
+test("all editable record sets persist to JSON and survive a service restart", async (t) => {
+  const f = await fixture(t);
+  const original = structuredClone(f.initial.data);
+  const data = f.initial.data;
+  data.households[0].notes = "Fictional file persistence test";
+  data.showClubs[0].members[0].role = "Demo file secretary";
+  data.applications = [{ id: "J-file", people: [{ name: "Demo Applicant", division: "Adult" }], status: "Pending review" }];
+  const response = await put(f, data);
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(await fs.readFile(f.filename, "utf8")), data);
+  assert.deepEqual(JSON.parse(await fs.readFile(f.filename + ".bak", "utf8")), original);
+  await new Promise((resolve) => f.server.close(resolve));
+  const restarted = await f.start();
+  assert.deepEqual(restarted.initial.data, data);
+});
+
+test("simultaneous or stale saves cannot overwrite another window's edits", async (t) => {
+  const f = await fixture(t);
+  const one = structuredClone(f.initial.data), two = structuredClone(f.initial.data);
+  one.households[0].notes = "Demo first writer";
+  two.households[0].notes = "Demo second writer";
+  const responses = await Promise.all([put(f, one), put(f, two)]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+  const stored = JSON.parse(await fs.readFile(f.filename, "utf8"));
+  assert.ok(["Demo first writer", "Demo second writer"].includes(stored.households[0].notes));
+  assert.equal((await put(f, f.initial.data)).status, 409);
+});
+
+test("invalid data and cross-origin writes are rejected; private files are not served", async (t) => {
+  const f = await fixture(t);
+  const before = await fs.readFile(f.filename, "utf8");
+  assert.equal((await put(f, { households: [] })).status, 400);
+  assert.equal((await fetch(f.url + "/api/data", { method: "PUT", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 403);
+  assert.equal((await fetch(f.url + "/api/data", { headers: { Origin: "https://example.com" } })).status, 403);
+  for (const resource of ["/private-data/club-data.json", "/private-data/club-data.json.bak", "/.git/config", "/server.js"]) {
+    assert.equal((await fetch(f.url + resource)).status, 404);
+  }
+  assert.equal(await fs.readFile(f.filename, "utf8"), before);
+});
+
+test("malformed data files stop startup instead of being reset to seed data", async (t) => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "club-hub-invalid-test-"));
+  t.after(() => fs.rm(dataDir, { recursive: true }));
+  const filename = path.join(dataDir, "club-data.json");
+  await fs.writeFile(filename, "{invalid json");
+  await assert.rejects(() => createLocalServer({ dataDir }));
+  assert.equal(await fs.readFile(filename, "utf8"), "{invalid json");
+});

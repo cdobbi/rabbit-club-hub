@@ -517,7 +517,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  </div>
  <div class="card scroll sheet"><h2>Published membership fees (USD)</h2><p class="sub" style="font-size:13px"><a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA fee source</a> · New / renewal. Historical payments are not repriced. Life and Complimentary remain legacy records, not priced offers.</p>${Object.entries(B.MEMBERSHIP_FEES).map(([region, plans]) => `<h3>${region}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${p}</td><td>$${fees[0]} / $${fees[1]}</td><td>$${fees[2]} / $${fees[3]}</td></tr>`).join("")}</tbody></table>`).join("")}</div>
  <div class="card"><h2>Payments</h2><div class="kv"><div>PayPal</div><div>${esc(c.secretary.paypal)}</div><div>Checks to</div><div>${esc(c.secretary.mail)}</div></div></div>
- <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">Everything you add in this demo is saved in this browser only. Reset puts the original fictional seed data back.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
+ <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">The top bar shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces current records with fictional seed data.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
 </div>`, { title: "Settings" });
   };
   App.actions.saveSettings = () => {

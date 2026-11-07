@@ -6,11 +6,35 @@ A demo of a simpler portal for ARBA rabbit **breed clubs**: membership, sanction
 
 ## Run it
 
-No install or build step. Open `index.html` in a browser. Anything you add is saved in that browser's local storage. Use **Reset demo** (top bar or Settings) to restore the seed data.
+No install or build step. For the local JSON-file version:
+
+```
+npm start
+```
+
+Open `http://127.0.0.1:4173/`. The entry screen offers ShowClubHub, BreedClubHub and MemberClubHub. The top bar shows when data is saving, saved or not saved.
+
+Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
+
+Use **Reset demo** (top bar or Settings) only when you intend to replace the current data with the fictional seed.
 
 ```
 npm test   # record-integrity tests (Node 18+)
 ```
+
+## Local data file before SQL
+
+The local service automatically saves the complete editable database to **`private-data/club-data.json`** inside the program folder. It contains versioned JSON records for breed-club households/people, area-club member rosters, payments, shows, the shared show catalog, issued sanctions, report handoff metadata, applications, sample standings, held reports, exhibitor matches and audit history. Record IDs and links are retained for an eventual SQL migration; SQL is not connected yet. Fixed illustrative member-results and public breeder-reference content remain bundled seed/reference resources.
+
+- `private-data/` is ignored by Git, including the primary file, previous-save `.bak` and temporary write file. **Never force-add private data to Git.** Ignoring files is not encryption or authentication.
+- Writes use a temporary file, disk flush and replacement; the previous complete file is retained as `club-data.json.bak`. Make separate backups outside the repository too.
+- A stale save from another browser window or an externally changed file is rejected, not silently overwritten. Download the unsaved copy before reloading. Save errors remain visible with retry/download controls.
+- Missing files initialize with fictional demo data. An existing invalid file stops startup; it is never replaced with seed data as a fallback.
+- The service binds only to `127.0.0.1`, rejects cross-origin writes and never serves the private data directory as static files. It is for local testing, not shared hosting.
+- JSON **Full backup / Restore** in Records & Audit includes the same database. Restore replaces the current data after confirmation and is auto-saved in file mode. Browser-only changes from the previous preview are not silently imported; export its full backup and restore it here if needed.
+- Report handoffs currently store metadata only—not attached report contents. Emails, actual points calculation, secure login and club-level authorization remain unimplemented.
+
+**Do not use real private member records for the parallel multi-user trial yet.** The file is plain text, browser workspaces are not access controls, and local operating-system permissions determine who can read it. Production authorization, privacy safeguards and a reviewed migration/import process are needed first. No real member spreadsheet has been imported.
 
 ## What's in it
 
@@ -24,7 +48,7 @@ The default entry page offers three clearly labeled demo workspaces. A persisten
 
 ShowClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in ShowClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
-The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate show-club rosters and published catalogs are included in JSON backup/restore; handoff metadata is also in show CSV exports.
+The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate show-club rosters and published catalogs are included in the local JSON data file and backup/restore; handoff metadata is also in show CSV exports.
 
 This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Show-club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
 
@@ -49,7 +73,7 @@ This is **not authentication or club-level authorization**. Demo club switching 
 - Plain navigation links; smaller screens use a keyboard-accessible Menu disclosure. The RRCA logo opens the official club website.
 - **Request a sanction**: 5 steps with hover explanations; compact two-column layout on desktop. Smaller screens scroll naturally rather than clipping fields.
 - **Member account** and **Admin dashboard**: compact cards and tables for first-screen essentials.
-- **Join / Renew**: one page, with people, contact details, fee and payment preference together. Applications are saved locally for demo review, included in JSON backups, and linked from admin Quick actions. They do not activate membership, send email or collect payment. Use fictional data only.
+- **Join / Renew**: one page, with people, contact details, fee and payment preference together. Applications are saved locally for demo review, included in the data file/JSON backups, and linked from admin Quick actions. They do not activate membership, send email or collect payment. Use fictional data only.
 
 ## Membership pricing
 
@@ -90,6 +114,9 @@ js/admin.js         admin pages
 js/records.js       Records & Audit, CSV/JSON export and restore
 js/public.js        public and member pages
 js/workspaces.js    entry page and show-club workspace
+js/storage.js       file-mode auto-save and visible errors
+server.js           loopback-only local JSON-file service
+private-data/       ignored local data (created on first start)
 tests/              node:test suite
 ```
 
