@@ -3,7 +3,7 @@
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
   const db = () => App.db;
-  const pub = (area, html, title) => ({ admin: false, area, html, title });
+  const pub = (area, html, title, after) => ({ admin: false, area, html, title, after });
   const ME = "H1";
 
   V.home = () => {
@@ -56,8 +56,6 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
     const me = App.household(ME);
     const r = App.ui.rq || (App.ui.rq = { q: "", eventPick: null, club: "", city: "", state: "", date: "", secretary: "", secEmail: "", shows: [], name: me.people[0].name, email: me.email, pay: "PayPal", from: "" });
     const c = db().club;
-    const fake = { shows: r.shows };
-    const total = r.shows.reduce((t, s) => t + B.feeFor(c, fake, s), 0);
     const payInfo = r.pay === "PayPal" ? `Send to <b>${esc(c.secretary.paypal)}</b> with the show name in the note.` : `Payable to ${esc(c.abbr)}. Mail to <b>${esc(c.secretary.name)}, ${esc(c.secretary.mail)}</b>.`;
     return pub("host", `
 <div class="rq">
@@ -73,13 +71,8 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 <div class="rq-grid">
  <div class="card">
   <h2>1. Which show?</h2>
-  ${r.club ? `<div class="note" style="margin-bottom:8px;padding:8px 12px">✓ <b>${esc(r.club)}</b> · ${r.date ? App.fmt(r.date) : "date?"} · ${esc(r.city)}${r.state ? ", " + esc(r.state) : ""}${r.secretary ? " · Show secretary " + esc(r.secretary) : ""} <a onclick="App.ui.rq.club='';App.ui.rq.shows=[];App.render()">change</a></div>
-  <div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name <span title="Use the names from the area club's catalog. Clubs name shows anything: Open B, Battle of the Blues, Full Arch Frenzy…" style="cursor:help">ⓘ</span></span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
-  ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" value="${esc(s.name)}" oninput="App.ui.rq.shows[${i}].name=this.value"><select onchange="App.ui.rq.shows[${i}].type=this.value;App.render()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.rq.shows[${i}].arba=this.value"><span class="chip">${B.feeFor(c, fake, s) ? "$" + B.feeFor(c, fake, s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.rq.shows.splice(${i},1);App.render()">✕</a></div>`).join("")}
-  <a style="font-size:14px" onclick="App.ui.rq.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add another show</a>`
-  : `<input id="showq" placeholder="Search area club or city (try Sagebrush, Ogden, Zanesville)" value="${esc(r.q)}" oninput="App.ui.rq.q=this.value;App.showSearch()">
-  <div id="showResults" style="margin-top:8px"></div>
-  <p class="sub" style="font-size:13px;margin:8px 0 0">Not listed? <a onclick="App.ui.rq.club=App.ui.rq.q||'New show';App.ui.rq.shows=[{name:'Open A',type:'Open',arba:''}];App.render()">Enter the show by hand</a>.</p>`}
+  <input id="show" placeholder="Search area club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
+  <div id="showfill" style="margin-top:10px"></div>
  </div>
  <div class="card">
   <h2>2. About you</h2>
@@ -88,26 +81,42 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
   <div class="paypick">${["PayPal", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p}</label>`).join("")}</div>
   <p style="font-size:13px;margin:6px 0">${payInfo}</p>
   <input placeholder="Paying from another account or name? (optional)" value="${esc(r.from)}" oninput="App.ui.rq.from=this.value">
-  <div class="rq-total"><b>Total ${App.money(total)}${r.shows.length ? " · " + r.shows.length + " show" + (r.shows.length > 1 ? "s" : "") : ""}</b><a class="btn" data-act="sendRequest">Send request</a></div>
+  <div class="rq-total"><b id="tot"></b><a class="btn" data-act="sendRequest">Send request</a></div>
  </div>
 </div>
-</div>`, "Request a sanction");
+</div>`, "Request a sanction", App.drawShowFill);
   };
   // A small directory of area-club shows the portal can look up (catalog data the show secretaries publish).
   const CATALOG = [
-    { club: "Sagebrush Valley Rabbit Club", city: "Evanston", state: "WY", date: "2026-12-12", secretary: "Janelle Rios", secEmail: "sagebrush.rc@example.com", shows: [["Open A", "Open", "ZOA0711"], ["Open B", "Open", "ZOA0712"], ["Youth A", "Youth", "ZYA0713"]] },
+    { club: "Sagebrush Valley Rabbit Club", city: "Evanston", state: "WY", date: "2026-12-12", secretary: "Janelle Rios", secEmail: "sagebrush.rc@example.com", shows: [["Open A", "Open", "ZOA0711"], ["Open B", "Open", "ZOA0712"], ["Youth A", "Youth", "ZYA0713"], ["Full Arch Frenzy", "Open", "ZOS0714"]] },
     { club: "Wasatch Front Rabbit Breeders", city: "Ogden", state: "UT", date: "2027-01-09", secretary: "Cole Jensen", secEmail: "wasatch.rb@example.com", shows: [["Open A", "Open", "YOA3201"], ["Youth A", "Youth", "YYA3202"]] },
     { club: "Buckeye Country Rabbit Breeders", city: "Zanesville", state: "OH", date: "2027-01-23", secretary: "Nate Rowe", secEmail: "buckeye.rb@example.com", shows: [["Open A", "Open", "YOA3020"], ["Battle of the Blues", "Open", "YOS3021"]] },
   ];
-  App.showSearch = () => {
-    const q = App.ui.rq.q.toLowerCase().trim();
-    const hits = q.length < 2 ? [] : CATALOG.filter((s) => (s.club + " " + s.city + " " + s.state).toLowerCase().includes(q));
-    App.$("#showResults").innerHTML = hits.map((s, i) => `<div class="match" style="cursor:pointer" onclick="App.pickShow(${CATALOG.indexOf(s)})"><div style="flex:1"><b>${esc(s.club)}</b><br><small style="color:var(--muted)">${App.fmt(s.date)} · ${esc(s.city)}, ${s.state} · ${s.shows.length} shows</small></div><span class="btn sm">Choose</span></div>`).join("") || (q.length >= 2 ? `<p class="sub" style="font-size:13px;margin:0">No match. You can enter it by hand.</p>` : "");
+  const matches = (s, q) => (s.club + " " + s.city + " " + s.state + " " + App.fmt(s.date) + " " + s.date).toLowerCase().includes(q);
+  App.showFill = (v) => {
+    const r = App.ui.rq, q = v.toLowerCase().trim();
+    r.q = v;
+    const hit = q.length >= 3 ? CATALOG.find((s) => matches(s, q)) : null;
+    if (!hit) Object.assign(r, { club: "", shows: [] });
+    else if (hit.club !== r.club || hit.date !== r.date)
+      Object.assign(r, { club: hit.club, city: hit.city, state: hit.state, date: hit.date, secretary: hit.secretary, secEmail: hit.secEmail, shows: hit.shows.map(([name, type, arba]) => ({ name, type, arba })) });
+    App.drawShowFill();
   };
-  App.pickShow = (i) => {
-    const s = CATALOG[i], r = App.ui.rq;
-    Object.assign(r, { club: s.club, city: s.city, state: s.state, date: s.date, secretary: s.secretary, secEmail: s.secEmail, shows: s.shows.map(([name, type, arba]) => ({ name, type, arba })) });
-    App.render();
+  App.drawShowFill = () => {
+    const r = App.ui.rq, c = db().club, el = App.$("#showfill");
+    if (!el) return;
+    const fake = { shows: r.shows };
+    const fee = (s) => B.feeFor(c, fake, s);
+    if (r.club) {
+      el.innerHTML = `<div class="note" style="margin-bottom:8px;padding:8px 12px">✓ <b>${esc(r.club)}</b> · ${App.fmt(r.date)} · ${esc(r.city)}, ${esc(r.state)} · Show secretary ${esc(r.secretary)}</div>
+<div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name <span title="Use the names from the area club's catalog. Clubs name shows anything: Open B, Battle of the Blues, Full Arch Frenzy…" style="cursor:help">ⓘ</span></span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
+${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" value="${esc(s.name)}" oninput="App.ui.rq.shows[${i}].name=this.value"><select onchange="App.ui.rq.shows[${i}].type=this.value;App.drawShowFill()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.rq.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.rq.shows.splice(${i},1);App.drawShowFill()">✕</a></div>`).join("")}
+<a style="font-size:14px" onclick="App.ui.rq.shows.push({name:'',type:'Open',arba:''});App.drawShowFill()">+ Add another show</a>`;
+    } else {
+      el.innerHTML = `<p class="sub" style="font-size:13px;margin:0">${r.q.trim().length >= 3 ? "No show found. Try the area club's name or city, or email the secretary." : "Find the show, then list each show that day you want Rhinelander sanctioned at, with its ARBA number."}</p>`;
+    }
+    const total = r.shows.reduce((t, s) => t + fee(s), 0);
+    App.$("#tot").textContent = `Total ${App.money(total)}${r.shows.length ? " · " + r.shows.length + " show" + (r.shows.length > 1 ? "s" : "") : ""}`;
   };
   App.actions.sendRequest = () => {
     const r = App.ui.rq, d = App.db;
