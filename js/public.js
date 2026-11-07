@@ -147,7 +147,6 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
 <div class="row" style="flex-wrap:wrap"><div><h1>Hi ${esc(showers[who].name.split(" ")[0])} 👋</h1><p class="sub">${esc(h.name)} · ${esc(h.plan)} membership</p></div>
 <div class="tabs" style="margin:0"><span style="align-self:center;font-size:13px;color:var(--muted);margin-right:4px">Showing:</span>${showers.map((p, i) => `<a class="${who === i ? "on" : ""}" onclick="App.ui.meWho=${i};App.render()">${esc(p.name.split(" ")[0])}</a>`).join("")}</div></div>
 <div class="grid">
- <section class="card"><div class="row section-heading"><h2>Enter rabbits at participating area-club shows</h2><a href="#registershows" data-go="registershows">All shows &amp; my registrations</a></div><small>Local demo entries shared with that area's show secretary—not a breed sanction or real-show confirmation.</small>${App.entryShowList(3)}</section>
  <div class="member-summary">
   <div class="card" style="border-color:var(--ok)"><h2>Membership ${App.statusChip(s)}</h2><p class="sub" style="margin:0 0 12px">Good through ${App.fmt(h.expires)}<br>${esc(h.plan)} · covers ${h.people.length} people</p><a class="btn sm ok" data-act="startRenewal">Renew early</a></div>
   <div class="card"><div class="row"><h2>Points: ${db().club.pointsYear} ${d.div}</h2><a data-go="results">Standings →</a></div>
@@ -155,7 +154,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
    <div class="member-stats"><div class="stat">${d.pts}<small>sweepstakes pts</small></div><div class="stat">${d.place}<small>${d.div} overall</small></div><div class="stat">${d.shows}<small>shows</small></div></div></div>
  </div>
  <div class="grid g11">
-  <div class="card scroll"><h2>My shows</h2><table><tbody>${d.list.map((r) => `<tr><td>${App.fmtShort(r[0])}</td><td>${esc(r[1])}</td><td><span class="chip ${/BOB|BOS/.test(r[2]) ? "ok" : ""}">${r[2]}</span></td><td><small>${esc(r[3])}</small></td></tr>`).join("")}</tbody></table></div>
+  <div class="card scroll"><div class="row section-heading"><h2>My shows</h2><a href="#registershows" data-go="registershows">Enter rabbits / my registrations</a></div><table><tbody>${d.list.map((r) => `<tr><td>${App.fmtShort(r[0])}</td><td>${esc(r[1])}</td><td><span class="chip ${/BOB|BOS/.test(r[2]) ? "ok" : ""}">${r[2]}</span></td><td><small>${esc(r[3])}</small></td></tr>`).join("")}</tbody></table></div>
   <div class="card scroll"><h2>My rabbits</h2><table><thead><tr><th>Ear #</th><th>Class</th><th>Variety</th><th>Wins</th><th style="text-align:right">Pts</th></tr></thead><tbody>${d.rabbits.map((r) => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td style="text-align:right">${r[4]}</td></tr>`).join("")}</tbody></table></div>
  </div>
  <div class="member-community">

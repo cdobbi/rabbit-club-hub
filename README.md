@@ -62,7 +62,7 @@ This is **not authentication or club-level authorization**. Demo club switching 
 
 ### Exhibitor registration at participating area clubs
 
-MemberClubHub's **Enter a show** page and compact account list search by club, city, state or show name. Only current/future events explicitly opened for entries by their area club appear. ShowClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
+MemberClubHub's **Enter a show** page has a compact list searchable by club, city, state or show name. **My shows** in the account links directly to this page without enlarging the dashboard. Only current/future events explicitly opened for entries by their area club appear. ShowClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
 
 Exhibitors select a person from the demo household, a contact email and one or more rabbits (ear/tattoo, breed, variety, sex and class per the show catalog), selecting the individual Open/Youth/specialty shows for each rabbit. Youth shows require a Youth exhibitor. Duplicate rabbit/show entries for an exhibitor are rejected while the earlier registration is active. Neither breed-club membership nor an area-club membership is automatically created or required by this demo.
 

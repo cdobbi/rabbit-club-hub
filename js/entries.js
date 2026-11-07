@@ -8,11 +8,11 @@
   const errorView = (message, workspace = "member") => ({ workspace, area: workspace === "show" ? "showentries" : "registershows", title: "Show registration", html: `<div class="err" role="alert">${esc(message)}</div><a href="#registershows" data-go="registershows">Find participating shows</a>` });
   const details = (r) => `<div class="entry-rabbits">${r.rabbits.map((rabbit) => `<p><b>${esc(rabbit.ear)}</b> · ${esc(rabbit.breed)} · ${esc(rabbit.variety)} · ${esc(rabbit.sex)} · ${esc(rabbit.className)}<br><small>${rabbit.shows.map((number) => { const show = App.db.showCatalog.find((e) => e.id === r.catalogId)?.shows.find((s) => s.arba === number); return `${esc(show?.name || number)} (${esc(number)})`; }).join(" · ")}</small></p>`).join("")}</div>`;
 
-  App.entryShowList = (limit) => {
-    const all = B.openEntryEvents(App.db, App.today()), events = limit ? all.slice(0, limit) : all;
+  App.entryShowList = () => {
+    const events = B.openEntryEvents(App.db, App.today());
     return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find an area club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
 <div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small></div><a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits (demo)</a></div>`).join("") || '<p class="sub">No participating shows have opened demo entries yet. Area clubs open entries from ShowClubHub.</p>'}</div>
-<p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>${limit && all.length > limit ? '<a href="#registershows" data-go="registershows">Search all participating shows</a>' : ""}`;
+<p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>`;
   };
   App.filterEntryShows = (query) => {
     const rows = App.$$(".entry-show-row");
