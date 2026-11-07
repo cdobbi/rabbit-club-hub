@@ -39,7 +39,13 @@ npm test   # record-integrity tests (Node 18+)
 2. They pay the breed club (Open $12; Youth $4, or free with an Open sanction the same day).
 3. The secretary confirms payment and approves. Each breed-club number is the club prefix plus the ARBA number (e.g. `RH` + `ZOA0601` = `RHZOA0601`).
 4. The show secretary is emailed the numbers.
-5. After the show, the area club's show secretary sends the show report (results) within 30 days. A report that arrives before its sanction is on file is held until the sanction is entered.
+5. After the show, the area club's show secretary sends the show report (results) within 30 days. A report that arrives before its sanction is on file is held until the sanction is entered. Late show secretaries get reminders automatically (30 days after the show, then every 30 days), and admins can send one any time or remind every overdue secretary at once. Each reminder is logged on the show and in the audit log.
+
+## How points work
+
+The show report from the area club lists **results**: each class, how many were shown and by how many exhibitors, the placings with ear numbers, and the Best of Variety, Best of Breed and Best Opposite winners. It does **not** carry the breed club's sweepstakes points. The breed club's pointskeeper (the RRCA constitution allows the Secretary/Treasurer or a Sweepstakes Chairman to do it) figures them from that report using the club's own rules, which the Board sets. Quality points and herdsman are figured the same way from the BOB/BOS wins.
+
+The standings in this demo are sample numbers. A real version would need RRCA's written sweepstakes rules to calculate them.
 
 ## Project layout
 

@@ -228,10 +228,34 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
     const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${d.sanctions.length})`]];
     const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
     let body = "";
-    if (tab === "waiting") body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary owes it to ${esc(d.club.abbr)} within 30 days. Breed Club Hub processes reports into the standings and reminds late secretaries automatically.</p>
-<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th></th></tr></thead><tbody>
-${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td><span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span></td>
-<td style="white-space:nowrap"><a class="btn sm ghost" data-act="nudge" data-id="${e.id}">Email show secretary</a> <a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Report received</a></td></tr>`; }).join("") || `<tr><td colspan="5" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>`;
+    if (tab === "waiting") {
+      const overdue = waiting.filter((e) => App.days(e.date, t) > 30);
+      const remSummary = (e) => {
+        const r = e.reminders || [];
+        if (!r.length) return `<small style="color:var(--muted)">None yet</small>`;
+        const last = r[r.length - 1];
+        return `${r.length} sent<br><small style="color:var(--muted)">last ${App.fmtShort(last.on)} · ${esc(last.by)}</small>`;
+      };
+      const sample = overdue[0] || waiting[0];
+      body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary owes it to ${esc(d.club.abbr)} within 30 days. Reminders go out automatically 30 days after the show and every 30 days after that until the report arrives. You can also send one any time.</p>
+${overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Sends one reminder to each show secretary more than 30 days late.</span></div>` : ""}
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
+${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td><span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span></td><td>${remSummary(e)}</td>
+<td style="white-space:nowrap"><a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> <a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Report received</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
+${sample ? `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Preview the reminder email</summary>
+<div style="font-size:14px;margin-top:10px;white-space:pre-line"><b>To:</b> ${esc(sample.secretary)} &lt;${esc(sample.secEmail)}&gt;
+<b>Subject:</b> Show report needed: ${esc(sample.club)}, ${App.fmt(sample.date)}
+
+Hi ${esc(sample.secretary.split(" ")[0])},
+
+Thank you for hosting Rhinelanders at your ${App.fmt(sample.date)} show. ${esc(d.club.abbr)} hasn't received the show report yet for these sanctions:
+${numbersFor(sample).join(", ")}
+
+Show reports are due within 30 days of the show, and our members' sweepstakes points can't be posted until it arrives. Please email it to ${esc(d.club.secretary.email)} or reply to this message with it attached.
+
+Thank you,
+${esc(d.club.secretary.name)}, ${esc(d.club.abbr)} Secretary</div></details>` : ""}`;
+    }
     if (tab === "upcoming") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Requested by</th><th>Came in by</th></tr></thead><tbody>
 ${upcoming.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${esc(e.requestedBy)}</td><td>${App.sourceChip(e.source)}</td></tr>`).join("") || `<tr><td colspan="5" class="sub">Nothing upcoming.</td></tr>`}</tbody></table></div>`;
     if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
@@ -245,10 +269,23 @@ ${d.sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
 ${body}`, { title: "Shows & Sanctions" });
   };
+  const remind = (e) => {
+    (e.reminders = e.reminders || []).push({ on: App.today(), by: App.db.club.adminName });
+    App.audit("Show report reminder emailed", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date} · reminder #${e.reminders.length}`);
+  };
   App.actions.nudge = (el) => {
     const e = App.event(el.dataset.id);
-    App.audit("Show report reminder emailed", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date}`);
+    remind(e);
     App.toast("Reminder emailed to " + e.secretary);
+    App.render();
+  };
+  App.actions.nudgeAll = () => {
+    const t = App.today();
+    const late = App.db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && App.days(e.date, t) > 30);
+    if (!confirm(`Email a show report reminder to ${late.length} show secretar${late.length > 1 ? "ies" : "y"}?`)) return;
+    late.forEach(remind);
+    App.toast(`Reminders emailed to ${late.length} show secretar${late.length > 1 ? "ies" : "y"}`);
+    App.render();
   };
   App.actions.reportIn = (el) => {
     const e = App.event(el.dataset.id);
@@ -437,7 +474,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
   V.comms = () => admin("comms", `
 <h1>Communications</h1><p class="sub">Every email the club sends, in one place. Most clubs never need to edit these.</p>
 <div class="grid g2"><div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Email</th><th>When</th><th>On</th><th></th></tr></thead><tbody>
-${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show"], ["Survey or election open", "A poll opens"]]
+${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show, then every 30 days until it arrives"], ["Survey or election open", "A poll opens"]]
   .map(([n, w]) => `<tr><td><b>${n}</b></td><td>${w}</td><td><input type="checkbox" checked style="width:auto"></td><td><a class="btn sm ghost" data-act="placeholder">Edit</a></td></tr>`).join("")}
 </tbody></table></div>
 <div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="placeholder">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });

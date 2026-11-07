@@ -101,7 +101,7 @@
     }
 
     const E = (o) => {
-      const e = Object.assign({ id: nextId(db, "E"), status: "requested", paid: false, report: "upcoming", reportOn: null, receivedOn: o.receivedOn || o.date }, o);
+      const e = Object.assign({ id: nextId(db, "E"), status: "requested", paid: false, report: "upcoming", reportOn: null, reminders: [], receivedOn: o.receivedOn || o.date }, o);
       e.shows = o.shows.map(([name, type, arba]) => ({ name, type, arba }));
       db.events.push(e);
       return e;
@@ -115,7 +115,8 @@
     let e;
     e = E({ club: "Great Lakes Rabbit & Cavy Club", city: "Coldwater", state: "MI", date: "2026-07-11", secretary: "Rita Gomez", secEmail: "glrcc.secretary@example.com",
       requestedBy: "Dana Whitlock", requesterEmail: "dwhitlock@example.com", source: "Portal", receivedOn: "2026-06-18", report: "pending",
-      shows: [["Open A", "Open", "YOA0951"], ["Youth A", "Youth", "YYA0952"], ["Youth B", "Youth", "YYA0954"]] });
+            reminders: [{ on: "2026-08-10", by: "Automatic" }, { on: "2026-09-09", by: "Automatic" }, { on: "2026-10-12", by: "Jordan Avery" }],
+            shows: [["Open A", "Open", "YOA0951"], ["Youth A", "Youth", "YYA0952"], ["Youth B", "Youth", "YYA0954"]] });
     sanctioned(e, "2026-06-21", "PayPal", "PP-86001", "2026-06-20");
 
     e = E({ club: "North Woods Rabbit Club", city: "Rhinelander", state: "WI", date: "2026-08-01", secretary: "Hal Brekke", secEmail: "northwoods.shows@example.com",
@@ -125,7 +126,8 @@
 
     e = E({ club: "Keystone Rabbit Breeders", city: "Greensburg", state: "PA", date: "2026-09-12", secretary: "Lou Varga", secEmail: "keystone.rb@example.com",
       requestedBy: "Milo Ferris", requesterEmail: "ferris.family@example.com", source: "Portal", receivedOn: "2026-08-15", report: "pending",
-      shows: [["Youth A", "Youth", "YYA1031"], ["Youth B", "Youth", "ZYA0409"]] });
+            reminders: [{ on: "2026-10-12", by: "Automatic" }],
+            shows: [["Youth A", "Youth", "YYA1031"], ["Youth B", "Youth", "ZYA0409"]] });
     sanctioned(e, "2026-08-18", "PayPal", "PP-89012", "2026-08-17");
 
     e = E({ club: "Prairie Wind Rabbit Club", city: "Wabash", state: "IN", date: "2026-09-26", secretary: "Joy Pruett", secEmail: "prairiewind.rc@example.com",
@@ -135,7 +137,8 @@
 
     e = E({ club: "Golden Bear Rabbit Fanciers", city: "Dixon", state: "CA", date: "2026-10-03", secretary: "Mae Ortiz", secEmail: "goldenbear.rf@example.com",
       requestedBy: "Tess Calder", requesterEmail: "calder.ranch@example.com", source: "Portal", receivedOn: "2026-09-10", report: "pending",
-      shows: [["Open A", "Open", "XOA2817"], ["Open B", "Open", "XOA2819"], ["Youth A", "Youth", "XYA2818"]] });
+            reminders: [{ on: "2026-11-02", by: "Automatic" }],
+            shows: [["Open A", "Open", "XOA2817"], ["Open B", "Open", "XOA2819"], ["Youth A", "Youth", "XYA2818"]] });
     sanctioned(e, "2026-09-12", "PayPal", "PP-90320", "2026-09-11");
 
     e = E({ club: "Mohawk Valley Rabbit & Cavy Breeders", city: "Queensbury", state: "NY", date: "2026-10-31", secretary: "Greta Saunders", secEmail: "mohawk.rcb@example.com",
