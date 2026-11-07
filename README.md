@@ -60,6 +60,28 @@ This is **not authentication or club-level authorization**. Demo club switching 
 
 **Deferred phase: full show management.** Revisit exhibitor entries, classes, judging, results and show finances later. The current scope is the shared sanction/report handoff and clear club/member entry points, not a new show-management engine.
 
+### Service pricing
+
+One **Service pricing** page is linked from every workspace. The approved introductory proposal is:
+
+| Service | Proposed app fee | Who pays |
+|---|---|---|
+| ShowClubHub | $25 per hosted event/date, covering its Open/Youth/specialty shows | Area show club |
+| BreedClubHub | 10% of paid membership dues and sanction fees processed | Breed club |
+| MemberClubHub | Free | No member app-service fee |
+
+All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no proposed processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. These are proposed launch prices only: there is no billing, fund deduction, payment link, payout or refund system in this demo. Full ShowClubHub entry/judging/report-generation scope remains deferred and will be checked against the secretary-duty list the user plans to supply.
+
+The user's 25% secretary compensation arrangement is a reference, not a verified universal club policy. A $12 sanction illustrates $1.20 at 10%, compared with $3 at 25% (60% less than that reference share). The page does not change RRCA's published fees, reprice historical payments or redirect anyone's compensation agreement. Human-secretary compensation is separate and remains a club decision.
+
+Research on November 7, 2026 did **not** find reliable rabbit-show evidence establishing $150–$250 as a standard secretary payment. Public show catalogs found in search describe exhibitor fees, which are not secretary wages; unrelated horse/cat-show pay is not used as a proxy. The reported range remains unverified, not a wage benchmark or promised software saving. A club-approved budget, secretary agreement or minutes would be needed to confirm local compensation.
+
+### Email links
+
+Clicking an email link anywhere in the app opens a keyboard-accessible chooser for **Gmail**, **Outlook personal (Outlook.com/Hotmail)**, **Outlook work/school (Microsoft 365)**, or the operating system's default mail app. Web-provider choices open a new tab with a draft carrying the recipient and any supplied CC/BCC, subject and body; Cancel/Escape closes the chooser without opening a provider. Account sign-in and a configured default-mail handler may be required.
+
+Provider compose links are not email delivery APIs. Nothing is sent automatically; the user reviews and sends from their own account. Demo `.example.com` contacts are fictional and are not deliverable. Actual public breeder contacts remain in the ignored JSON file, not source code. Provider login/account policies may affect opening drafts. No Gmail/Outlook credentials or access tokens are stored by this app.
+
 ### ShowPro research and the eventual outcome
 
 Checked November 7, 2026. [ShowPro's publisher](https://www.showprogram.com/) identifies ShowPro III as rabbit-show secretary software and links to [the published product description](https://www.kwcages.com/showpro-rabbit-show-program.html). The description documents:
@@ -140,6 +162,7 @@ css/styles.css      styles
 js/data.js          fictional seed data and shared fee/sanction rules
 js/integrity.js     records checks (shared with the tests)
 js/core.js          state, helpers, routing
+js/email.js         shared Gmail/Outlook/default-mail draft chooser
 js/admin.js         admin pages
 js/records.js       Records & Audit, CSV/JSON export and restore
 js/public.js        public and member pages

@@ -17,12 +17,34 @@
 </div>
 <div class="note" style="margin-top:16px">These are demo workspaces, not secure logins. Switching workspaces demonstrates the workflow; it does not grant real access. No email or payment is sent. Product names are provisional, not trademark-cleared.</div>` });
 
+  V.pricing = () => {
+    const p = B.SERVICE_PRICING;
+    const examples = [
+      ["Open breed sanction", db().club.fees.open],
+      ["New domestic Family membership · 1 year", B.membershipFee("Family", 1, "new", "Domestic")],
+      ["Domestic Individual renewal · 1 year", B.membershipFee("Individual", 1, "renew", "Domestic")],
+      ["Youth sanction included free with Open", 0],
+    ];
+    return { workspace: "entry", title: "Service pricing", html: `
+<h1>Simple service pricing</h1><p class="sub">${esc(p.status)} · ${esc(p.currency)} · no charges during this local demo. No payment links.</p>
+<div class="workspace-cards pricing-cards">
+ <article class="card workspace-card show"><span class="workspace-role">Area show club</span><h2>ShowClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event/date</small></div><p>One fee for the event, including its Open, Youth and specialty shows—not per exhibitor or individual ARBA number.</p><p>Show setup, shared sanctions, area-club roster and report-handoff workflow.</p><small>Full entries, judging, report generation and secretary-duty coverage are a later phase, not available today. Scope will be checked against your duty list.</small></article>
+ <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p>The breed club pays the application service fee. Members and requesters are not charged an extra app fee.</p><p>Memberships, payment records, sanction approvals and report review.</p><small>No fee on free sanctions or unpaid applications. Based on the published 1- or 3-year dues actually paid—not a separate fee per person.</small></article>
+ <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>no member app-service charge</small></div><p>Account, membership status, renewal, sanction requests, breeder directory and results access.</p><p>Club membership dues, sanction fees and show entry fees still apply separately.</p><small>ShowClubHub's event fee and BreedClubHub's processing fee cover different services; there is no additional member app subscription.</small></article>
+</div>
+<div class="grid g11 pricing-details" style="margin-top:16px">
+ <div class="card scroll sheet"><h2>Breed-club fee examples</h2><table><thead><tr><th>Processed item</th><th>Club fee paid</th><th>App service</th><th>Club retains*</th></tr></thead><tbody>${examples.map(([label, amount]) => `<tr><td>${esc(label)}</td><td>${App.money(amount)}</td><td>${App.money(B.breedServiceFee(amount))}</td><td>${App.money(amount - B.breedServiceFee(amount))}</td></tr>`).join("")}</tbody></table><p class="sub" style="font-size:12px;margin:8px 0 0">*Before any payment-provider costs or other club expenses. Illustration only; no funds are deducted by this demo.</p></div>
+ <div class="card"><h2>What changes—and what doesn't</h2><p>On a $12 sanction, the proposed app fee is $1.20 instead of $3 under the 25% arrangement you described. That is 60% less than that reference share—not a claim that every club uses 25%.</p><p>The application creator's fee is not a payment to the secretary. Clubs decide human-secretary compensation separately; software does not replace judging, event work or responsibility for reviewing reports.</p><p class="sub" style="font-size:13px">The reported $150–$250 show-secretary amount is unverified. Public research did not establish a rabbit-show standard, so it is not used as a wage benchmark or promised saving.</p><a href="#join" data-go="join">See RRCA membership dues</a> · <a href="#host" data-go="host">See RRCA sanction fees</a></div>
+</div>
+<p class="sub" style="margin-top:12px">Proposal only. Billing, payment links, refund handling and payouts are not implemented. Any existing secretary compensation agreement must be handled by the club, not silently redirected by the app.</p>` };
+  };
+
   V.showadmin = () => {
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No show clubs on file</h1>", "My shows");
     const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
     const published = db().showCatalog.filter((e) => e.club === c.name);
-    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show-secretary workspace · ${esc(c.secretary)} · all-breed area club</p>${clubPicker()}
+    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show-secretary workspace · ${esc(c.secretary)} · all-breed area club · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
 <div class="note">Publish the ARBA numbers once. Members select the show; the breed secretary confirms payment and adds the breed prefix. You see the issued numbers here—no extra copying back through the exhibitor.</div>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Show</th><th>ARBA # → breed #</th><th>Breed club / payment</th><th>Report handoff</th></tr></thead><tbody>
@@ -54,7 +76,7 @@ ${events.map((e) => {
     if (!c) return showView("showmembers", "<h1>No show clubs on file</h1>", "Club members");
     return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This area club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
 <div class="toolbar"><input aria-label="Search show-club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
-<div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
+<div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
 <p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for show clubs are not implemented.</p>`, "Club members");
   };
 

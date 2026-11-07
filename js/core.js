@@ -78,7 +78,7 @@
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };
   function workspaceLinks(workspace) {
-    return `<div class="workspace-links" aria-label="Workspace selector">${Object.entries(WORKSPACES).filter(([k]) => k !== "entry").map(([k, w]) => `<a href="#${w.route}" data-go="${w.route}" ${workspace === k ? 'aria-current="true"' : ""}>${w.name}</a>`).join("")}<a href="#welcome" data-go="welcome">All workspaces</a></div>`;
+    return `<div class="workspace-links" aria-label="Workspace selector">${Object.entries(WORKSPACES).filter(([k]) => k !== "entry").map(([k, w]) => `<a href="#${w.route}" data-go="${w.route}" ${workspace === k ? 'aria-current="true"' : ""}>${w.name}</a>`).join("")}<a href="#welcome" data-go="welcome">All workspaces</a><a href="#pricing" data-go="pricing" ${location.hash === "#pricing" ? 'aria-current="page"' : ""}>Service pricing</a></div>`;
   }
   function navigation(items, on) {
     return `<button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" data-act="toggleNav">☰ <span>Menu</span></button>
@@ -111,7 +111,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "showadmin", "showmembers", "showpublish", "showworkflow"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" ? '<a class="workspace-brand" href="#welcome" data-go="welcome">Club Hub · demo</a>' : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     App.$("#data-origin").textContent = App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";

@@ -2,6 +2,11 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const TODAY = "2026-11-07";
+  const SERVICE_PRICING = { breedPercent: 10, showEvent: 25, member: 0, currency: "USD", status: "Proposed introductory pricing" };
+  function breedServiceFee(amount) {
+    if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative fee amount.");
+    return Math.round(Math.round(amount * 100) * SERVICE_PRICING.breedPercent / 100) / 100;
+  }
   const MEMBERSHIP_FEES = {
     Domestic: { Individual: [15, 10, 30, 25], Youth: [11, 6, 20, 15], "Husband/Wife": [20, 15, 45, 40], Family: [30, 25, 75, 70] },
     Foreign: { Individual: [25, 20, 55, 50], Youth: [20, 15, 45, 40], "Husband/Wife": [30, 25, 75, 70], Family: [40, 35, 95, 90] },
@@ -288,7 +293,7 @@
     return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

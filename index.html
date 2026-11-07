@@ -20,9 +20,21 @@
 <div id="workspace-switcher"></div>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="email-dialog" aria-labelledby="email-title" aria-describedby="email-explanation">
+ <h2 id="email-title">Choose your email app</h2>
+ <p id="email-explanation">Open a draft in your account. Nothing is sent until you send it there. Signing in may be required.</p>
+ <div class="email-summary"><b>To:</b> <span id="email-recipient"></span><br><b>Subject:</b> <span id="email-subject"></span></div>
+ <div class="email-options">
+  <a id="email-gmail" class="btn" target="_blank" rel="noopener noreferrer" data-mail-provider="gmail">Open Gmail draft</a>
+  <div><label for="outlook-account">Outlook account</label><select id="outlook-account"><option value="personal">Personal (Outlook.com / Hotmail)</option><option value="work">Work / school (Microsoft 365)</option></select><a id="email-outlook" class="btn" target="_blank" rel="noopener noreferrer" data-mail-provider="outlook">Open Outlook draft</a></div>
+ </div>
+ <p><a id="email-default" data-mail-provider="default">Use my default mail app</a></p>
+ <button id="email-cancel" class="btn ghost" type="button" autofocus>Cancel</button>
+</dialog>
 <script src="js/data.js"></script>
 <script src="js/integrity.js"></script>
 <script src="js/core.js"></script>
+<script src="js/email.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/records.js"></script>
 <script src="js/public.js"></script>
