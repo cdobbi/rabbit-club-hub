@@ -37,7 +37,7 @@
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
 
     return admin("admin", `
-<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Your secretary workspace · demo actions are saved locally, not emailed.</p>
+<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Breed-club memberships, sanctions and reports · <a href="#secretary" data-go="secretary">Secretary desk: inquiries &amp; minutes</a> · demo records, not emailed.</p>
 <div class="grid g4" style="margin-bottom:20px">
  <div class="card"><div class="stat">${people}<small>members · ${d.households.length} memberships</small></div></div>
  <div class="card"><div class="stat">${soon.length}<small>renewals due in 60 days</small></div></div>
@@ -517,7 +517,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  </div>
  <div class="card scroll sheet"><h2>Published membership fees (USD)</h2><p class="sub" style="font-size:13px"><a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA fee source</a> · New / renewal. Historical payments are not repriced. Life and Complimentary remain legacy records, not priced offers.</p>${Object.entries(B.MEMBERSHIP_FEES).map(([region, plans]) => `<h3>${region}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${p}</td><td>$${fees[0]} / $${fees[1]}</td><td>$${fees[2]} / $${fees[3]}</td></tr>`).join("")}</tbody></table>`).join("")}</div>
  <div class="card"><h2>Payments</h2><div class="kv"><div>PayPal</div><div>${esc(c.secretary.paypal)}</div><div>Checks to</div><div>${esc(c.secretary.mail)}</div></div></div>
- <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">The top bar shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces demo member/show/payment records with fictional seed data but preserves imported public breeders. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
+ <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">The top bar shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces demo member/show/payment records with fictional seed data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
 </div>`, { title: "Settings" });
   };
   App.actions.saveSettings = () => {

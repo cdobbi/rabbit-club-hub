@@ -11,8 +11,8 @@
 <h1>One app. The right workspace for you.</h1>
 <p class="sub">Shows, breed sanctions and memberships stay connected. Choose where you work.</p>
 <div class="workspace-cards">
- <a class="card workspace-card show" href="#showadmin" data-go="showadmin"><span class="workspace-role">Area all-breed club</span><h2>ShowClubHub</h2><p>For the show administrator or secretary.</p><ul><li>Publish shows and ARBA numbers once</li><li>See issued breed-sanction numbers</li><li>Hand off show reports to the breed club</li><li>Find your own show-club members</li></ul><b>Open show-club workspace →</b></a>
- <a class="card workspace-card breed" href="#admin" data-go="admin"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><p>For the breed-club administrator or secretary.</p><ul><li>Manage your club's memberships</li><li>Confirm payments and issue sanctions</li><li>Review reports and follow up</li><li>Find records and audit downloads</li></ul><b>Open breed-club workspace →</b></a>
+ <a class="card workspace-card show" href="#showadmin" data-go="showadmin"><span class="workspace-role">Area all-breed club</span><h2>ShowClubHub</h2><p>Show operations and a separate club secretary desk.</p><ul><li>Publish shows and ARBA numbers once</li><li>See issued sanctions and hand off reports</li><li>Find your own show-club members</li><li>Log club inquiries and share meeting minutes</li></ul><b>Open show-club workspace →</b></a>
+ <a class="card workspace-card breed" href="#admin" data-go="admin"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><p>For the breed-club administrator or secretary.</p><ul><li>Manage your club's memberships</li><li>Confirm payments and issue sanctions</li><li>Review reports and follow up</li><li>Log inquiries, share minutes and export records</li></ul><b>Open breed-club workspace →</b></a>
  <a class="card workspace-card member" href="#me" data-go="me"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>For members, families and exhibitors.</p><ul><li>Find memberships and renewal details</li><li>Request a breed sanction for a show</li><li>See shows, results and points</li><li>Find breeders and club information</li></ul><b>Open member workspace →</b></a>
 </div>
 <div class="note" style="margin-top:16px">These are demo workspaces, not secure logins. Switching workspaces demonstrates the workflow; it does not grant real access. No email or payment is sent. Product names are provisional, not trademark-cleared.</div>` });
@@ -44,7 +44,7 @@
     if (!c) return showView("showadmin", "<h1>No show clubs on file</h1>", "My shows");
     const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
     const published = db().showCatalog.filter((e) => e.club === c.name);
-    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show-secretary workspace · ${esc(c.secretary)} · all-breed area club · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
+    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="#showsecretary" data-go="showsecretary">Club secretary desk: inquiries &amp; minutes</a> · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
 <div class="note">Publish the ARBA numbers once. Members select the show; the breed secretary confirms payment and adds the breed prefix. You see the issued numbers here—no extra copying back through the exhibitor.</div>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Show</th><th>ARBA # → breed #</th><th>Breed club / payment</th><th>Report handoff</th></tr></thead><tbody>

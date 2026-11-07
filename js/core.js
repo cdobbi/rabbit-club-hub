@@ -70,7 +70,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   };
 
-  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  const ADMIN_NAV = [["admin", "Dashboard"], ["secretary", "Secretary desk"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "ShowClubHub", route: "showadmin", label: "Area show-club secretary" },
@@ -90,14 +90,14 @@ ${navigation(ADMIN_NAV, on)}
 <div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
+    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["breeders", "Breeders"], ["clubminutes", "Club minutes"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-go="admin" style="opacity:.85">Admin</a></div>`;
   }
   function showHeader(on) {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">ShowClubHub</a>
-${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
+${navigation([["showadmin", "Show operations"], ["showsecretary", "Secretary desk"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
 <div class="who">Area all-breed club · demo</div>`;
   }
 
@@ -111,7 +111,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "secretary", "showsecretary", "clubminutes"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" ? '<a class="workspace-brand" href="#welcome" data-go="welcome">Club Hub · demo</a>' : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     App.$("#data-origin").textContent = App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
@@ -134,7 +134,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
       el.setAttribute("aria-expanded", String(open));
     },
     resetDemo() {
-      if (!confirm("Reset demo member/show/payment records to fictional seed data? Your imported public breeder directory will be preserved. Other added records will be erased; download a backup first.")) return;
+      if (!confirm("Reset demo member/show/payment records to fictional seed data? Imported breeders and secretary inquiries/minutes are kept. Club settings and area rosters are retained when secretary records exist. Other added records will be erased; download a backup first.")) return;
       App.reset();
       App.toast("Demo data reset");
       App.render();

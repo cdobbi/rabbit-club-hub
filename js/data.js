@@ -84,6 +84,7 @@
       ];
     }
     if (db.breeders === undefined) db.breeders = [];
+    if (db.clubOffice === undefined) db.clubOffice = { inquiries: [], minutes: [] };
     if (db.memberResults === undefined) db.memberResults = [
       { ex: "Jordan Avery", div: "Open", pts: 487, place: "5th", shows: 4, origin: "seed",
         list: [["2026-10-03", "Golden Bear RF · Open B", "BOB", "Senior Doe · AV-21"], ["2026-09-26", "Prairie Wind RC · Battle of the Blues", "BOS", "Senior Buck · AV-09"], ["2026-08-01", "North Woods RC · Open A", "2nd", "Junior Doe · AV-30"]],
@@ -119,13 +120,101 @@
         new Set(db.breeders.map((b) => b.id)).size !== db.breeders.length)) throw new Error("Breeders must be valid, uniquely identified actual public listings; breeder seed data is not accepted.");
     if ((db.memberResults !== undefined && (!Array.isArray(db.memberResults) || db.memberResults.some((r) => !r || typeof r.ex !== "string" || !Array.isArray(r.list) || !Array.isArray(r.rabbits)))) ||
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
-    return ensureWorkspaces(db);
+    ensureWorkspaces(db);
+    validateClubOffice(db);
+    return db;
+  }
+
+  function officeScope(db, key) {
+    if (key === "breed") return { workspace: "breed", clubId: db.club.abbr, name: db.club.name };
+    const club = db.showClubs.find((c) => c.id === key);
+    if (!club) throw new Error("Select a club on file for the secretary desk.");
+    return { workspace: "show", clubId: club.id, name: club.name };
+  }
+
+  function officeText(value, label, maximum, optional = false) {
+    if (typeof value !== "string" || (!optional && !value.trim()) || value.length > maximum) throw new Error(`Enter ${label} (${maximum} characters maximum).`);
+    return value.trim();
+  }
+
+  function officeDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+        !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value) throw new Error("Enter a valid calendar date.");
+    return value;
+  }
+
+  function officeFields(kind, input) {
+    if (!input || typeof input !== "object") throw new Error("Enter a club secretary record.");
+    const row = { date: officeDate(input.date) };
+    if (kind === "inquiries") {
+      row.from = officeText(input.from, "the sender's name", 200);
+      row.email = officeText(input.email, "a reply email or leave it blank", 254, true);
+      if (row.email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(row.email)) throw new Error("Enter a valid reply email.");
+      row.subject = officeText(input.subject, "an inquiry subject", 200);
+      row.notes = officeText(input.notes, "inquiry notes", 10000, true);
+      if (!["Open", "Resolved"].includes(input.status)) throw new Error("Select Open or Resolved for the inquiry.");
+      row.status = input.status;
+    } else if (kind === "minutes") {
+      row.title = officeText(input.title, "a meeting title", 200);
+      row.body = officeText(input.body, "meeting minutes", 20000);
+    } else throw new Error("Select inquiries or minutes.");
+    return row;
+  }
+
+  function officeRows(db, key, kind, publishedOnly = false) {
+    const scope = officeScope(db, key);
+    if (!["inquiries", "minutes"].includes(kind) || (publishedOnly && kind !== "minutes")) throw new Error("Select inquiries or minutes.");
+    return db.clubOffice[kind].filter((r) => r.workspace === scope.workspace && r.clubId === scope.clubId && (!publishedOnly || r.published));
+  }
+
+  function saveOfficeRecord(db, key, kind, input, id) {
+    const scope = officeScope(db, key), fields = officeFields(kind, input);
+    const existing = id ? officeRows(db, key, kind).find((r) => r.id === id) : null;
+    if (id && !existing) throw new Error("That record does not belong to this club.");
+    if (existing?.published) throw new Error("Unshare these minutes before editing the draft.");
+    if (existing) Object.assign(existing, fields);
+    else {
+      const row = Object.assign({ id: nextId(db, kind === "minutes" ? "M" : "I"), workspace: scope.workspace, clubId: scope.clubId }, fields);
+      if (kind === "minutes") row.published = false;
+      db.clubOffice[kind].push(row);
+      return row;
+    }
+    return existing;
+  }
+
+  function shareMinutes(db, key, id, published) {
+    const row = officeRows(db, key, "minutes").find((r) => r.id === id);
+    if (!row || typeof published !== "boolean") throw new Error("Select this club's minutes and a valid sharing choice.");
+    row.published = published;
+    return row;
+  }
+
+  function validateClubOffice(db) {
+    const office = db.clubOffice;
+    if (!office || !Array.isArray(office.inquiries) || !Array.isArray(office.minutes)) throw new Error("Invalid club secretary records.");
+    const ids = new Set();
+    for (const kind of ["inquiries", "minutes"]) {
+      for (const row of office[kind]) {
+        if (!row || typeof row.id !== "string" || !row.id || ids.has(row.id)) throw new Error("Club secretary records need unique IDs.");
+        ids.add(row.id);
+        const scope = officeScope(db, row.workspace === "breed" ? "breed" : row.clubId);
+        if (row.workspace !== scope.workspace || row.clubId !== scope.clubId) throw new Error("Invalid secretary record club.");
+        officeFields(kind, row);
+        if (kind === "minutes" && typeof row.published !== "boolean") throw new Error("Minutes need an explicit sharing status.");
+      }
+    }
   }
 
   function resetDemoRecords(db) {
     const seed = buildSeed();
     seed.breeders = structuredClone(db.breeders || []);
     if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
+    if (db.clubOffice && (db.clubOffice.inquiries.length || db.clubOffice.minutes.length)) {
+      seed.clubOffice = structuredClone(db.clubOffice);
+      seed.club = structuredClone(db.club);
+      seed.showClubs = structuredClone(db.showClubs);
+      seed.seq = Math.max(seed.seq, db.seq);
+    }
     return seed;
   }
 
@@ -293,7 +382,7 @@
     return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

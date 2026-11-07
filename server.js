@@ -12,7 +12,7 @@ const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/css/styles.css", [path.join("css", "styles.css"), "text/css"]],
-  ...["data", "integrity", "core", "email", "admin", "records", "public", "workspaces", "storage"].map((name) =>
+  ...["data", "integrity", "core", "email", "admin", "records", "public", "workspaces", "secretary", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");

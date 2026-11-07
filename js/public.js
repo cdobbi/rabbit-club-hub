@@ -159,7 +159,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
  </div>
  <div class="member-community">
   <div class="card"><h2>Household &amp; account</h2>${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div>${esc(p.name)}<br><small style="color:var(--muted)">${esc(p.division)}</small></div></div>`).join("")}<p style="margin-bottom:0"><a data-act="placeholder">Edit my contact info</a> · <a data-go="signin">Sign out</a></p></div>
-  <div class="card"><h2>Club business</h2>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
+  <div class="card"><h2>Club business</h2><a href="#clubminutes" data-go="clubminutes">View shared meeting minutes</a>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
  </div>
 </div>`, "My account");
   };

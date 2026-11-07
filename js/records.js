@@ -7,6 +7,12 @@
   const eClub = (id) => (App.event(id) || {}).club || "";
 
   const DATASETS = {
+    officeinquiries: { label: "Club inquiries", rows: () => db().clubOffice.inquiries, cols: [
+      ["ID", (r) => r.id], ["Workspace", (r) => r.workspace], ["Club ID", (r) => r.clubId], ["Received", (r) => r.date],
+      ["From", (r) => r.from], ["Reply email", (r) => r.email], ["Subject", (r) => r.subject], ["Status", (r) => r.status], ["Notes", (r) => r.notes]] },
+    officeminutes: { label: "Meeting minutes", rows: () => db().clubOffice.minutes, cols: [
+      ["ID", (r) => r.id], ["Workspace", (r) => r.workspace], ["Club ID", (r) => r.clubId], ["Meeting date", (r) => r.date],
+      ["Title", (r) => r.title], ["Shared (demo)", (r) => r.published ? "Yes" : "No"], ["Minutes", (r) => r.body]] },
     breeders: { label: "Actual public breeders", rows: () => db().breeders, cols: [
       ["ID", (b) => b.id], ["Name", (b) => b.name], ["Rabbitry", (b) => b.rabbitry], ["City", (b) => b.city], ["State", (b) => b.state],
       ["Email", (b) => b.email], ["Phone", (b) => b.phone], ["Data origin", (b) => b.origin], ["Source", (b) => b.source], ["Imported", (b) => b.importedOn]] },

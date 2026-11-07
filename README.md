@@ -16,7 +16,7 @@ Open `http://127.0.0.1:4173/`. The entry screen offers ShowClubHub, BreedClubHub
 
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 
-Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders are preserved.
+Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
 
 ```
 npm test   # record-integrity tests (Node 18+)
@@ -90,7 +90,15 @@ The supplied Beehive State RBA excerpts describe club officers and directors, no
 - Treasurer: funds, banking, detailed financial records, budget and tax-report preparation; officers conduct an annual audit.
 - Directors: approved-budget responsibilities, correspondence and reports; awards/auction/raffle records and funds handoff, social media, equipment inventory/rentals/logistics, concessions, fundraising and venue bids.
 
-These imply future shared records and task ownership, rather than assigning every job to a secretary. The app can eventually assist with applications, minutes, financial exports, inventories and checklists. It does not conduct meetings, hold funds, replace an audit, move equipment, run concessions or satisfy licensing obligations. Those capabilities are not newly implemented by adding a pricing page. The excerpts contain no visible compensation schedule and do not verify the reported show-secretary wage.
+These guide the role labels and secretary desk, rather than assigning every job to a secretary. They are one club's excerpts, not verified RRCA bylaws or a universal ARBA job description; clipped sections have not been inferred. The app does not conduct meetings, hold funds, replace an audit, move equipment, run concessions or satisfy licensing obligations. The excerpts contain no visible compensation schedule and do not verify the reported show-secretary wage.
+
+**Club secretary desk:** available in BreedClubHub and ShowClubHub, separately from **Show operations**. Each club has its own manually logged inquiries (sender, optional reply email, subject, notes and Open/Resolved status) and editable meeting-minute drafts. An inquiry's reply link uses the email chooser; opening a draft never sends it or marks the inquiry resolved. Nothing reads or synchronizes the club's Gmail inbox.
+
+Minutes are saved as drafts and do not appear in **Club minutes** until the secretary explicitly confirms sharing a reviewed copy. Unshare before editing; save and share again after review. The member-view club selector shows only shared copies for the selected club, not drafts or inquiry notes. This is a demo publication workflow, **not secure member-only access**; use fictional test content and keep official Google documents during the parallel trial unless the club approves a replacement. No Google document updates, approval automation or email notifications are implemented.
+
+The local JSON database stores these records under `clubOffice.inquiries` and `clubOffice.minutes`, with workspace/club IDs. Full backup/restore and the Records & Audit CSV downloads include them; minutes also have a text download. Legacy files gain empty arrays, never invented correspondence or minutes. Reset demo preserves secretary records and the settings/rosters they reference.
+
+The breed desk links to existing membership/application records. The area-club desk links only to its own read-only roster; area-club application review/editing is still deferred. Treasury and director tools are not added in this phase, and no price changes or new charges accompany the desk.
 
 ### ShowPro research and the eventual outcome
 

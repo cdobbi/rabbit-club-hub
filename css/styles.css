@@ -112,6 +112,13 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .compact .todo{gap:10px;padding:8px 0;font-size:13px}
 .compact .todo small{font-size:12px;line-height:1.4}
 .quick-actions{display:flex;gap:8px;flex-wrap:wrap}
+.office-links{align-items:center;margin-bottom:12px}
+.office-forms{align-items:start}.office-forms input,.office-forms textarea{min-width:0}
+.office-forms .quick-actions{margin-top:10px}
+.office-lists,.office-roles{margin-top:12px}
+.office-lists details{border-top:1px solid var(--line);padding:10px 0}
+.office-lists summary,.office-roles summary{cursor:pointer;overflow-wrap:anywhere}
+.office-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .admin-page .g2{align-items:start;grid-template-columns:1.6fr 1fr}
 .admin-page .kv{grid-template-columns:48px minmax(0,1fr);font-size:13px}
 .me-page{padding-top:12px;padding-bottom:8px}
