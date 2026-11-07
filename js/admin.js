@@ -241,7 +241,7 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
   V.sanctions = () => {
     const d = db(), t = App.today(), tab = App.ui.sTab;
     const sanc = d.events.filter((e) => e.status === "sanctioned");
-    const waiting = sanc.filter((e) => e.report === "pending" && e.date < t).sort(byDate);
+    const waiting = sanc.filter((e) => e.report !== "processed" && (e.reportDelivery || (e.report === "pending" && e.date < t))).sort(byDate);
     const upcoming = sanc.filter((e) => e.date >= t).sort(byDate);
     const processed = sanc.filter((e) => e.report === "processed").sort(byDate).reverse();
     const requests = d.events.filter((e) => e.status === "requested");

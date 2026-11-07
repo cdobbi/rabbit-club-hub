@@ -1,0 +1,50 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const B = require("../js/data.js");
+const I = require("../js/integrity.js");
+
+test("legacy browser records gain distinct show-club rosters and a shared catalog without losing existing records", () => {
+  const db = B.buildSeed();
+  delete db.showClubs;
+  delete db.showCatalog;
+  const households = JSON.stringify(db.households), payments = JSON.stringify(db.payments);
+  B.ensureWorkspaces(db);
+  assert.equal(JSON.stringify(db.households), households);
+  assert.equal(JSON.stringify(db.payments), payments);
+  assert.equal(db.showCatalog[0].shows[0].arba, "ZOA0711");
+  assert.ok(db.showClubs.length > 1);
+  assert.notEqual(db.showClubs[0].members[0].id, db.showClubs[1].members[0].id);
+  const roster = db.showClubs;
+  B.ensureWorkspaces(db);
+  assert.equal(db.showClubs, roster);
+});
+
+test("paid, issued show reports are handed off on the shared record without processing results", () => {
+  const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
+  const club = db.showClubs.find((c) => c.name === e.club);
+  const numbers = db.sanctions.map((s) => s.number);
+  const delivery = B.handoffReport(db, e.id, club.id, { name: "demo-report.csv", size: 200 }, B.TODAY);
+  assert.equal(delivery.toClub, "RRCA");
+  assert.equal(delivery.simulated, true);
+  assert.equal(e.report, "pending");
+  assert.equal(e.reportOn, null);
+  assert.deepEqual(db.sanctions.map((s) => s.number), numbers);
+  assert.ok(!I.runChecks(db, B.TODAY).flatMap((c) => c.items).some((item) => item.includes(e.club) && item.includes("119")));
+  assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "again.csv", size: 20 }, B.TODAY), /already/);
+});
+
+test("report handoff rejects another club, unpaid requests, future shows and missing files", () => {
+  const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
+  const club = db.showClubs.find((c) => c.name === e.club);
+  const file = { name: "demo.csv", size: 100 };
+  assert.throws(() => B.handoffReport(db, e.id, db.showClubs.find((c) => c.id !== club.id).id, file, B.TODAY), /does not belong/);
+  assert.throws(() => B.handoffReport(db, e.id, club.id, null, B.TODAY), /nonempty/);
+  assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "empty.csv", size: 0 }, B.TODAY), /nonempty/);
+  const future = db.events.find((x) => x.date > B.TODAY && x.status === "sanctioned");
+  assert.throws(() => B.handoffReport(db, future.id, db.showClubs.find((c) => c.name === future.club).id, file, B.TODAY), /after the show/);
+  e.paid = false;
+  assert.throws(() => B.handoffReport(db, e.id, club.id, file, B.TODAY), /paid and issued/);
+  e.paid = true;
+  e.status = "requested";
+  assert.throws(() => B.handoffReport(db, e.id, club.id, file, B.TODAY), /paid and issued/);
+});
