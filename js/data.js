@@ -85,6 +85,7 @@
     }
     if (db.breeders === undefined) db.breeders = [];
     if (db.clubOffice === undefined) db.clubOffice = { inquiries: [], minutes: [] };
+    if (db.registrations === undefined) db.registrations = [];
     if (db.memberResults === undefined) db.memberResults = [
       { ex: "Jordan Avery", div: "Open", pts: 487, place: "5th", shows: 4, origin: "seed",
         list: [["2026-10-03", "Golden Bear RF · Open B", "BOB", "Senior Doe · AV-21"], ["2026-09-26", "Prairie Wind RC · Battle of the Blues", "BOS", "Senior Buck · AV-09"], ["2026-08-01", "North Woods RC · Open A", "2nd", "Junior Doe · AV-30"]],
@@ -122,6 +123,7 @@
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
     ensureWorkspaces(db);
     validateClubOffice(db);
+    validateRegistrations(db);
     return db;
   }
 
@@ -206,6 +208,7 @@
   }
 
   function resetDemoRecords(db) {
+    if (db.registrations?.length) throw new Error("Demo reset is disabled while show registrations exist. Export a full backup and use a separate demo file to avoid losing linked entries.");
     const seed = buildSeed();
     seed.breeders = structuredClone(db.breeders || []);
     if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
@@ -216,6 +219,95 @@
       seed.seq = Math.max(seed.seq, db.seq);
     }
     return seed;
+  }
+
+  function entryEvent(db, id) {
+    const event = db.showCatalog.find((e) => e.id === id);
+    if (!event || !db.showClubs.some((c) => c.id === event.showClubId && c.name === event.club)) throw new Error("Select a show published by a participating area club.");
+    return event;
+  }
+  function openEntryEvents(db, date) {
+    return db.showCatalog.filter((e) => e.entriesOpen === true && e.date >= date &&
+      db.showClubs.some((c) => c.id === e.showClubId && c.name === e.club)).slice().sort((a, b) => a.date.localeCompare(b.date));
+  }
+  function setEntriesOpen(db, eventId, clubId, open, date) {
+    const event = db.showCatalog.find((e) => e.id === eventId), club = db.showClubs.find((c) => c.id === clubId);
+    if (!event || !club || event.club !== club.name) throw new Error("This published show does not belong to the selected area club.");
+    if (typeof open !== "boolean" || (open && event.date < date)) throw new Error("Only current or future shows can open demo entries.");
+    event.showClubId = clubId;
+    event.entriesOpen = open;
+    return event;
+  }
+  function registrationFields(db, event, input) {
+    if (!input || typeof input !== "object") throw new Error("Enter an exhibitor and rabbits.");
+    const household = db.households.find((h) => h.id === input.householdId);
+    const person = household?.people.find((p) => p.id === input.exhibitorId);
+    if (!person) throw new Error("Choose an exhibitor from your demo household.");
+    const email = officeText(input.email, "a contact email", 254);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Error("Enter a valid contact email.");
+    if (!Array.isArray(input.rabbits) || !input.rabbits.length) throw new Error("Add at least one rabbit.");
+    const pairs = new Set();
+    const rabbits = input.rabbits.map((r) => {
+      if (!r || typeof r !== "object") throw new Error("Enter valid rabbit details.");
+      const ear = officeText(r.ear, "an ear / tattoo number", 100).toUpperCase();
+      const breed = officeText(r.breed, "a breed", 100), variety = officeText(r.variety, "a variety", 100);
+      const className = officeText(r.className, "a class", 100);
+      if (!["Buck", "Doe"].includes(r.sex)) throw new Error("Choose Buck or Doe.");
+      if (!Array.isArray(r.shows) || !r.shows.length) throw new Error("Select at least one show for every rabbit.");
+      for (const number of r.shows) {
+        const show = event.shows.find((s) => s.arba === number);
+        if (!show) throw new Error("Select only shows published for this event.");
+        if (show.type === "Youth" && person.division !== "Youth") throw new Error("Youth shows require a Youth exhibitor.");
+        const pair = ear + "\n" + number;
+        if (pairs.has(pair)) throw new Error("The same rabbit cannot be entered twice in the same show.");
+        pairs.add(pair);
+      }
+      return { ear, breed, variety, className, sex: r.sex, shows: [...r.shows] };
+    });
+    return { householdId: household.id, exhibitorId: person.id, exhibitor: person.name, email, rabbits };
+  }
+  function submitRegistration(db, eventId, input, date) {
+    const event = entryEvent(db, eventId);
+    if (!event.entriesOpen || event.date < date) throw new Error("Demo entries are closed for this show.");
+    const fields = registrationFields(db, event, input);
+    const previous = db.registrations.filter((r) => r.catalogId === eventId && r.exhibitorId === fields.exhibitorId && r.householdId === fields.householdId && r.status !== "Withdrawn");
+    if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
+    const row = Object.assign({ id: nextId(db, "REG"), catalogId: event.id, showClubId: event.showClubId, date: officeDate(date), status: "Pending review", reviewNote: "" }, fields);
+    db.registrations.push(row);
+    return row;
+  }
+  function reviewRegistration(db, clubId, id, status, note) {
+    const row = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
+    if (!row) throw new Error("That registration does not belong to this area club.");
+    if (row.status === "Withdrawn" || !["Reviewed (demo)", "Needs correction"].includes(status)) throw new Error("Choose a review status for a non-withdrawn registration.");
+    const reviewNote = officeText(note, "a review note", 2000, status !== "Needs correction");
+    row.status = status;
+    row.reviewNote = reviewNote;
+    return row;
+  }
+  function withdrawRegistration(db, householdId, id) {
+    const row = db.registrations.find((r) => r.id === id && r.householdId === householdId);
+    if (!row || row.status === "Withdrawn") throw new Error("Select a current registration for your household.");
+    row.status = "Withdrawn";
+    return row;
+  }
+  function validateRegistrations(db) {
+    if (!Array.isArray(db.registrations)) throw new Error("Invalid show registration records.");
+    for (const e of db.showCatalog) {
+      if (e.entriesOpen !== undefined && typeof e.entriesOpen !== "boolean") throw new Error("Show entry availability must be true or false.");
+      if (e.entriesOpen || e.showClubId !== undefined) entryEvent(db, e.id);
+    }
+    const ids = new Set();
+    for (const r of db.registrations) {
+      if (!r || typeof r.id !== "string" || !r.id || ids.has(r.id)) throw new Error("Show registrations need unique IDs.");
+      ids.add(r.id);
+      const event = entryEvent(db, r.catalogId);
+      if (event.showClubId !== r.showClubId || !["Pending review", "Reviewed (demo)", "Needs correction", "Withdrawn"].includes(r.status)) throw new Error("Invalid show registration club or status.");
+      registrationFields(db, event, r);
+      officeDate(r.date);
+      officeText(r.reviewNote, "a review note", 2000, r.status !== "Needs correction");
+      officeText(r.exhibitor, "an exhibitor name", 200);
+    }
   }
 
   function handoffReport(db, eventId, showClubId, file, onDate) {
@@ -382,7 +474,7 @@
     return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
