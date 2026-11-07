@@ -50,8 +50,8 @@ The standings in this demo are sample numbers. A real version would need RRCA's 
 ## Project layout
 
 ```
-index.html          page shell, demo bar and watermark
-css/styles.css      styles, including the watermark
+index.html          page shell and demo bar
+css/styles.css      styles
 js/data.js          fictional seed data and shared fee/sanction rules
 js/integrity.js     records checks (shared with the tests)
 js/core.js          state, helpers, routing

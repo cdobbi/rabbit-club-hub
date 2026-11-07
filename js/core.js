@@ -113,7 +113,6 @@
   };
 
   App.start = () => {
-    App.$("#wm").innerHTML = `A product of <b>HopNcode</b> and <b>Warren Ledger</b> · © 2026 All rights reserved · Demo with fictional data`;
     window.addEventListener("hashchange", App.render);
     App.render();
   };

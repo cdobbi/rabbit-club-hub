@@ -1,16 +1,11 @@
 /* Breed Club Hub demo. © 2026 HopNcode and Warren Ledger. All rights reserved. */
 :root{--brand:#7a2e1f;--brand2:#a8452f;--bg:#f7f5f2;--card:#fff;--ink:#1f1b18;--muted:#6b635c;--line:#e7e1da;--ok:#2e7d4f;--warn:#b7791f;--bad:#b42318;--chip:#f1ece6}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:40px}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 a{color:var(--brand);text-decoration:none;cursor:pointer}
 a:hover{text-decoration:underline}
 
-/* Watermark: tiled across every page and a fixed notice strip */
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;opacity:.06;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='260'><text x='20' y='150' transform='rotate(-24 230 130)' font-family='Segoe UI,Arial,sans-serif' font-size='17' font-weight='700' fill='%23000'>HopNcode · Warren Ledger · All rights reserved</text></svg>")}
-.watermark{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:rgba(31,27,24,.92);color:#f3e9e4;font-size:12px;text-align:center;padding:6px 12px;letter-spacing:.2px}
-.watermark b{color:#fff}
-@media print{.watermark{position:static}.demo-bar,header nav,.no-print{display:none!important}body::before{opacity:.08}}
+@media print{.demo-bar,header nav,.no-print{display:none!important}}
 
 .demo-bar{background:#222;color:#ddd;font-size:13px;padding:6px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .demo-bar b{color:#fff}.demo-bar a{color:#ffd8a8}
@@ -55,7 +50,7 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .big .ic{font-size:28px}.big h2{margin:8px 0 4px}.big p{margin:0;color:var(--muted);font-size:14px}
 .steps{display:flex;gap:8px;margin-bottom:20px}.steps div{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps div.on{background:var(--brand)}
 .plan{border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:#fff}.plan.on{border-color:var(--brand);background:#fbf3f1}.plan b{font-size:20px}
-.toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;display:none;z-index:10000;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:10px;display:none;z-index:10000;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .menu{position:relative}.menu .pop{display:none;position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.1);min-width:200px;z-index:5}
 .menu.open .pop{display:block}.pop a{display:block;padding:10px 14px;color:var(--ink)}.pop a:hover{background:var(--chip);text-decoration:none}
 .login{max-width:420px;margin:40px auto}
