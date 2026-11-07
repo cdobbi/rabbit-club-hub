@@ -58,6 +58,19 @@ ${events.map((e) => {
 <p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for show clubs are not implemented.</p>`, "Club members");
   };
 
+  V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>
+<p class="sub">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
+<div class="card scroll sheet"><table><thead><tr><th>Question</th><th>Simple shared workflow</th><th>Available here</th></tr></thead><tbody>
+<tr><td>Which show and sanctions?</td><td>Publish ARBA numbers once; member selects the show; breed secretary confirms payment and adds the prefix.</td><td><a data-go="showadmin">Working demo</a></td></tr>
+<tr><td>Who entered and paid?</td><td>One exhibitor and entry record reused for confirmation, check-in and payment tracking. Club membership remains separate from entering a show.</td><td>Later phase · not built</td></tr>
+<tr><td>What won?</td><td>Record classes, counts, placings, ear numbers and awards once; produce reports from those results.</td><td>Later phase · no judging or report parser yet</td></tr>
+<tr><td>Who needs the report?</td><td>Generate exhibitor reports and breed-specific club reports from the same results, using the issued sanctions to identify club recipients.</td><td>Handoff metadata demo only · no files sent</td></tr>
+<tr><td>What still needs attention?</td><td>Track pending sanctions, unpaid fees, missing reports and received reports awaiting review separately.</td><td><a data-go="showadmin">Show status</a> / <a data-go="sanctions">breed review</a></td></tr>
+<tr><td>Which points count?</td><td>Breed club checks membership eligibility and applies its approved rules after reviewing the results.</td><td>Sample points only · RRCA formula unverified</td></tr>
+</tbody></table></div>
+<div class="note" style="margin-top:12px">Keep using your existing show software while we test. The next useful input is an authorized sample exhibitor report and breed-club report, with private details removed. We can then confirm the required output fields before building an importer. No ShowPro connection or compatibility is claimed.</div>
+<p class="sub" style="margin-top:12px">Research: <a href="https://www.showprogram.com/" target="_blank" rel="noopener">ShowPro publisher</a> and <a href="https://www.kwcages.com/showpro-rabbit-show-program.html" target="_blank" rel="noopener">published ShowPro III features</a>. This is our own workflow design, not copied software.</p>`, "Show workflow");
+
   V.showpublish = () => {
     const c = currentClub();
     if (!c) return showView("showpublish", "<h1>No show clubs on file</h1>", "Publish a show");

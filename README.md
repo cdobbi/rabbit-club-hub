@@ -16,7 +16,7 @@ Open `http://127.0.0.1:4173/`. The entry screen offers ShowClubHub, BreedClubHub
 
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 
-Use **Reset demo** (top bar or Settings) only when you intend to replace the current data with the fictional seed.
+Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders are preserved.
 
 ```
 npm test   # record-integrity tests (Node 18+)
@@ -24,7 +24,13 @@ npm test   # record-integrity tests (Node 18+)
 
 ## Local data file before SQL
 
-The local service automatically saves the complete editable database to **`private-data/club-data.json`** inside the program folder. It contains versioned JSON records for breed-club households/people, area-club member rosters, payments, shows, the shared show catalog, issued sanctions, report handoff metadata, applications, sample standings, held reports, exhibitor matches and audit history. Record IDs and links are retained for an eventual SQL migration; SQL is not connected yet. Fixed illustrative member-results and public breeder-reference content remain bundled seed/reference resources.
+The local service automatically saves the complete editable database to **`private-data/club-data.json`** inside the program folder. It contains versioned JSON records for public breeders, breed-club households/people, area-club member rosters, payments, shows, the shared show catalog, issued sanctions, report handoff metadata, applications, sample standings, member results/rabbits, club business, held reports, exhibitor matches and audit history. Record IDs and links are retained for an eventual SQL migration; SQL is not connected yet. Fictional fallback templates remain in the seed module; active records, including imported public breeders, are read from the JSON database rather than hardcoded into views.
+
+### Actual data versus seed data
+
+The 32 publicly listed RRCA breeders were imported from [the RRCA directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/) on November 7, 2026, including published phone numbers where provided. Each record has an ID, `origin: "actual-public"`, source URL and import date. These records live only in the ignored local JSON database and its backups, **not in tracked source code**. No fictional breeders are generated or accepted. A fresh checkout without your local file therefore shows an empty directory until you restore/import the actual listings.
+
+The top bar distinguishes actual public breeders from demo records elsewhere. Breeder publication is not proof of paid/current membership, and listings are not automatically turned into member accounts. Real member spreadsheets, actual show reports, payments and approved points rules are still missing, so those areas keep fictional seed records. Restore and JSON export preserve imported breeders; Reset demo preserves them as well. Explicitly replacing the entire database from a backup can replace the directory, so review that backup first.
 
 - `private-data/` is ignored by Git, including the primary file, previous-save `.bak` and temporary write file. **Never force-add private data to Git.** Ignoring files is not encryption or authentication.
 - Writes use a temporary file, disk flush and replacement; the previous complete file is retained as `club-data.json.bak`. Make separate backups outside the repository too.
@@ -53,6 +59,30 @@ The report button is available only for a completed show with a paid, issued bre
 This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Show-club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
 
 **Deferred phase: full show management.** Revisit exhibitor entries, classes, judging, results and show finances later. The current scope is the shared sanction/report handoff and clear club/member entry points, not a new show-management engine.
+
+### ShowPro research and the eventual outcome
+
+Checked November 7, 2026. [ShowPro's publisher](https://www.showprogram.com/) identifies ShowPro III as rabbit-show secretary software and links to [the published product description](https://www.kwcages.com/showpro-rabbit-show-program.html). The description documents:
+
+- Pre-entry, day-of-show and cooped-show support.
+- Manual payment posting, with services such as PayPal/Venmo/Zelle used outside the program.
+- Automated email confirmations, exhibitor/show reports, breed-club reports and digital E-Legs.
+- Show catalog creation, importing from the previous show, and maintaining breeds/varieties, judges and sanctions.
+- Windows/Mac operation under separately purchased FileMaker. Online entry, conventions and larger shows are separately contracted capabilities.
+
+These are verified advertised capabilities, not a hands-on review of an installed ShowPro system. The public sources inspected do not document an API or sufficient report/export schemas to implement a verified integration. We have not imported ShowPro data or copied its code, screens or proprietary forms.
+
+**Our eventual answered question:** For this show, who entered, what won, which breed sanctions were paid/issued, which exhibitors and breed clubs received the appropriate report, and what is still unresolved?
+
+| Stage | Shared data / outcome | Current scope |
+|---|---|---|
+| Show setup | Event, individual shows, ARBA numbers, breed sanctions, payment confirmation | Working demo |
+| Entries and check-in | Exhibitor, animals/classes, entry fees, payment status; reuse information instead of typing it again | Deferred |
+| Judging/results | Class and exhibitor counts, placings, ear numbers, awards; one canonical result record | Deferred |
+| Reports | Generate exhibitor and breed-specific club outputs from the same results; recipients derive from issued sanctions | Metadata-only handoff demo; real generation/delivery deferred |
+| Breed review | Receipt versus processing, membership matching and approved club point rules | Review status demo; actual import/calculation deferred |
+
+ShowClubHub's **Show workflow** page exposes this plan without presenting future features as working. The simplest next step is to examine an authorized, redacted ShowPro exhibitor report and breed-club report, establish the exact output fields and ARBA reporting requirements, then build an original import/review workflow around those outcomes. Keep the existing show software in use until output reconciliation passes. Do not assume ShowPro awards, ARBA display points and RRCA sweepstakes use identical formulas.
 
 **Admin**
 - **Dashboard**: a to-do list (held show reports, paid requests to approve, overdue reports, exhibitors to match, renewals) and a records-check summary.

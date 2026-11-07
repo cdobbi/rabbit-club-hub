@@ -37,6 +37,10 @@ test("all editable record sets persist to JSON and survive a service restart", a
   data.households[0].notes = "Fictional file persistence test";
   data.showClubs[0].members[0].role = "Demo file secretary";
   data.applications = [{ id: "J-file", people: [{ name: "Demo Applicant", division: "Adult" }], status: "Pending review" }];
+  data.breeders = [{ id: "TEST-B1", name: "Directory Test", rabbitry: "", city: "Test City", state: "UT", email: "directory@example.com", phone: "", origin: "actual-public", source: "https://example.com", importedOn: "2026-11-07" }];
+  data.breederSource = { count: 1, importedOn: "2026-11-07", origin: "actual-public" };
+  data.memberResults[0].pts = 123;
+  data.clubBusiness[0].detail = "File persistence test";
   const response = await put(f, data);
   assert.equal(response.status, 200);
   assert.deepEqual(JSON.parse(await fs.readFile(f.filename, "utf8")), data);

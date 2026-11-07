@@ -97,7 +97,7 @@ ${navigation(nav, on)}
   }
   function showHeader(on) {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">ShowClubHub</a>
-${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["showpublish", "Publish a show"]], on)}
+${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
 <div class="who">Area all-breed club · demo</div>`;
   }
 
@@ -111,7 +111,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "showadmin", "showmembers", "showpublish"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "showadmin", "showmembers", "showpublish", "showworkflow"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" ? '<a class="workspace-brand" href="#welcome" data-go="welcome">Club Hub · demo</a>' : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     App.$("#data-origin").textContent = App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
