@@ -58,7 +58,21 @@ The report button is available only for a completed show with a paid, issued bre
 
 This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Show-club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
 
-**Deferred phase: full show management.** Revisit exhibitor entries, classes, judging, results and show finances later. The current scope is the shared sanction/report handoff and clear club/member entry points, not a new show-management engine.
+### Exhibitor registration at participating area clubs
+
+MemberClubHub's **Enter a show** page and compact account list search by club, city, state or show name. Only current/future events explicitly opened for entries by their area club appear. ShowClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
+
+Exhibitors select a person from the demo household, a contact email and one or more rabbits (ear/tattoo, breed, variety, sex and class per the show catalog), selecting the individual Open/Youth/specialty shows for each rabbit. Youth shows require a Youth exhibitor. Duplicate rabbit/show entries for an exhibitor are rejected while the earlier registration is active. Neither breed-club membership nor an area-club membership is automatically created or required by this demo.
+
+Submission saves **Pending review** to `registrations` in the local JSON database. The area secretary records **Reviewed (demo)** or **Needs correction** with a note; the member sees the same status. Reviewed does not mean accepted into a real show. Exhibitors can withdraw; a correction is made by withdrawing and submitting a replacement while entries remain open. Closing entries blocks new submissions without deleting existing registrations or preventing review.
+
+This is distinct from buying/requesting a breed sanction. No payments, automatic emails, official breed/class eligibility validation, entry deadlines or real-show acceptance are implemented. Use fictional data until permissions and each club's rules are configured. Local JSON backup/restore and Records & Audit CSV exports include registrations and their rabbit/show selections. Demo reset is blocked while registrations exist to protect their linked household/catalog records; use a separate demo data file rather than erasing entries.
+
+**Deferred phase: full show management.** Paid entries, check-in, official class rules, judging, results and show finances remain future work. Local entry submission/review is not a complete show-management engine.
+
+### Umbrella-name check
+
+Checked November 7, 2026: **Club Hub / ClubHub is already used**, including [Club Hub's school-management web/mobile platform](https://clubhub.co/product). Exact-name web searches did not establish existing use of **RabbitClubHub / Rabbit Club Hub**, but lack of a search match is not domain availability or trademark clearance. No name change or domain purchase has been made; current workspace names remain provisional.
 
 ### Service pricing
 

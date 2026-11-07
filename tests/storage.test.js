@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { createLocalServer } = require("../server.js");
+const B = require("../js/data.js");
 
 async function fixture(t) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "club-hub-test-"));
@@ -41,6 +42,10 @@ test("all editable record sets persist to JSON and survive a service restart", a
   data.breederSource = { count: 1, importedOn: "2026-11-07", origin: "actual-public" };
   data.memberResults[0].pts = 123;
   data.clubBusiness[0].detail = "File persistence test";
+  const event = data.showCatalog[0], household = data.households[0];
+  B.setEntriesOpen(data, event.id, data.showClubs.find((club) => club.name === event.club).id, true, B.TODAY);
+  B.submitRegistration(data, event.id, { householdId: household.id, exhibitorId: household.people[0].id, email: household.email,
+    rabbits: [{ ear: "TEST", breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [event.shows[0].arba] }] }, B.TODAY);
   const response = await put(f, data);
   assert.equal(response.status, 200);
   assert.deepEqual(JSON.parse(await fs.readFile(f.filename, "utf8")), data);

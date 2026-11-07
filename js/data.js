@@ -272,7 +272,8 @@
     const fields = registrationFields(db, event, input);
     const previous = db.registrations.filter((r) => r.catalogId === eventId && r.exhibitorId === fields.exhibitorId && r.householdId === fields.householdId && r.status !== "Withdrawn");
     if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
-    const row = Object.assign({ id: nextId(db, "REG"), catalogId: event.id, showClubId: event.showClubId, date: officeDate(date), status: "Pending review", reviewNote: "" }, fields);
+    const submittedOn = officeDate(date);
+    const row = Object.assign({ id: nextId(db, "REG"), catalogId: event.id, showClubId: event.showClubId, date: submittedOn, status: "Pending review", reviewNote: "" }, fields);
     db.registrations.push(row);
     return row;
   }
@@ -471,7 +472,12 @@
     A("2026-10-08T17:20:00Z", "Sanction entered manually (Mail)", "Mohawk Valley Rabbit & Cavy Breeders · 4 sanctions · check #2290");
     A("2026-09-19T20:01:00Z", "Member added", "Dana Whitlock · Individual through 06/30/2029");
 
-    return ensureWorkspaces(db);
+    ensureWorkspaces(db);
+    for (const event of db.showCatalog) {
+      const club = db.showClubs.find((c) => c.name === event.club);
+      if (club) setEntriesOpen(db, event.id, club.id, true, TODAY);
+    }
+    return db;
   }
 
   const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
