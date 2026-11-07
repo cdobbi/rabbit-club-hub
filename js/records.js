@@ -7,6 +7,10 @@
   const eClub = (id) => (App.event(id) || {}).club || "";
 
   const DATASETS = {
+    registrations: { label: "Rabbit show registrations", rows: () => db().registrations, cols: [
+      ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Area club ID", (r) => r.showClubId],
+      ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
+      ["Review note", (r) => r.reviewNote], ["Rabbits / selected shows", (r) => JSON.stringify(r.rabbits)]] },
     officeinquiries: { label: "Club inquiries", rows: () => db().clubOffice.inquiries, cols: [
       ["ID", (r) => r.id], ["Workspace", (r) => r.workspace], ["Club ID", (r) => r.clubId], ["Received", (r) => r.date],
       ["From", (r) => r.from], ["Reply email", (r) => r.email], ["Subject", (r) => r.subject], ["Status", (r) => r.status], ["Notes", (r) => r.notes]] },

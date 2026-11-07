@@ -13,7 +13,7 @@
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#showadmin" data-go="showadmin"><span class="workspace-role">Area all-breed club</span><h2>ShowClubHub</h2><p>Show operations and a separate club secretary desk.</p><ul><li>Publish shows and ARBA numbers once</li><li>See issued sanctions and hand off reports</li><li>Find your own show-club members</li><li>Log club inquiries and share meeting minutes</li></ul><b>Open show-club workspace →</b></a>
  <a class="card workspace-card breed" href="#admin" data-go="admin"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><p>For the breed-club administrator or secretary.</p><ul><li>Manage your club's memberships</li><li>Confirm payments and issue sanctions</li><li>Review reports and follow up</li><li>Log inquiries, share minutes and export records</li></ul><b>Open breed-club workspace →</b></a>
- <a class="card workspace-card member" href="#me" data-go="me"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>For members, families and exhibitors.</p><ul><li>Find memberships and renewal details</li><li>Request a breed sanction for a show</li><li>See shows, results and points</li><li>Find breeders and club information</li></ul><b>Open member workspace →</b></a>
+ <a class="card workspace-card member" href="#me" data-go="me"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>For members, families and exhibitors.</p><ul><li>Find memberships and renewal details</li><li>Enter rabbits at participating shows (demo)</li><li>Request breed sanctions separately</li><li>Find breeders, results and club information</li></ul><b>Open member workspace →</b></a>
 </div>
 <div class="note" style="margin-top:16px">These are demo workspaces, not secure logins. Switching workspaces demonstrates the workflow; it does not grant real access. No email or payment is sent. Product names are provisional, not trademark-cleared.</div>` });
 
@@ -58,7 +58,8 @@ ${events.map((e) => {
     }).join("") || '<tr><td colspan="4">No breed-sanction requests for this area club yet.</td></tr>'}
 </tbody></table></div>
 <p class="sub" style="margin-top:8px;font-size:13px">Only this demo's connected breed club (RRCA) is shown. The send button records a handoff and filename in the shared record; file contents are not uploaded, stored or emailed. It does not calculate points.</p>
-<h2>Published shows available to members</h2><div class="tile-grid">${published.map((e) => `<article class="card tile"><span class="chip">${App.fmt(e.date)}</span><h2>${esc(e.city)}, ${esc(e.state)}</h2>${e.shows.map((s) => `<p>${esc(s.name)} · <span class="mono">${esc(s.arba)}</span></p>`).join("")}<small>Find this show in MemberClubHub's sanction search.</small></article>`).join("") || '<p class="sub">No future shows published yet.</p>'}</div>`, "My shows");
+<div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
+<div class="tile-grid">${published.map((e) => `<article class="card tile"><span class="chip">${App.fmt(e.date)}</span><h2>${esc(e.city)}, ${esc(e.state)}</h2>${e.shows.map((s) => `<p>${esc(s.name)} · <span class="mono">${esc(s.arba)}</span></p>`).join("")}<small>Find this show in MemberClubHub's sanction search.</small><p>Rabbit entries: ${e.entriesOpen && e.date >= App.today() ? "Open (demo)" : "Closed"}</p><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close demo entries" : "Open demo entries"}</button></article>`).join("") || '<p class="sub">No shows published yet.</p>'}</div>`, "My shows");
   };
   App.actions.handoffReport = (el) => {
     const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
@@ -84,7 +85,7 @@ ${events.map((e) => {
 <p class="sub">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
 <div class="card scroll sheet"><table><thead><tr><th>Question</th><th>Simple shared workflow</th><th>Available here</th></tr></thead><tbody>
 <tr><td>Which show and sanctions?</td><td>Publish ARBA numbers once; member selects the show; breed secretary confirms payment and adds the prefix.</td><td><a data-go="showadmin">Working demo</a></td></tr>
-<tr><td>Who entered and paid?</td><td>One exhibitor and entry record reused for confirmation, check-in and payment tracking. Club membership remains separate from entering a show.</td><td>Later phase · not built</td></tr>
+<tr><td>Who entered and paid?</td><td>MemberClubHub submits rabbits to participating shows; the area secretary reviews the same entry record. Club membership and sanctions remain separate.</td><td><a href="#showentries" data-go="showentries">Local registration / review demo</a> · payment and check-in not built</td></tr>
 <tr><td>What won?</td><td>Record classes, counts, placings, ear numbers and awards once; produce reports from those results.</td><td>Later phase · no judging or report parser yet</td></tr>
 <tr><td>Who needs the report?</td><td>Generate exhibitor reports and breed-specific club reports from the same results, using the issued sanctions to identify club recipients.</td><td>Handoff metadata demo only · no files sent</td></tr>
 <tr><td>What still needs attention?</td><td>Track pending sanctions, unpaid fees, missing reports and received reports awaiting review separately.</td><td><a data-go="showadmin">Show status</a> / <a data-go="sanctions">breed review</a></td></tr>
@@ -118,7 +119,7 @@ ${p.shows.map((s, i) => `<div class="published-show-row"><input required aria-la
       p.err = "Each ARBA number must be unique and not already published or requested.";
       return App.render();
     }
-    const event = { id: B.nextId(db(), "CAT"), club: c.name, secretary: c.secretary, secEmail: c.email, date: p.date, city: p.city.trim(), state: p.state, shows: p.shows.map((s, i) => ({ name: s.name.trim(), type: s.type, arba: numbers[i] })) };
+    const event = { id: B.nextId(db(), "CAT"), club: c.name, showClubId: c.id, entriesOpen: false, secretary: c.secretary, secEmail: c.email, date: p.date, city: p.city.trim(), state: p.state, shows: p.shows.map((s, i) => ({ name: s.name.trim(), type: s.type, arba: numbers[i] })) };
     db().showCatalog.push(event);
     App.audit("Demo show published", `${c.name} · ${event.date} · ${numbers.join(", ")}`);
     App.ui.publish = null;

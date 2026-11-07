@@ -18,7 +18,7 @@
  <a class="big" data-go="events"><div class="ic">📅</div><h2>Upcoming shows</h2><p>${next.length} sanctioned shows coming up.${next[0] ? ` Next: ${esc(next[0].club)}, ${esc(next[0].city)} ${next[0].state} · ${App.fmtShort(next[0].date)}.` : ""}</p></a>
  <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at an area club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
 </div>
-<div class="row section-heading"><h2>Upcoming shows</h2><a data-go="events">All shows →</a></div>
+<div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating area-club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
 <div class="card"><h2>${d.club.pointsYear} Open Sweepstakes: top 5</h2><table><tbody>
 ${d.standings.Open.slice(0, 5).map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1]}</td><td style="text-align:right">${r[3].toLocaleString()} pts</td></tr>`).join("")}
@@ -41,7 +41,7 @@ ${list.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1
     const sanc = d.events.filter((e) => e.status === "sanctioned");
     const up = sanc.filter((e) => e.date >= t).sort((a, b) => (a.date < b.date ? -1 : 1));
     const past = sanc.filter((e) => e.date < t).sort((a, b) => (a.date < b.date ? 1 : -1));
-    return pub("events", `<h1>Shows</h1><p class="sub">${esc(d.club.abbr)}-sanctioned shows.</p>
+    return pub("events", `<h1>Shows</h1><p class="sub">${esc(d.club.abbr)}-sanctioned shows. <a href="#registershows" data-go="registershows">Register rabbits at participating area-club shows</a>—a separate workflow from breed sanctions.</p>
 <div class="tabs"><a class="${tab === "upcoming" ? "on" : ""}" onclick="App.ui.evTab='upcoming';App.render()">Upcoming (${up.length})</a><a class="${tab === "status" ? "on" : ""}" onclick="App.ui.evTab='status';App.render()">Report status</a></div>
 ${tab === "upcoming" ? `<div class="tile-grid">${up.map(showTile).join("") || `<p class="sub">No upcoming shows.</p>`}</div>`
     : `<p class="sub" style="margin-top:-8px">A show report is the results. The area club's show secretary sends it within 30 days, then points post.</p>
@@ -147,6 +147,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
 <div class="row" style="flex-wrap:wrap"><div><h1>Hi ${esc(showers[who].name.split(" ")[0])} 👋</h1><p class="sub">${esc(h.name)} · ${esc(h.plan)} membership</p></div>
 <div class="tabs" style="margin:0"><span style="align-self:center;font-size:13px;color:var(--muted);margin-right:4px">Showing:</span>${showers.map((p, i) => `<a class="${who === i ? "on" : ""}" onclick="App.ui.meWho=${i};App.render()">${esc(p.name.split(" ")[0])}</a>`).join("")}</div></div>
 <div class="grid">
+ <section class="card"><div class="row section-heading"><h2>Enter rabbits at participating area-club shows</h2><a href="#registershows" data-go="registershows">All shows &amp; my registrations</a></div><small>Local demo entries shared with that area's show secretary—not a breed sanction or real-show confirmation.</small>${App.entryShowList(3)}</section>
  <div class="member-summary">
   <div class="card" style="border-color:var(--ok)"><h2>Membership ${App.statusChip(s)}</h2><p class="sub" style="margin:0 0 12px">Good through ${App.fmt(h.expires)}<br>${esc(h.plan)} · covers ${h.people.length} people</p><a class="btn sm ok" data-act="startRenewal">Renew early</a></div>
   <div class="card"><div class="row"><h2>Points: ${db().club.pointsYear} ${d.div}</h2><a data-go="results">Standings →</a></div>

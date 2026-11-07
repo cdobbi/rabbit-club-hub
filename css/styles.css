@@ -119,6 +119,17 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .office-lists details{border-top:1px solid var(--line);padding:10px 0}
 .office-lists summary,.office-roles summary{cursor:pointer;overflow-wrap:anywhere}
 .office-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.entry-show-row{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0;font-size:13px}
+.entry-show-row[hidden]{display:none}.entry-show-row small{display:block;color:var(--muted)}
+.entry-show-row>div{min-width:0;overflow-wrap:anywhere}
+.entry-show-row .btn{flex:none}
+.entry-rabbit{margin:12px 0;min-width:0}
+.entry-fields{grid-template-columns:repeat(5,minmax(0,1fr))}
+.entry-show-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+.entry-show-options label{display:flex;gap:5px;align-items:center;margin:0}
+.entry-show-options input{width:auto}
+.entry-rabbits p{overflow-wrap:anywhere}
+@media(max-width:760px){.entry-fields{grid-template-columns:1fr 1fr}.entry-show-row{align-items:start}.entry-show-row .btn{font-size:11px}}
 .admin-page .g2{align-items:start;grid-template-columns:1.6fr 1fr}
 .admin-page .kv{grid-template-columns:48px minmax(0,1fr);font-size:13px}
 .me-page{padding-top:12px;padding-bottom:8px}
