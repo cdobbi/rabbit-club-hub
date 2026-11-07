@@ -69,7 +69,7 @@
     add("unlinked-exhibitors", "Every exhibitor is matched to a member or marked non-member", unlinked.length ? "warn" : "ok",
       unlinked.length ? unlinked.length + " exhibitor name(s) not matched" : "All exhibitors are matched", unlinked);
 
-    const late = db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && daysBetween(e.date, today) > 30)
+    const late = db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && daysBetween(e.date, today) > 30)
       .map((e) => e.club + ", " + e.date + " (" + daysBetween(e.date, today) + " days, " + (e.reminders || []).length + " reminder(s) sent)");
     add("reports-overdue", "Show reports arrive within 30 days", late.length ? "warn" : "ok",
       late.length ? late.length + " show report(s) more than 30 days late" : "No overdue show reports", late);

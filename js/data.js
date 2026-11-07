@@ -60,6 +60,39 @@
     return pay;
   }
 
+  function ensureWorkspaces(db) {
+    if (!db.showClubs) {
+      const clubs = [...new Map(db.events.map((e) => [e.club, e])).values()];
+      db.showClubs = clubs.map((e, i) => ({
+        id: "SC" + (i + 1), name: e.club, secretary: e.secretary, email: e.secEmail,
+        members: [
+          { id: "SC" + (i + 1) + "-1", name: e.secretary, email: e.secEmail, role: "Secretary", expires: "2027-12-31" },
+          { id: "SC" + (i + 1) + "-2", name: "Morgan Sample", email: "morgan.sc" + (i + 1) + "@example.com", role: "Member", expires: "2027-12-31" },
+        ],
+      }));
+    }
+    if (!db.showCatalog) {
+      db.showCatalog = [
+        { id: "CAT1", club: "Sagebrush Valley Rabbit Club", city: "Evanston", state: "WY", date: "2026-12-12", secretary: "Janelle Rios", secEmail: "sagebrush.rc@example.com", shows: [{ name: "Open A", type: "Open", arba: "ZOA0711" }, { name: "Open B", type: "Open", arba: "ZOA0712" }, { name: "Youth A", type: "Youth", arba: "ZYA0713" }, { name: "Full Arch Frenzy", type: "Open", arba: "ZOS0714" }] },
+        { id: "CAT2", club: "Wasatch Front Rabbit Breeders", city: "Ogden", state: "UT", date: "2027-01-09", secretary: "Cole Jensen", secEmail: "wasatch.rb@example.com", shows: [{ name: "Open A", type: "Open", arba: "YOA3201" }, { name: "Youth A", type: "Youth", arba: "YYA3202" }] },
+        { id: "CAT3", club: "Buckeye Country Rabbit Breeders", city: "Zanesville", state: "OH", date: "2027-01-23", secretary: "Nate Rowe", secEmail: "buckeye.rb@example.com", shows: [{ name: "Open A", type: "Open", arba: "YOA3020" }, { name: "Battle of the Blues", type: "Open", arba: "YOS3021" }] },
+      ];
+    }
+    return db;
+  }
+
+  function handoffReport(db, eventId, showClubId, file, onDate) {
+    const event = db.events.find((e) => e.id === eventId);
+    const club = db.showClubs.find((c) => c.id === showClubId);
+    if (!event || !club || event.club !== club.name) throw new Error("This show does not belong to the selected show club.");
+    if (event.date > onDate) throw new Error("Reports can be handed off after the show date.");
+    if (!event.paid || event.status !== "sanctioned" || !db.sanctions.some((s) => s.eventId === event.id)) throw new Error("The breed sanction must be paid and issued before this handoff.");
+    if (event.report === "processed" || event.reportDelivery) throw new Error("This report is already received or processed.");
+    if (!file || !file.name.trim() || !Number.isFinite(file.size) || file.size <= 0) throw new Error("Choose a nonempty show report file.");
+    event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: db.club.abbr, filename: file.name, size: file.size, simulated: true };
+    return event.reportDelivery;
+  }
+
   function buildSeed() {
     const db = {
       version: 1,
@@ -209,10 +242,10 @@
     A("2026-10-08T17:20:00Z", "Sanction entered manually (Mail)", "Mohawk Valley Rabbit & Cavy Breeders · 4 sanctions · check #2290");
     A("2026-09-19T20:01:00Z", "Member added", "Dana Whitlock · Individual through 06/30/2029");
 
-    return db;
+    return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

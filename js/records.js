@@ -18,7 +18,7 @@
     events: { label: "Shows & requests", rows: () => db().events.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), cols: [
       ["ID", (e) => e.id], ["Show date", (e) => e.date], ["Area club", (e) => e.club], ["City", (e) => e.city], ["State", (e) => e.state], ["Show secretary", (e) => e.secretary], ["Secretary email", (e) => e.secEmail],
       ["Requested by", (e) => e.requestedBy], ["Came in by", (e) => e.source], ["Received", (e) => e.receivedOn], ["Status", (e) => e.status], ["Paid", (e) => (e.paid ? "Yes" : "No")],
-      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
+      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Demo handoff date", (e) => e.reportDelivery?.on || ""], ["Demo report filename", (e) => e.reportDelivery?.filename || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
     sanctions: { label: "Sanctions", rows: () => db().sanctions, cols: [
       ["Sanction #", (s) => s.number], ["ARBA #", (s) => s.arba], ["Prefix", (s) => s.prefix], ["Show", (s) => s.show], ["Type", (s) => s.type], ["Fee", (s) => s.fee.toFixed(2)],
       ["Area club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
@@ -100,7 +100,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
         if (!data.club || !Array.isArray(data.households) || !Array.isArray(data.sanctions)) throw new Error("Not a Breed Club Hub backup");
         if (!confirm(`Replace everything in this demo with the backup from ${data.exportedAt ? App.fmt(data.exportedAt.slice(0, 10)) : "that file"}?`)) return;
         delete data._notice; delete data.exportedAt;
-        App.db = data;
+        App.db = B.ensureWorkspaces(data);
         App.audit("Backup restored", file.name);
         App.toast("Backup restored");
         App.render();

@@ -1,0 +1,93 @@
+/* Connected demo workspaces. No authentication or email delivery.
+   © 2026 HopNcode and Warren Ledger. All rights reserved. */
+(function () {
+  const B = window.BCH, V = App.views, esc = App.esc;
+  const db = () => App.db;
+  const showView = (area, html, title) => ({ workspace: "show", admin: false, area, html, title });
+  const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
+  const clubPicker = () => `<div class="toolbar"><label for="show-club">Demo area club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small>Fictional rosters; not verified ARBA charter records.</small></div>`;
+
+  V.welcome = () => ({ workspace: "entry", title: "Choose your workspace", html: `
+<h1>One app. The right workspace for you.</h1>
+<p class="sub">Shows, breed sanctions and memberships stay connected. Choose where you work.</p>
+<div class="workspace-cards">
+ <a class="card workspace-card show" href="#showadmin" data-go="showadmin"><span class="workspace-role">Area all-breed club</span><h2>ShowClubHub</h2><p>For the show administrator or secretary.</p><ul><li>Publish shows and ARBA numbers once</li><li>See issued breed-sanction numbers</li><li>Hand off show reports to the breed club</li><li>Find your own show-club members</li></ul><b>Open show-club workspace →</b></a>
+ <a class="card workspace-card breed" href="#admin" data-go="admin"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><p>For the breed-club administrator or secretary.</p><ul><li>Manage your club's memberships</li><li>Confirm payments and issue sanctions</li><li>Review reports and follow up</li><li>Find records and audit downloads</li></ul><b>Open breed-club workspace →</b></a>
+ <a class="card workspace-card member" href="#me" data-go="me"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>For members, families and exhibitors.</p><ul><li>Find memberships and renewal details</li><li>Request a breed sanction for a show</li><li>See shows, results and points</li><li>Find breeders and club information</li></ul><b>Open member workspace →</b></a>
+</div>
+<div class="note" style="margin-top:16px">These are demo workspaces, not secure logins. Switching workspaces demonstrates the workflow; it does not grant real access. No email or payment is sent. Product names are provisional, not trademark-cleared.</div>` });
+
+  V.showadmin = () => {
+    const c = currentClub();
+    if (!c) return showView("showadmin", "<h1>No show clubs on file</h1>", "My shows");
+    const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
+    const published = db().showCatalog.filter((e) => e.club === c.name);
+    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show-secretary workspace · ${esc(c.secretary)} · all-breed area club</p>${clubPicker()}
+<div class="note">Publish the ARBA numbers once. Members select the show; the breed secretary confirms payment and adds the breed prefix. You see the issued numbers here—no extra copying back through the exhibitor.</div>
+<div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
+<div class="card scroll sheet"><table><thead><tr><th>Show</th><th>ARBA # → breed #</th><th>Breed club / payment</th><th>Report handoff</th></tr></thead><tbody>
+${events.map((e) => {
+      const sanctions = db().sanctions.filter((s) => s.eventId === e.id);
+      const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
+      return `<tr><td><b>${App.fmt(e.date)}</b><br>${esc(e.city)}, ${esc(e.state)}<br><small>Requested by ${esc(e.requestedBy)}</small></td>
+<td>${e.shows.map((s) => { const issued = sanctions.find((n) => n.arba === s.arba); return `<div><small>${esc(s.name)} · ${esc(s.type)}</small><br><span class="mono">${esc(s.arba)} → ${issued ? esc(issued.number) : "Awaiting approval"}</span></div>`; }).join("")}</td>
+<td><b>${esc(db().club.abbr)} · Rhinelander</b><br><span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? "Paid" : "Payment pending"}</span><br><small>${e.status === "sanctioned" ? "Issued by breed club" : "Breed approval pending"}</small></td>
+<td>${e.report === "processed" ? '<span class="chip ok">Processed by breed club</span>' : e.reportDelivery ? `<span class="chip info">Demo handoff recorded</span><br><small>${esc(e.reportDelivery.filename)} · ${App.fmtShort(e.reportDelivery.on)}<br>Awaiting breed-club processing</small>` : eligible ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send report to ${esc(db().club.abbr)} (demo)</button>` : `<small>${e.date > App.today() ? "After the show" : "Paid, issued sanction required"}</small>`}</td></tr>`;
+    }).join("") || '<tr><td colspan="4">No breed-sanction requests for this area club yet.</td></tr>'}
+</tbody></table></div>
+<p class="sub" style="margin-top:8px;font-size:13px">Only this demo's connected breed club (RRCA) is shown. The send button records a handoff and filename in the shared record; file contents are not uploaded, stored or emailed. It does not calculate points.</p>
+<h2>Published shows available to members</h2><div class="tile-grid">${published.map((e) => `<article class="card tile"><span class="chip">${App.fmt(e.date)}</span><h2>${esc(e.city)}, ${esc(e.state)}</h2>${e.shows.map((s) => `<p>${esc(s.name)} · <span class="mono">${esc(s.arba)}</span></p>`).join("")}<small>Find this show in MemberClubHub's sanction search.</small></article>`).join("") || '<p class="sub">No future shows published yet.</p>'}</div>`, "My shows");
+  };
+  App.actions.handoffReport = (el) => {
+    const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
+    try {
+      const delivery = B.handoffReport(db(), el.dataset.id, c.id, file ? { name: file.name, size: file.size } : null, App.today());
+      App.audit("Demo show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
+      App.toast("Demo handoff saved. BreedClubHub can now review it; no email sent.");
+      App.render();
+    } catch (e) {
+      App.toast(e.message);
+    }
+  };
+  V.showmembers = () => {
+    const c = currentClub();
+    if (!c) return showView("showmembers", "<h1>No show clubs on file</h1>", "Club members");
+    return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This area club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
+<div class="toolbar"><input aria-label="Search show-club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
+<div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
+<p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for show clubs are not implemented.</p>`, "Club members");
+  };
+
+  V.showpublish = () => {
+    const c = currentClub();
+    if (!c) return showView("showpublish", "<h1>No show clubs on file</h1>", "Publish a show");
+    const p = App.ui.publish || (App.ui.publish = { date: "", city: "", state: "", shows: [{ name: "Open A", type: "Open", arba: "" }], err: "" });
+    return showView("showpublish", `<h1>Publish a show</h1><p class="sub">Enter the ARBA-assigned numbers; this app does not issue ARBA sanctions.</p>${clubPicker()}
+${p.err ? `<div class="err" role="alert">${esc(p.err)}</div>` : ""}
+<form id="publish-form" onsubmit="event.preventDefault();App.actions.publishShow()"><div class="card">
+<div class="grid renewal-grid"><div><label for="publish-date">Date</label><input id="publish-date" required type="date" min="${App.today()}" value="${esc(p.date)}" oninput="App.ui.publish.date=this.value"></div><div><label for="publish-city">City</label><input id="publish-city" required value="${esc(p.city)}" oninput="App.ui.publish.city=this.value"></div><div><label for="publish-state">State</label><input id="publish-state" required maxlength="2" value="${esc(p.state)}" oninput="App.ui.publish.state=this.value.toUpperCase()"></div></div>
+<h2 style="margin-top:14px">Shows and ARBA numbers</h2>
+${p.shows.map((s, i) => `<div class="published-show-row"><input required aria-label="Show ${i + 1} name" value="${esc(s.name)}" oninput="App.ui.publish.shows[${i}].name=this.value"><select aria-label="Show ${i + 1} division" onchange="App.ui.publish.shows[${i}].type=this.value">${["Open", "Youth"].map((t) => `<option ${s.type === t ? "selected" : ""}>${t}</option>`).join("")}</select><input required aria-label="Show ${i + 1} ARBA number" placeholder="ARBA number" value="${esc(s.arba)}" oninput="App.ui.publish.shows[${i}].arba=this.value.toUpperCase().replace(/\\s/g,'')">${p.shows.length > 1 ? `<button type="button" class="remove-person" aria-label="Remove show ${i + 1}" onclick="App.ui.publish.shows.splice(${i},1);App.render()">×</button>` : "<span></span>"}</div>`).join("")}
+<div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" onclick="App.ui.publish.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add show</button><button type="submit" class="btn">Publish to demo directory</button></div></div></form>`, "Publish a show");
+  };
+  App.actions.publishShow = () => {
+    const p = App.ui.publish, c = currentClub();
+    if (!App.$("#publish-form").reportValidity()) return;
+    const numbers = p.shows.map((s) => s.arba.trim().toUpperCase());
+    const used = [...db().showCatalog, ...db().events].flatMap((e) => e.shows.map((s) => s.arba));
+    if (p.date < App.today() || !p.city.trim() || !/^[A-Z]{2}$/.test(p.state) || p.shows.some((s) => !s.name.trim() || !["Open", "Youth"].includes(s.type)) || numbers.some((n) => !/^[A-Z]{3}\d{4}$/.test(n))) {
+      p.err = "Enter a current/future date, city, two-letter state, show names and ARBA numbers like ZOA0601.";
+      return App.render();
+    }
+    if (new Set(numbers).size !== numbers.length || numbers.some((n) => used.includes(n))) {
+      p.err = "Each ARBA number must be unique and not already published or requested.";
+      return App.render();
+    }
+    const event = { id: B.nextId(db(), "CAT"), club: c.name, secretary: c.secretary, secEmail: c.email, date: p.date, city: p.city.trim(), state: p.state, shows: p.shows.map((s, i) => ({ name: s.name.trim(), type: s.type, arba: numbers[i] })) };
+    db().showCatalog.push(event);
+    App.audit("Demo show published", `${c.name} · ${event.date} · ${numbers.join(", ")}`);
+    App.ui.publish = null;
+    App.toast("Published locally. Members can now find these ARBA numbers.");
+    App.go("showadmin");
+  };
+})();

@@ -123,20 +123,14 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 </div>
 </div>`, "Request a sanction", App.drawShowFill);
   };
-  // A small directory of area-club shows the portal can look up (catalog data the show secretaries publish).
-  const CATALOG = [
-    { club: "Sagebrush Valley Rabbit Club", city: "Evanston", state: "WY", date: "2026-12-12", secretary: "Janelle Rios", secEmail: "sagebrush.rc@example.com", shows: [["Open A", "Open", "ZOA0711"], ["Open B", "Open", "ZOA0712"], ["Youth A", "Youth", "ZYA0713"], ["Full Arch Frenzy", "Open", "ZOS0714"]] },
-    { club: "Wasatch Front Rabbit Breeders", city: "Ogden", state: "UT", date: "2027-01-09", secretary: "Cole Jensen", secEmail: "wasatch.rb@example.com", shows: [["Open A", "Open", "YOA3201"], ["Youth A", "Youth", "YYA3202"]] },
-    { club: "Buckeye Country Rabbit Breeders", city: "Zanesville", state: "OH", date: "2027-01-23", secretary: "Nate Rowe", secEmail: "buckeye.rb@example.com", shows: [["Open A", "Open", "YOA3020"], ["Battle of the Blues", "Open", "YOS3021"]] },
-  ];
   const matches = (s, q) => (s.club + " " + s.city + " " + s.state + " " + App.fmt(s.date) + " " + s.date).toLowerCase().includes(q);
   App.showFill = (v) => {
     const r = App.ui.rq, q = v.toLowerCase().trim();
     r.q = v;
-    const hit = q.length >= 3 ? CATALOG.find((s) => matches(s, q)) : null;
+    const hit = q.length >= 3 ? db().showCatalog.find((s) => matches(s, q)) : null;
     if (!hit) Object.assign(r, { club: "", shows: [] });
     else if (hit.club !== r.club || hit.date !== r.date)
-      Object.assign(r, { club: hit.club, city: hit.city, state: hit.state, date: hit.date, secretary: hit.secretary, secEmail: hit.secEmail, shows: hit.shows.map(([name, type, arba]) => ({ name, type, arba })) });
+      Object.assign(r, { eventPick: hit.id, club: hit.club, city: hit.city, state: hit.state, date: hit.date, secretary: hit.secretary, secEmail: hit.secEmail, shows: hit.shows.map((s) => ({ name: s.name, type: s.type, arba: s.arba })) });
     App.drawShowFill();
   };
   App.drawShowFill = () => {
@@ -162,13 +156,13 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     if (!r.name.trim() || !/^\S+@\S+\.\S+$/.test(r.email)) return App.toast("Enter your name and a valid email");
     const taken = shows.find((s) => d.sanctions.some((x) => x.arba === s.arba) || d.events.some((e) => e.status === "requested" && e.shows.some((y) => y.arba === s.arba)));
     if (taken) return App.toast(`${taken.arba} is already sanctioned or requested`);
-    const e = { id: B.nextId(d, "E"), club: r.club, city: r.city, state: r.state, date: r.date || App.today(), secretary: r.secretary || "(not given)", secEmail: r.secEmail || "",
+    const e = { id: B.nextId(d, "E"), catalogId: r.eventPick, club: r.club, city: r.city, state: r.state, date: r.date || App.today(), secretary: r.secretary || "(not given)", secEmail: r.secEmail || "",
       requestedBy: r.name.trim(), requesterEmail: r.email.trim(), source: "Portal", receivedOn: App.today(), status: "requested", paid: false, report: "upcoming", reportOn: null,
       note: r.from ? "Paying from: " + r.from : "", shows: shows.map((s) => ({ name: s.name.trim(), type: s.type, arba: s.arba })) };
     d.events.push(e);
     App.audit("Sanction request received (Portal)", `${e.club} · ${e.shows.length} show(s) · ${App.money(App.total(e))} by ${r.pay} · from ${e.requestedBy}`);
     App.ui.rq = null;
-    App.toast(`Request sent. ${r.pay === "PayPal" ? "PayPal" : "Check"} instructions emailed to you.`);
+    App.toast("Demo request saved for BreedClubHub. No email or payment sent.");
     App.render();
   };
 

@@ -14,7 +14,7 @@
     const soon = d.households.filter((h) => App.status(h) === "Renewing soon");
     const upcoming = d.events.filter((e) => e.status === "sanctioned" && e.date >= t);
     const fees = d.sanctions.reduce((s, x) => s + x.fee, 0);
-    const late = d.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && e.date < t).sort(byDate);
+    const late = d.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && e.date < t).sort(byDate);
     const reqPaid = d.events.filter((e) => e.status === "requested" && e.paid);
     const reqUnpaid = d.events.filter((e) => e.status === "requested" && !e.paid);
     const orphans = d.orphanReports.filter((r) => !r.resolved);
@@ -30,6 +30,8 @@
     if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} exhibitors to match`, "Their points don't count toward a membership until they're matched", "Match", "match"]);
     if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
     if (d.applications?.length) todo.push(["var(--warn)", `${d.applications.length} demo membership applications`, "Saved locally · payment and membership not confirmed", "Review", "applications"]);
+    const received = d.events.filter((e) => e.reportDelivery && e.report !== "processed");
+    if (received.length) todo.push(["var(--ok)", `${received.length} demo reports handed off for review`, "ShowClubHub handoff metadata · no results imported or points calculated", "Review", "sanctions"]);
 
     const recent = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
@@ -248,7 +250,7 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
     const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
     let body = "";
     if (tab === "waiting") {
-      const overdue = waiting.filter((e) => App.days(e.date, t) > 30);
+      const overdue = waiting.filter((e) => !e.reportDelivery && App.days(e.date, t) > 30);
       const remSummary = (e) => {
         const r = e.reminders || [];
         if (!r.length) return `<small style="color:var(--muted)">None yet</small>`;
@@ -256,11 +258,11 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
         return `${r.length} sent<br><small style="color:var(--muted)">last ${App.fmtShort(last.on)} · ${esc(last.by)}</small>`;
       };
       const sample = overdue[0] || waiting[0];
-      body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary owes it to ${esc(d.club.abbr)} within 30 days. Reminders go out automatically 30 days after the show and every 30 days after that until the report arrives. You can also send one any time.</p>
+      body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary hands it off from ShowClubHub. Review received reports before marking processed; points are not calculated here. Reminders and report handoffs are simulated, not emailed.</p>
 ${overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Sends one reminder to each show secretary more than 30 days late.</span></div>` : ""}
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
-${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td><span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span></td><td>${remSummary(e)}</td>
-<td style="white-space:nowrap"><a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> <a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Report received</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
+${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td>${e.reportDelivery ? `<span class="chip info">Demo report handed off</span><br><small>${esc(e.reportDelivery.filename)}<br>${App.fmt(e.reportDelivery.on)} · awaiting review<br>Metadata only; no file uploaded</small>` : `<span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span>`}</td><td>${remSummary(e)}</td>
+<td style="white-space:nowrap">${!e.reportDelivery ? `<a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> ` : ""}<a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Mark processed (demo)</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
 ${sample ? `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Preview the reminder email</summary>
 <div style="font-size:14px;margin-top:10px;white-space:pre-line"><b>To:</b> ${esc(sample.secretary)} &lt;${esc(sample.secEmail)}&gt;
 <b>Subject:</b> Show report needed: ${esc(sample.club)}, ${App.fmt(sample.date)}
@@ -290,28 +292,29 @@ ${body}`, { title: "Shows & Sanctions" });
   };
   const remind = (e) => {
     (e.reminders = e.reminders || []).push({ on: App.today(), by: App.db.club.adminName });
-    App.audit("Show report reminder emailed", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date} · reminder #${e.reminders.length}`);
+    App.audit("Show report reminder simulated", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date} · reminder #${e.reminders.length}`);
   };
   App.actions.nudge = (el) => {
     const e = App.event(el.dataset.id);
+    if (e.reportDelivery || e.report === "processed") return App.toast("This report is already handed off or processed.");
     remind(e);
-    App.toast("Reminder emailed to " + e.secretary);
+    App.toast("Demo reminder recorded for " + e.secretary + "; no email sent.");
     App.render();
   };
   App.actions.nudgeAll = () => {
     const t = App.today();
-    const late = App.db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && App.days(e.date, t) > 30);
-    if (!confirm(`Email a show report reminder to ${late.length} show secretar${late.length > 1 ? "ies" : "y"}?`)) return;
+    const late = App.db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && App.days(e.date, t) > 30);
+    if (!confirm(`Record a simulated reminder for ${late.length} show secretar${late.length > 1 ? "ies" : "y"}? No email will be sent.`)) return;
     late.forEach(remind);
-    App.toast(`Reminders emailed to ${late.length} show secretar${late.length > 1 ? "ies" : "y"}`);
+    App.toast(`${late.length} demo reminders recorded; no email sent.`);
     App.render();
   };
   App.actions.reportIn = (el) => {
     const e = App.event(el.dataset.id);
     e.report = "processed";
     e.reportOn = App.today();
-    App.audit("Show report received", `${e.club} ${e.date} · ${numbersFor(e).join(", ")}`);
-    App.toast("Report marked received");
+    App.audit("Show report marked processed (demo)", `${e.club} ${e.date} · ${numbersFor(e).join(", ")} · no results imported or points calculated`);
+    App.toast("Demo report marked processed; no points calculated");
     App.render();
   };
 
@@ -353,10 +356,10 @@ ${e.paid ? `<div class="note">Email to <b>${esc(e.secretary)}</b> (copy to ${esc
     const e = App.event(el.dataset.id);
     const issued = App.issue(e);
     App.audit("Sanctions issued", `${e.club} · ${issued.map((s) => s.number).join(", ")}`);
-    App.audit("Confirmation emailed", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy}`);
+    App.audit("Sanction confirmation simulated", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy} · visible in ShowClubHub`);
     App.ui.highlight = issued.map((s) => s.id);
     App.ui.sTab = "all";
-    App.toast(`Approved. ${issued.length} sanction numbers emailed to ${e.secretary}.`);
+    App.toast(`Approved. ${issued.length} numbers available in ShowClubHub; no email sent.`);
     App.go("sanctions");
   };
   App.actions.decline = (el) => {
