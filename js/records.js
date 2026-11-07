@@ -7,6 +7,9 @@
   const eClub = (id) => (App.event(id) || {}).club || "";
 
   const DATASETS = {
+    breeders: { label: "Actual public breeders", rows: () => db().breeders, cols: [
+      ["ID", (b) => b.id], ["Name", (b) => b.name], ["Rabbitry", (b) => b.rabbitry], ["City", (b) => b.city], ["State", (b) => b.state],
+      ["Email", (b) => b.email], ["Phone", (b) => b.phone], ["Data origin", (b) => b.origin], ["Source", (b) => b.source], ["Imported", (b) => b.importedOn]] },
     households: { label: "Memberships", rows: () => db().households, cols: [
       ["ID", (h) => h.id], ["Name", (h) => h.name], ["Plan", (h) => h.plan], ["Status", (h) => App.status(h)], ["Joined", (h) => h.joined], ["Expires", (h) => h.expires || "Lifetime"],
       ["People", (h) => h.people.length], ["Email", (h) => h.email], ["Phone", (h) => h.phone], ["Address", (h) => h.address], ["State", (h) => h.state], ["Notes", (h) => h.notes]] },

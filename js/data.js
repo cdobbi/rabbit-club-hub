@@ -78,6 +78,20 @@
         { id: "CAT3", club: "Buckeye Country Rabbit Breeders", city: "Zanesville", state: "OH", date: "2027-01-23", secretary: "Nate Rowe", secEmail: "buckeye.rb@example.com", shows: [{ name: "Open A", type: "Open", arba: "YOA3020" }, { name: "Battle of the Blues", type: "Open", arba: "YOS3021" }] },
       ];
     }
+    if (db.breeders === undefined) db.breeders = [];
+    if (db.memberResults === undefined) db.memberResults = [
+      { ex: "Jordan Avery", div: "Open", pts: 487, place: "5th", shows: 4, origin: "seed",
+        list: [["2026-10-03", "Golden Bear RF · Open B", "BOB", "Senior Doe · AV-21"], ["2026-09-26", "Prairie Wind RC · Battle of the Blues", "BOS", "Senior Buck · AV-09"], ["2026-08-01", "North Woods RC · Open A", "2nd", "Junior Doe · AV-30"]],
+        rabbits: [["AV-21", "Senior Doe", "Black", "3 BOB", 196], ["AV-09", "Senior Buck", "Blue", "BOS · 2nd × 3", 171], ["AV-30", "Junior Doe", "Black", "2nd × 2", 120]] },
+      { ex: "Lily Avery", div: "Youth", pts: 318, place: "2nd", shows: 3, origin: "seed",
+        list: [["2026-09-26", "Prairie Wind RC · Youth A", "BOB", "Senior Doe · LA-12"], ["2026-09-12", "Keystone RB · Youth B", "1st", "Junior Buck · LA-15"], ["2026-07-11", "Great Lakes RCC · Youth A", "BOS", "Senior Doe · LA-12"]],
+        rabbits: [["LA-12", "Senior Doe", "Black", "2 BOB · 1 BOS", 210], ["LA-15", "Junior Buck", "Blue", "1st × 2", 108]] },
+    ];
+    if (db.clubBusiness === undefined) db.clubBusiness = [
+      { id: "CB1", title: "Member survey: 2027 nationals location", detail: "Anonymous · closes Nov 30", action: "Answer", origin: "seed" },
+      { id: "CB2", title: "Officer election: Secretary & Treasurer", detail: "Secret ballot · closes Dec 15", action: "Vote", origin: "seed" },
+      { id: "CB3", title: "Announcement", detail: "Winter newsletter deadline is Dec 1. Send photos to the editor.", action: "", origin: "seed" },
+    ];
     return db;
   }
 
@@ -94,7 +108,20 @@
     if ((db.showClubs !== undefined && (!Array.isArray(db.showClubs) || db.showClubs.some((c) => !c || typeof c.id !== "string" || typeof c.name !== "string" || !Array.isArray(c.members)))) ||
         (db.showCatalog !== undefined && (!Array.isArray(db.showCatalog) || db.showCatalog.some((e) => !e || typeof e.id !== "string" || !Array.isArray(e.shows)))) ||
         (db.applications !== undefined && !Array.isArray(db.applications))) throw new Error("The data file contains invalid workspace records.");
+    if (db.breeders !== undefined && (!Array.isArray(db.breeders) || db.breeders.some((b) => !b ||
+        ["id", "name", "rabbitry", "city", "state", "email", "phone", "source", "importedOn"].some((k) => typeof b[k] !== "string") ||
+        b.origin !== "actual-public" || !b.name.trim() || !/^\S+@\S+\.\S+$/.test(b.email)) ||
+        new Set(db.breeders.map((b) => b.id)).size !== db.breeders.length)) throw new Error("Breeders must be valid, uniquely identified actual public listings; breeder seed data is not accepted.");
+    if ((db.memberResults !== undefined && (!Array.isArray(db.memberResults) || db.memberResults.some((r) => !r || typeof r.ex !== "string" || !Array.isArray(r.list) || !Array.isArray(r.rabbits)))) ||
+        (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
     return ensureWorkspaces(db);
+  }
+
+  function resetDemoRecords(db) {
+    const seed = buildSeed();
+    seed.breeders = structuredClone(db.breeders || []);
+    if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
+    return seed;
   }
 
   function handoffReport(db, eventId, showClubId, file, onDate) {
@@ -261,7 +288,7 @@
     return ensureWorkspaces(db);
   }
 
-  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -22,7 +22,7 @@
   window.App = App;
 
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
-  App.reset = () => { localStorage.removeItem(KEY); App.db = B.buildSeed(); App.save(); };
+  App.reset = () => { App.db = B.resetDemoRecords(App.db); App.save(); };
   App.audit = (action, detail) => {
     const showClub = App.workspace === "show" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
     App.db.audit.unshift({ at: new Date().toISOString(), who: showClub ? showClub.secretary : App.db.club.adminName, action, detail });
@@ -114,6 +114,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
     App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "showadmin", "showmembers", "showpublish"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" ? '<a class="workspace-brand" href="#welcome" data-go="welcome">Club Hub · demo</a>' : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
+    App.$("#data-origin").textContent = App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
     App.$("#app").innerHTML = result.html;
     document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name + " (demo)";
     if (result.after) result.after();
@@ -133,7 +134,7 @@ ${navigation([["showadmin", "My shows"], ["showmembers", "Club members"], ["show
       el.setAttribute("aria-expanded", String(open));
     },
     resetDemo() {
-      if (!confirm("Reset all demo data back to the original seed? Anything you added in this browser will be erased.")) return;
+      if (!confirm("Reset demo member/show/payment records to fictional seed data? Your imported public breeder directory will be preserved. Other added records will be erased; download a backup first.")) return;
       App.reset();
       App.toast("Demo data reset");
       App.render();
