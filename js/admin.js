@@ -1,0 +1,476 @@
+/* Breed Club Hub demo: admin pages.
+   © 2026 HopNcode and Warren Ledger. All rights reserved. */
+(function () {
+  const B = window.BCH, V = App.views, esc = App.esc;
+  const db = () => App.db;
+  const admin = (area, html, extra) => Object.assign({ admin: true, area, html }, extra || {});
+  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const numbersFor = (e) => db().sanctions.filter((s) => s.eventId === e.id).map((s) => s.number);
+
+  /* ---------- Dashboard ---------- */
+  V.admin = () => {
+    const d = db(), t = App.today();
+    const people = d.households.reduce((n, h) => n + h.people.length, 0);
+    const soon = d.households.filter((h) => App.status(h) === "Renewing soon");
+    const upcoming = d.events.filter((e) => e.status === "sanctioned" && e.date >= t);
+    const fees = d.sanctions.reduce((s, x) => s + x.fee, 0);
+    const late = d.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && e.date < t).sort(byDate);
+    const reqPaid = d.events.filter((e) => e.status === "requested" && e.paid);
+    const reqUnpaid = d.events.filter((e) => e.status === "requested" && !e.paid);
+    const orphans = d.orphanReports.filter((r) => !r.resolved);
+    const unlinked = d.exhibitors.filter((x) => !x.householdId && !x.nonMember);
+    const checks = B.runChecks(d, t);
+    const fails = checks.filter((c) => c.level === "fail").length, warns = checks.filter((c) => c.level === "warn").length;
+
+    const todo = [];
+    orphans.forEach((r) => todo.push(["var(--bad)", `Show report on hold: no sanction on file`, `${esc(r.club)} · ${App.fmtShort(r.date)} · results arrived ${App.fmtShort(r.receivedOn)}, points held until the sanction is entered`, "Enter sanction", "newsanction/" + r.id]));
+    reqPaid.forEach((e) => todo.push(["var(--warn)", `Sanction request paid, ready to approve`, `${esc(e.club)} · ${esc(e.city)}, ${e.state} · ${App.fmtShort(e.date)} · ${App.money(App.total(e))}`, "Approve", "requests"]));
+    if (reqUnpaid.length) todo.push(["var(--warn)", `${reqUnpaid.length} sanction request${reqUnpaid.length > 1 ? "s" : ""} waiting on payment`, reqUnpaid.map((e) => `${esc(e.club)} (${esc(e.source)})`).join(" · "), "View", "requests"]);
+    if (late.length) todo.push(["var(--warn)", `${late.length} show reports not in yet`, `Show secretaries get automatic reminders. Oldest: ${esc(late[0].club)} (${App.days(late[0].date, t)} days)`, "View", "sanctions"]);
+    if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} exhibitors to match`, "Their points don't count toward a membership until they're matched", "Match", "match"]);
+    if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Reminders go out automatically: 30 days before, on expiry, and 30 days after", "View", "members"]);
+
+    const recent = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+    const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
+
+    return admin("admin", `
+<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Here's what needs you. Everything else is running on its own.</p>
+<div class="grid g4" style="margin-bottom:20px">
+ <div class="card"><div class="stat">${people}<small>members · ${d.households.length} memberships</small></div></div>
+ <div class="card"><div class="stat">${soon.length}<small>renewals due in 60 days</small></div></div>
+ <div class="card"><div class="stat">${upcoming.length}<small>upcoming sanctioned shows</small></div></div>
+ <div class="card"><div class="stat">${App.money(fees).replace(".00", "")}<small>sanction fees, ${d.club.pointsYear} points year</small></div></div>
+</div>
+<div class="grid g2">
+ <div class="card"><h2>To do</h2>
+  ${todo.map(([c, t1, t2, b, r]) => `<div class="todo"><div class="dot" style="background:${c}"></div><div class="t"><b>${t1}</b><small>${t2}</small></div><a class="btn sm" data-go="${r}">${b}</a></div>`).join("") || `<p class="sub">Nothing needs you right now.</p>`}
+ </div>
+ <div class="grid" style="align-content:start">
+  <div class="card"><h2>Quick actions</h2>
+   <p><a class="btn block" data-go="addmember">+ Add member</a></p>
+   <p><a class="btn ghost block" data-go="newsanction">+ Enter a mailed-in sanction</a></p>
+   <p style="margin-bottom:0"><a class="btn ghost block" data-go="records">⬇ Records &amp; downloads</a></p>
+  </div>
+  <a class="card" data-go="records" style="color:inherit;text-decoration:none"><h2 style="margin-bottom:4px">Records check</h2>
+   ${fails ? `<span class="chip bad">${fails} problem${fails > 1 ? "s" : ""}</span> ` : ""}${warns ? `<span class="chip warn">${warns} to review</span> ` : ""}<span class="chip ok">${checks.length - fails - warns} passed</span>
+   <p class="sub" style="margin:8px 0 0;font-size:13px">Every number, payment and member is cross-checked. Open for details and audit downloads.</p></a>
+  <div class="card"><h2>Recent payments</h2><div class="kv">${recent.map((p) => `<div>${App.fmtShort(p.date)}</div><div>${forWhat(p)} · ${App.money(p.amount)} · ${esc(p.method)}</div>`).join("")}</div></div>
+ </div>
+</div>`, { title: "Dashboard" });
+  };
+
+  /* ---------- Members ---------- */
+  V.members = () => {
+    const tab = App.ui.memberTab;
+    const list = db().households.filter((h) => {
+      const s = App.status(h);
+      return tab === "all" || (tab === "current" && s === "Current") || (tab === "soon" && s === "Renewing soon") || (tab === "expired" && (s === "Expired" || s === "Inactive"));
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    const tabs = [["all", "All"], ["current", "Current"], ["soon", "Renewing soon"], ["expired", "Expired"]];
+    return admin("members", `
+<div class="row"><div><h1>Members</h1><p class="sub">One row per membership. Families and partnerships are a single membership.</p></div><a class="btn" data-go="addmember">+ Add member</a></div>
+<div class="toolbar"><input id="msearch" placeholder="Search name, email, state…" oninput="App.filterRows('#mrows', this.value)"><a class="btn ghost" data-go="records/households">⬇ Download list</a></div>
+<div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.memberTab='${k}';App.render()">${l}</a>`).join("")}</div>
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Membership</th><th>People</th><th>Plan</th><th>State</th><th>Expires</th><th>Status</th></tr></thead><tbody id="mrows">
+${list.map((h) => `<tr class="click" data-go="m/${h.id}"><td><b>${esc(h.name)}</b><br><small style="color:var(--muted)">${esc(h.email)}</small></td><td>${h.people.map((p) => esc(p.name)).join(", ")}</td><td>${esc(h.plan)}</td><td>${esc(h.state)}</td><td>${h.expires ? App.fmt(h.expires) : "Lifetime"}</td><td>${App.statusChip(App.status(h))}</td></tr>`).join("") || `<tr><td colspan="6" class="sub">Nobody here.</td></tr>`}
+</tbody></table></div>`, { title: "Members" });
+  };
+  App.filterRows = (sel, v) => App.$$(sel + " tr").forEach((r) => (r.style.display = r.textContent.toLowerCase().includes(v.toLowerCase()) ? "" : "none"));
+
+  V.m = (id) => {
+    const h = App.household(id);
+    if (!h) return admin("members", `<p>Not found. <a data-go="members">Back to members</a></p>`);
+    const pays = db().payments.filter((p) => p.householdId === h.id).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const ex = db().exhibitors.filter((x) => x.householdId === h.id);
+    const renewing = App.ui.renewing === h.id;
+    const price = B.PLAN_PRICES[h.plan] || 0;
+    return admin("members", `
+<a data-go="members">← Members</a>
+<div class="row" style="margin:12px 0 20px;flex-wrap:wrap"><div><h1>${esc(h.name)}</h1><div>${App.statusChip(App.status(h))} <span class="chip">${esc(h.plan)}</span> <span class="chip">${h.expires ? "Expires " + App.fmt(h.expires) : "Lifetime"}</span></div></div>
+<div style="display:flex;gap:8px">${h.expires ? `<a class="btn ok" onclick="App.ui.renewing='${h.id}';App.render()">Renew</a>` : ""}
+<div class="menu" id="mm"><a class="btn ghost" onclick="document.getElementById('mm').classList.toggle('open')">⋯</a><div class="pop">
+<a data-act="placeholder">Change plan</a><a data-act="placeholder">Edit dates</a><a href="mailto:${esc(h.email)}">Email household</a>
+<a data-act="toggleActive" data-id="${h.id}" style="color:var(--bad)">${h.active ? "Deactivate" : "Reactivate"}</a></div></div></div></div>
+${renewing ? `<div class="card" style="margin-bottom:16px;border-color:var(--ok)"><h2>Renew ${esc(h.name)}</h2>
+ <div class="grid" style="grid-template-columns:repeat(4,1fr);align-items:end">
+  <div><label>Years</label><select id="rnYears"><option>1</option><option>2</option><option>3</option></select></div>
+  <div><label>Paid by</label><select id="rnMethod"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select></div>
+  <div><label>Check # / reference</label><input id="rnRef" placeholder="#1234"></div>
+  <div><a class="btn ok" data-act="renew" data-id="${h.id}">Save · ${App.money(price)}/yr</a> <a onclick="App.ui.renewing=null;App.render()">Cancel</a></div>
+ </div><p class="sub" style="margin:8px 0 0;font-size:13px">Adds the years to the current term and records the payment.</p></div>` : ""}
+${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
+<div class="grid g2">
+ <div class="grid">
+  <div class="card"><h2>People on this membership</h2>
+   ${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div style="flex:1"><b>${esc(p.name)}</b><br><small style="color:var(--muted)">${esc(p.division)}${p.dob ? " · born " + App.fmt(p.dob) : ""}</small></div></div>`).join("")}</div>
+  <div class="card"><h2>Show names (exhibitors)</h2>${ex.length ? ex.map((x) => `<div class="person"><div style="flex:1">${esc(x.name)} <small style="color:var(--muted)">· ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div><span class="chip ok">points counting</span></div>`).join("") : `<p class="sub" style="margin:0">No show results yet. A likely match is suggested when this name shows up in a report.</p>`}</div>
+  <div class="card scroll"><h2>Payments</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>For</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${App.fmt(p.date)}</td><td>${esc(p.note)}</td><td>${esc(p.method)}</td><td class="mono">${esc(p.ref)}</td><td style="text-align:right">${App.money(p.amount)}</td></tr>`).join("")}</tbody></table>` : `<p class="sub" style="margin:0">${h.plan === "Complimentary" ? "Complimentary membership, no payment due." : "⚠ No payment on file."}</p>`}</div>
+ </div>
+ <div class="card" style="align-self:start"><h2>Contact</h2><div class="kv"><div>Email</div><div>${esc(h.email)}</div><div>Phone</div><div>${esc(h.phone)}</div><div>Address</div><div>${esc(h.address)}</div><div>Joined</div><div>${App.fmt(h.joined)}</div><div>Record ID</div><div class="mono">${h.id}</div></div></div>
+</div>`, { title: h.name });
+  };
+
+  App.actions.renew = (el) => {
+    const h = App.household(el.dataset.id);
+    const years = +App.$("#rnYears").value, method = App.$("#rnMethod").value, ref = App.$("#rnRef").value.trim();
+    const base = h.expires < App.today() ? App.today() : h.expires;
+    h.expires = App.addYears(base, years);
+    B.addPayment(App.db, { date: App.today(), kind: "Membership", householdId: h.id, amount: (B.PLAN_PRICES[h.plan] || 0) * years, method, ref, note: h.plan + " renewal · " + years + " yr" });
+    App.audit("Membership renewed", `${h.name} · ${years} yr · through ${App.fmt(h.expires)} · ${method} ${ref}`);
+    App.ui.renewing = null;
+    App.toast("Renewed through " + App.fmt(h.expires));
+    App.render();
+  };
+  App.actions.toggleActive = (el) => {
+    const h = App.household(el.dataset.id);
+    h.active = !h.active;
+    App.audit(h.active ? "Member reactivated" : "Member deactivated", h.name);
+    App.render();
+  };
+
+  /* ---------- Add member ---------- */
+  V.addmember = () => {
+    const nm = App.ui.nm || (App.ui.nm = { plan: "Individual", years: 1, people: [["", "Adult"]], email: "", phone: "", address: "", state: "", method: "Check", ref: "", err: "" });
+    const plans = Object.keys(B.PLAN_PRICES);
+    const multi = ["Family", "Partnership"].includes(nm.plan);
+    const bind = (k) => `oninput="App.ui.nm.${k}=this.value"`;
+    return admin("members", `
+<a data-go="members">← Members</a><h1 style="margin-top:12px">Add member</h1><p class="sub">For applications that came in by mail, email, or at a show.</p>
+${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
+<div class="grid g11">
+ <div class="card"><h2>Membership</h2>
+  <div class="grid g11"><div class="field"><label>Plan</label><select onchange="App.ui.nm.plan=this.value;App.render()">${plans.map((p) => `<option ${nm.plan === p ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+  <div class="field"><label>Years</label><select onchange="App.ui.nm.years=+this.value">${[1, 2, 3].map((y) => `<option ${nm.years === y ? "selected" : ""}>${y}</option>`).join("")}</select></div></div>
+  <label>People</label>
+  ${nm.people.map((p, i) => `<div class="grid" style="grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px"><input placeholder="Full name" value="${esc(p[0])}" oninput="App.ui.nm.people[${i}][0]=this.value"><select onchange="App.ui.nm.people[${i}][1]=this.value"><option ${p[1] === "Adult" ? "selected" : ""}>Adult</option><option ${p[1] === "Youth" ? "selected" : ""}>Youth</option></select></div>`).join("")}
+  ${multi ? `<a onclick="App.ui.nm.people.push(['','Adult']);App.render()">+ Add person</a>` : ""}
+ </div>
+ <div class="card"><h2>Contact &amp; payment</h2>
+  <div class="field"><label>Email</label><input value="${esc(nm.email)}" ${bind("email")}></div>
+  <div class="grid g11"><div class="field"><label>Phone</label><input value="${esc(nm.phone)}" ${bind("phone")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(nm.state)}" oninput="App.ui.nm.state=this.value.toUpperCase()"></div></div>
+  <div class="field"><label>Mailing address</label><input value="${esc(nm.address)}" ${bind("address")}></div>
+  <div class="grid g11"><div class="field"><label>Paid by</label><select onchange="App.ui.nm.method=this.value">${["Check", "PayPal", "Cash", "Money order", "Not paid yet"].map((m) => `<option ${nm.method === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+  <div class="field"><label>Check # / reference</label><input value="${esc(nm.ref)}" ${bind("ref")}></div></div>
+  <div class="row"><b>${App.money((B.PLAN_PRICES[nm.plan] || 0) * (nm.plan === "Life" ? 1 : nm.years))}</b><a class="btn" data-act="saveMember">Save member</a></div>
+ </div>
+</div>`, { title: "Add member" });
+  };
+
+  App.actions.saveMember = () => {
+    const nm = App.ui.nm, d = App.db;
+    const people = nm.people.filter((p) => p[0].trim());
+    if (!people.length) { nm.err = "Add at least one person's name."; return App.render(); }
+    if (!/^\S+@\S+\.\S+$/.test(nm.email)) { nm.err = "Enter a valid email address."; return App.render(); }
+    const id = B.nextId(d, "H");
+    const last = people[0][0].trim().split(/\s+/).pop();
+    const lifetime = nm.plan === "Life" || nm.plan === "Complimentary";
+    const expires = lifetime ? null : App.addYears(App.db.club.pointsYear + 1 + "-06-30", nm.years - 1);
+    d.households.push({ id, name: people.length > 1 ? last + " household" : people[0][0].trim(), plan: nm.plan, joined: App.today(), expires, email: nm.email.trim(), phone: nm.phone.trim(), address: nm.address.trim(), state: nm.state.trim(), notes: "", active: true,
+      people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0].trim(), division: p[1], dob: "" })) });
+    const amount = (B.PLAN_PRICES[nm.plan] || 0) * (nm.plan === "Life" ? 1 : nm.years);
+    if (nm.method !== "Not paid yet" && amount > 0) B.addPayment(d, { date: App.today(), kind: "Membership", householdId: id, amount, method: nm.method, ref: nm.ref.trim(), note: nm.plan + " membership" });
+    App.audit("Member added", `${people.map((p) => p[0]).join(", ")} · ${nm.plan}${expires ? " through " + App.fmt(expires) : ""}`);
+    App.ui.nm = null;
+    App.toast("Member added");
+    App.go("m/" + id);
+  };
+
+  /* ---------- Match exhibitors ---------- */
+  function suggest(name) {
+    const parts = name.toLowerCase().replace(/&.*$/, "").trim().split(/\s+/);
+    const first = parts[0], last = parts[parts.length - 1];
+    for (const h of db().households) for (const p of h.people) {
+      const pp = p.name.toLowerCase().split(/\s+/);
+      if (pp[pp.length - 1] === last && pp[0][0] === first[0]) return { h, p };
+    }
+    return null;
+  }
+  V.match = () => {
+    const list = db().exhibitors.filter((x) => !x.householdId && !x.nonMember);
+    const opts = db().households.slice().sort((a, b) => a.name.localeCompare(b.name)).map((h) => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
+    return admin("members", `
+<a data-go="admin">← Dashboard</a><h1 style="margin-top:12px">Match exhibitors to members</h1><p class="sub">These names placed at club shows but aren't tied to a membership, so their points aren't counting.</p>
+${list.map((x, i) => { const s = suggest(x.name); return `<div class="match"><div style="flex:1;min-width:200px"><b>${esc(x.name)}</b> <small style="color:var(--muted)">· ${esc(x.state)} · ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div>
+${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class="btn sm ok" data-act="link" data-name="${esc(x.name)}" data-hid="${s.h.id}">Yes, link</a>` : ""}
+<select id="ms${i}" style="max-width:200px"><option value="">Choose a member…</option>${opts}</select><a class="btn sm ghost" data-act="linkPick" data-name="${esc(x.name)}" data-sel="ms${i}">Link</a>
+<a class="btn sm ghost" data-act="nonMember" data-name="${esc(x.name)}">Not a member</a></div>`; }).join("") || `<div class="card"><p class="sub" style="margin:0">✓ Every exhibitor is matched.</p></div>`}`, { title: "Match exhibitors" });
+  };
+  const exhibitor = (name) => db().exhibitors.find((x) => x.name === name);
+  App.actions.link = (el) => {
+    const x = exhibitor(el.dataset.name), h = App.household(el.dataset.hid);
+    x.householdId = h.id;
+    App.audit("Exhibitor linked", `${x.name} → ${h.name}`);
+    App.toast(`Linked ${x.name} to ${h.name}`);
+    App.render();
+  };
+  App.actions.linkPick = (el) => {
+    const hid = App.$("#" + el.dataset.sel).value;
+    if (!hid) return App.toast("Choose a member first");
+    el.dataset.hid = hid;
+    App.actions.link(el);
+  };
+  App.actions.nonMember = (el) => {
+    const x = exhibitor(el.dataset.name);
+    x.nonMember = true;
+    App.audit("Exhibitor marked non-member", x.name);
+    App.render();
+  };
+
+  /* ---------- Shows & Sanctions ---------- */
+  V.sanctions = () => {
+    const d = db(), t = App.today(), tab = App.ui.sTab;
+    const sanc = d.events.filter((e) => e.status === "sanctioned");
+    const waiting = sanc.filter((e) => e.report === "pending" && e.date < t).sort(byDate);
+    const upcoming = sanc.filter((e) => e.date >= t).sort(byDate);
+    const processed = sanc.filter((e) => e.report === "processed").sort(byDate).reverse();
+    const requests = d.events.filter((e) => e.status === "requested");
+    const fees = d.sanctions.reduce((s, x) => s + x.fee, 0);
+    const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${d.sanctions.length})`]];
+    const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
+    let body = "";
+    if (tab === "waiting") body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary owes it to ${esc(d.club.abbr)} within 30 days. Breed Club Hub processes reports into the standings and reminds late secretaries automatically.</p>
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th></th></tr></thead><tbody>
+${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td><span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span></td>
+<td style="white-space:nowrap"><a class="btn sm ghost" data-act="nudge" data-id="${e.id}">Email show secretary</a> <a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Report received</a></td></tr>`; }).join("") || `<tr><td colspan="5" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>`;
+    if (tab === "upcoming") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Requested by</th><th>Came in by</th></tr></thead><tbody>
+${upcoming.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${esc(e.requestedBy)}</td><td>${App.sourceChip(e.source)}</td></tr>`).join("") || `<tr><td colspan="5" class="sub">Nothing upcoming.</td></tr>`}</tbody></table></div>`;
+    if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
+${processed.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${App.fmt(e.reportOn)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">None yet.</td></tr>`}</tbody></table></div>`;
+    if (tab === "all") body = `<div class="toolbar"><input placeholder="Search sanction #, ARBA #, club, show name…" oninput="App.filterRows('#srowsAll', this.value)"><a class="btn ghost" data-go="records/sanctions">⬇ Download</a></div>
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>${esc(d.club.abbr)} #</th><th>Show</th><th>Area club · date</th><th>Fee</th><th>Came in by</th><th>Issued</th></tr></thead><tbody id="srowsAll">
+${d.sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {}; return `<tr class="${App.ui.highlight.includes(s.id) ? "hl" : ""}"><td class="mono"><b>${s.number}</b></td><td>${esc(s.show)} <small style="color:var(--muted)">${s.type}</small></td><td>${esc(e.club)}<br><small style="color:var(--muted)">${App.fmt(e.date)}</small></td><td>${s.fee ? App.money(s.fee) : "free"}</td><td>${App.sourceChip(e.source)}</td><td>${App.fmt(s.issuedOn)}</td></tr>`; }).join("")}</tbody></table></div>`;
+    return admin("sanctions", `
+<div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${d.sanctions.length} sanctions · ${App.money(fees)}</p></div>
+<div style="display:flex;gap:8px"><a class="btn ghost" data-go="requests">Requests (${requests.length})</a><a class="btn" data-go="newsanction">+ Enter a mailed-in sanction</a></div></div>
+<div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
+${body}`, { title: "Shows & Sanctions" });
+  };
+  App.actions.nudge = (el) => {
+    const e = App.event(el.dataset.id);
+    App.audit("Show report reminder emailed", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date}`);
+    App.toast("Reminder emailed to " + e.secretary);
+  };
+  App.actions.reportIn = (el) => {
+    const e = App.event(el.dataset.id);
+    e.report = "processed";
+    e.reportOn = App.today();
+    App.audit("Show report received", `${e.club} ${e.date} · ${numbersFor(e).join(", ")}`);
+    App.toast("Report marked received");
+    App.render();
+  };
+
+  /* ---------- Requests ---------- */
+  V.requests = () => {
+    const d = db();
+    const reqs = d.events.filter((e) => e.status === "requested").sort(byDate);
+    return admin("sanctions", `
+<a data-go="sanctions">← Shows &amp; Sanctions</a><h1 style="margin-top:12px">Sanction requests</h1>
+<p class="sub">When the payment is in, approve the request. Each ${esc(d.club.abbr)} number is your prefix plus the ARBA number, and the show secretary gets them by email.</p>
+${reqs.map((e) => `
+<div class="card" style="margin-bottom:12px"><div class="row" style="flex-wrap:wrap"><div><h2 style="margin:0">${esc(e.club)}</h2><p class="sub" style="margin:2px 0 0">${App.fmt(e.date)} · ${esc(e.city)}, ${e.state} · requested by ${esc(e.requestedBy)} · received ${App.fmt(e.receivedOn)} ${App.sourceChip(e.source)}</p></div>
+<span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? "Paid" : "Payment not received yet"}</span></div>
+<div class="scroll"><table style="margin:10px 0"><thead><tr><th>Show</th><th>Type</th><th>ARBA #</th><th>${esc(d.club.abbr)} sanction #</th><th>Fee</th></tr></thead><tbody>
+${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
+</tbody></table></div>
+<div class="kv" style="margin-bottom:12px"><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div></div>
+${e.paid ? `<div class="note">Email to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report (results) for these shows to ${esc(d.club.abbr)} within 30 days.”</div>
+<a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; email show secretary</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
+    : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
+</div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
+  };
+  App.actions.markPaid = (el) => {
+    const e = App.event(el.dataset.id);
+    const method = App.$("#pm-" + e.id).value, ref = App.$("#pr-" + e.id).value.trim();
+    B.addPayment(App.db, { date: App.today(), kind: "Sanction", eventId: e.id, amount: App.total(e), method, ref, note: e.club });
+    e.paid = true;
+    App.audit("Payment recorded", `${method} ${ref} · ${App.money(App.total(e))} · ${e.club} request`);
+    App.toast("Payment recorded. Ready to approve.");
+    App.render();
+  };
+  App.issue = (e) => {
+    const before = App.db.sanctions.length;
+    B.issueSanctions(App.db, e, App.today());
+    e.report = e.date < App.today() ? "pending" : "upcoming";
+    return App.db.sanctions.slice(before);
+  };
+  App.actions.approve = (el) => {
+    const e = App.event(el.dataset.id);
+    const issued = App.issue(e);
+    App.audit("Sanctions issued", `${e.club} · ${issued.map((s) => s.number).join(", ")}`);
+    App.audit("Confirmation emailed", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy}`);
+    App.ui.highlight = issued.map((s) => s.id);
+    App.ui.sTab = "all";
+    App.toast(`Approved. ${issued.length} sanction numbers emailed to ${e.secretary}.`);
+    App.go("sanctions");
+  };
+  App.actions.decline = (el) => {
+    const e = App.event(el.dataset.id);
+    if (!confirm(`Decline the request for ${e.club}?`)) return;
+    e.status = "declined";
+    App.audit("Sanction request declined", `${e.club} ${e.date}`);
+    App.render();
+  };
+
+  /* ---------- Enter a sanction by hand (mail, email, phone) ---------- */
+  function blankDraft(fromReport) {
+    const r = fromReport ? db().orphanReports.find((x) => x.id === fromReport) : null;
+    const draft = { reportId: r ? r.id : null, source: "Mail", receivedOn: App.today(), requestedBy: "", requesterEmail: "", club: r ? r.club : "", city: r ? r.city : "", state: r ? r.state : "",
+      date: r ? r.date : "", secretary: "", secEmail: "", shows: [{ name: "Open A", type: "Open", arba: "" }], payStatus: "received", method: "Check", ref: "", paidOn: App.today(), sendEmail: true, note: "", errors: [] };
+    if (r) {
+      const parsed = [...r.shows.matchAll(/([^,(]+)\(([A-Z0-9]+)\)/g)].map((m) => ({ name: m[1].trim(), type: /Youth/i.test(m[1]) ? "Youth" : "Open", arba: m[2] }));
+      if (parsed.length) draft.shows = parsed;
+    }
+    return draft;
+  }
+  V.newsanction = (reportId) => {
+    if (!App.ui.ms || App.ui.ms.reportId !== (reportId || null)) App.ui.ms = blankDraft(reportId);
+    const m = App.ui.ms, d = db();
+    const clubs = [...new Set(d.events.map((e) => e.club).concat(d.orphanReports.map((r) => r.club)))].sort();
+    const fake = { shows: m.shows };
+    const fee = (s) => B.feeFor(d.club, fake, s);
+    const total = m.shows.reduce((t, s) => t + fee(s), 0);
+    const b = (k, extra) => `value="${esc(m[k])}" oninput="App.ui.ms.${k}=this.value" ${extra || ""}`;
+    const sel = (k, opts, rerender) => `<select onchange="App.ui.ms.${k}=this.value${rerender ? ";App.render()" : ""}">${opts.map((o) => `<option ${m[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    return admin("sanctions", `
+<a data-go="sanctions">← Shows &amp; Sanctions</a>
+<h1 style="margin-top:12px">Enter a sanction by hand</h1>
+<p class="sub">For requests that didn't come through the portal: a letter and check in the mail, an email, a phone call, or a request made at a show. It goes into the same records and downloads as portal requests.</p>
+${m.reportId ? `<div class="note">This fills in the sanction for the <b>held show report</b> from ${esc(m.club)} (${App.fmt(m.date)}). Once it's saved, the report is released and its points count.</div>` : ""}
+${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).join("<br>")}</div>` : ""}
+<div class="grid g11">
+ <div class="grid" style="align-content:start">
+  <div class="card"><h2>1. How did it arrive?</h2>
+   <div class="grid g11"><div class="field"><label>Came in by</label>${sel("source", ["Mail", "Email", "Phone", "At a show", "Other"])}</div>
+   <div class="field"><label>Date received</label><input type="date" ${b("receivedOn")}></div></div>
+   <div class="grid g11"><div class="field"><label>Requested by</label><input placeholder="Name" ${b("requestedBy")}></div>
+   <div class="field"><label>Their email (for the confirmation)</label><input placeholder="optional" ${b("requesterEmail")}></div></div>
+  </div>
+  <div class="card"><h2>2. The show</h2>
+   <div class="field"><label>Area club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)"><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
+   <div class="grid" style="grid-template-columns:1fr 1fr 80px;gap:8px"><div class="field"><label>Show date</label><input type="date" ${b("date")}></div><div class="field"><label>City</label><input ${b("city")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(m.state)}" oninput="App.ui.ms.state=this.value.toUpperCase()"></div></div>
+   <div class="grid g11"><div class="field"><label>Show secretary</label><input ${b("secretary")}></div><div class="field"><label>Show secretary email</label><input ${b("secEmail")}></div></div>
+  </div>
+ </div>
+ <div class="grid" style="align-content:start">
+  <div class="card manual-rows"><h2>3. Sanctions</h2>
+   <p class="sub" style="font-size:13px;margin:-4px 0 10px">One row for each show that day, with the ARBA number the area club gave it. Clubs name shows anything (Open B, Battle of the Blues, Full Arch Frenzy…).</p>
+   <div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name</span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
+   ${m.shows.map((s, i) => `<div class="srow"><input value="${esc(s.name)}" oninput="App.ui.ms.shows[${i}].name=this.value"><select onchange="App.ui.ms.shows[${i}].type=this.value;App.render()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.ms.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.ms.shows.splice(${i},1);App.render()">✕</a></div>`).join("")}
+   <a onclick="App.ui.ms.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add another show</a>
+   <p style="font-size:13px;margin:10px 0 0">${esc(d.club.abbr)} numbers will be <b class="mono">${esc(d.club.prefix)}</b> + ARBA # (e.g. <span class="mono">${esc(d.club.prefix)}${esc(m.shows[0] && m.shows[0].arba ? m.shows[0].arba : "ZOA0601")}</span>).</p>
+  </div>
+  <div class="card"><h2>4. Payment</h2>
+   <div class="grid g11"><div class="field"><label>Payment</label>${sel("payStatus", ["received", "not received yet"], true)}</div>
+   ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Cash", "Money order"])}</div>` : `<div></div>`}</div>
+   ${m.payStatus === "received" ? `<div class="grid g11"><div class="field"><label>Check # / reference</label><input ${b("ref")}></div><div class="field"><label>Date paid</label><input type="date" ${b("paidOn")}></div></div>
+   <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" style="width:auto" ${m.sendEmail ? "checked" : ""} onchange="App.ui.ms.sendEmail=this.checked"> Email the sanction numbers to the show secretary now</label>`
+   : `<p class="sub" style="font-size:13px;margin:0">It'll be saved as a request and wait in <b>Requests</b> until you record the payment.</p>`}
+   <div class="field" style="margin-top:10px"><label>Note (optional)</label><input placeholder="e.g. letter dated Oct 2, check enclosed" ${b("note")}></div>
+   <div class="rq-total"><b>Total ${App.money(total)}</b><a class="btn" data-act="saveManual">${m.payStatus === "received" ? "Save & issue sanctions" : "Save request"}</a></div>
+  </div>
+ </div>
+</div>`, { title: "Enter a sanction" });
+  };
+  App.prefillClub = (club) => {
+    const m = App.ui.ms;
+    m.club = club;
+    const last = db().events.filter((e) => e.club === club).sort(byDate).pop();
+    if (last) {
+      ["city", "state", "secretary", "secEmail"].forEach((k) => { if (!m[k]) m[k] = last[k]; });
+      App.render();
+    }
+  };
+  App.actions.saveManual = () => {
+    const m = App.ui.ms, d = App.db, errors = [];
+    m.shows = m.shows.filter((s) => s.name.trim() || s.arba.trim());
+    if (!m.club.trim()) errors.push("Enter the area club putting on the show.");
+    if (!m.date) errors.push("Enter the show date.");
+    if (!m.secretary.trim()) errors.push("Enter the show secretary's name.");
+    if (!m.shows.length) errors.push("Add at least one sanction.");
+    const existing = new Set(d.sanctions.map((s) => s.number));
+    const seen = new Set();
+    m.shows.forEach((s, i) => {
+      const n = d.club.prefix + s.arba;
+      if (!s.name.trim()) errors.push(`Row ${i + 1}: enter the show name.`);
+      if (!/^[A-Z0-9]{5,10}$/.test(s.arba)) errors.push(`Row ${i + 1}: the ARBA # should look like ZOA0601.`);
+      else if (existing.has(n)) errors.push(`Row ${i + 1}: ${n} is already on file.`);
+      else if (seen.has(n)) errors.push(`Row ${i + 1}: ${s.arba} is listed twice.`);
+      seen.add(n);
+    });
+    if (m.payStatus === "received" && m.method === "Check" && !m.ref.trim()) errors.push("Enter the check number.");
+    m.errors = errors;
+    if (errors.length) { if (!m.shows.length) m.shows.push({ name: "", type: "Open", arba: "" }); return App.render(); }
+
+    const e = { id: B.nextId(d, "E"), club: m.club.trim(), city: m.city.trim(), state: m.state.trim(), date: m.date, secretary: m.secretary.trim(), secEmail: m.secEmail.trim(),
+      requestedBy: m.requestedBy.trim() || "(not given)", requesterEmail: m.requesterEmail.trim(), source: m.source, receivedOn: m.receivedOn, status: "requested", paid: false,
+      report: "upcoming", reportOn: null, note: m.note.trim(), shows: m.shows.map((s) => ({ name: s.name.trim(), type: s.type, arba: s.arba })) };
+    d.events.push(e);
+    const report = m.reportId ? d.orphanReports.find((r) => r.id === m.reportId) : null;
+
+    if (m.payStatus === "received") {
+      B.addPayment(d, { date: m.paidOn, kind: "Sanction", eventId: e.id, amount: App.total(e), method: m.method, ref: m.ref.trim(), note: e.club });
+      e.paid = true;
+      const issued = App.issue(e);
+      App.audit(`Sanction entered manually (${m.source})`, `${e.club} · ${issued.map((s) => s.number).join(", ")} · ${m.method} ${m.ref} · ${App.money(App.total(e))}`);
+      if (m.sendEmail) App.audit("Confirmation emailed", `${e.secretary}${e.secEmail ? " <" + e.secEmail + ">" : ""}${e.requesterEmail ? ", copy to " + e.requestedBy : ""}`);
+      if (report) {
+        report.resolved = true;
+        e.report = "processed";
+        e.reportOn = report.receivedOn;
+        App.audit("Held show report released", `${report.club} ${report.date}: points now count`);
+      }
+      App.ui.highlight = issued.map((s) => s.id);
+      App.ui.sTab = "all";
+      App.ui.ms = null;
+      App.toast(`${issued.length} sanction${issued.length > 1 ? "s" : ""} issued and saved`);
+      App.go("sanctions");
+    } else {
+      App.audit(`Sanction request entered manually (${m.source})`, `${e.club} · ${e.shows.length} show(s) · waiting on payment`);
+      App.ui.ms = null;
+      App.toast("Saved. It's waiting in Requests until payment arrives.");
+      App.go("requests");
+    }
+    App.save();
+  };
+
+  /* ---------- Communications & Settings ---------- */
+  V.comms = () => admin("comms", `
+<h1>Communications</h1><p class="sub">Every email the club sends, in one place. Most clubs never need to edit these.</p>
+<div class="grid g2"><div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Email</th><th>When</th><th>On</th><th></th></tr></thead><tbody>
+${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show"], ["Survey or election open", "A poll opens"]]
+  .map(([n, w]) => `<tr><td><b>${n}</b></td><td>${w}</td><td><input type="checkbox" checked style="width:auto"></td><td><a class="btn sm ghost" data-act="placeholder">Edit</a></td></tr>`).join("")}
+</tbody></table></div>
+<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="placeholder">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
+
+  V.settings = () => {
+    const c = db().club;
+    return admin("settings", `
+<h1>Settings</h1><p class="sub">Things you set up once.</p>
+<div class="grid g11">
+ <div class="card"><h2>Sanctions</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:8px">
+   <div class="field"><label>Sanction prefix</label><input id="setPrefix" class="mono" value="${esc(c.prefix)}" maxlength="5"></div>
+   <div class="field"><label>Open fee</label><input id="setOpen" type="number" min="0" value="${c.fees.open}"></div>
+   <div class="field"><label>Youth fee</label><input id="setYouth" type="number" min="0" value="${c.fees.youth}"></div>
+  </div>
+  <p class="sub" style="font-size:13px;margin:0 0 10px">Youth is free when an Open show is sanctioned the same day. Changes apply to new sanctions only; numbers already issued keep their prefix.</p>
+  <a class="btn" data-act="saveSettings">Save</a>
+ </div>
+ <div class="card"><h2>Membership plans</h2><table><tbody>${Object.entries(B.PLAN_PRICES).map(([p, v]) => `<tr><td>${p}</td><td style="text-align:right">${v ? App.money(v) + (p === "Life" ? " once" : "/yr") : "free"}</td></tr>`).join("")}</tbody></table></div>
+ <div class="card"><h2>Payments</h2><div class="kv"><div>PayPal</div><div>${esc(c.secretary.paypal)}</div><div>Checks to</div><div>${esc(c.secretary.mail)}</div></div></div>
+ <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">Everything you add in this demo is saved in this browser only. Reset puts the original fictional seed data back.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
+</div>`, { title: "Settings" });
+  };
+  App.actions.saveSettings = () => {
+    const c = App.db.club;
+    const prefix = App.$("#setPrefix").value.trim().toUpperCase();
+    if (!/^[A-Z]{1,5}$/.test(prefix)) return App.toast("The prefix should be 1–5 letters");
+    const before = `${c.prefix} · $${c.fees.open}/$${c.fees.youth}`;
+    c.prefix = prefix;
+    c.fees.open = Math.max(0, +App.$("#setOpen").value || 0);
+    c.fees.youth = Math.max(0, +App.$("#setYouth").value || 0);
+    App.audit("Settings changed", `Sanction prefix & fees: ${before} → ${c.prefix} · $${c.fees.open}/$${c.fees.youth}`);
+    App.toast("Settings saved");
+    App.render();
+  };
+})();

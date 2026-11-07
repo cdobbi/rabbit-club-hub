@@ -1,0 +1,120 @@
+/* Breed Club Hub demo: app core (state, helpers, routing).
+   © 2026 HopNcode and Warren Ledger. All rights reserved. */
+(function () {
+  const B = window.BCH;
+  const KEY = "bch-demo-v1";
+
+  function load() {
+    try {
+      const s = localStorage.getItem(KEY);
+      if (s) return JSON.parse(s);
+    } catch (e) { /* fall back to seed */ }
+    return B.buildSeed();
+  }
+
+  const App = {
+    db: load(),
+    views: {},
+    ui: { memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [] },
+    $: (s) => document.querySelector(s),
+    $$: (s) => [...document.querySelectorAll(s)],
+  };
+  window.App = App;
+
+  App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
+  App.reset = () => { localStorage.removeItem(KEY); App.db = B.buildSeed(); App.save(); };
+  App.audit = (action, detail) => {
+    App.db.audit.unshift({ at: new Date().toISOString(), who: App.db.club.adminName, action, detail });
+    App.save();
+  };
+
+  App.esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  App.money = (n) => "$" + Number(n || 0).toFixed(2);
+  App.fmt = (iso) => (iso ? new Date(iso.length > 10 ? iso : iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
+  App.fmtShort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  App.today = () => B.TODAY;
+  App.days = (a, b) => B.daysBetween(a, b);
+  App.initials = (n) => n.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0])).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  App.addYears = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setFullYear(d.getFullYear() + n); return d.toISOString().slice(0, 10); };
+
+  App.status = (h) => {
+    if (!h.active) return "Inactive";
+    if (!h.expires) return "Current";
+    if (h.expires < App.today()) return "Expired";
+    return App.days(App.today(), h.expires) <= 60 ? "Renewing soon" : "Current";
+  };
+  App.statusChip = (s) => `<span class="chip ${s === "Current" ? "ok" : s === "Renewing soon" ? "warn" : "bad"}">${s}</span>`;
+  App.sourceChip = (s) => `<span class="chip ${s === "Portal" ? "info" : ""}">${App.esc(s)}</span>`;
+  App.event = (id) => App.db.events.find((e) => e.id === id);
+  App.household = (id) => App.db.households.find((h) => h.id === id);
+  App.total = (e) => B.eventTotal(App.db.club, e);
+  App.fee = (e, s) => B.feeFor(App.db.club, e, s);
+
+  App.toast = (msg) => {
+    const t = App.$("#toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(t._h);
+    t._h = setTimeout(() => (t.style.display = "none"), 2600);
+  };
+  App.go = (route) => { if (location.hash === "#" + route) App.render(); else location.hash = route; };
+
+  App.download = (filename, text, type) => {
+    const blob = new Blob([text], { type: type || "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+
+  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  function adminHeader(on) {
+    return `<a class="logo" data-go="admin"><span>${App.esc(App.db.club.abbr)}</span> Admin</a>
+<nav>${ADMIN_NAV.map(([r, l]) => `<a data-go="${r}" class="${on === r ? "on" : ""}">${l}</a>`).join("")}</nav>
+<div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
+  }
+  function publicHeader(on) {
+    const nav = [["results", "Results &amp; Standings"], ["events", "Shows"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
+    return `<a class="logo" data-go="home"><span>${App.esc(App.db.club.abbr)}</span> ${App.esc(App.db.club.name)}</a>
+<nav>${nav.map(([r, l]) => `<a data-go="${r}" class="${on === r ? "on" : ""}">${l}</a>`).join("")}</nav>
+<div class="who"><a data-go="me">My account</a><a data-go="admin" style="opacity:.85">Admin</a></div>`;
+  }
+
+  App.render = () => {
+    const hash = location.hash.slice(1) || "admin";
+    const [name, arg] = hash.split("/");
+    const view = App.views[name] || App.views.admin;
+    const result = view(arg);
+    const area = result.area;
+    App.$("#hdr").innerHTML = result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#app").innerHTML = result.html;
+    document.title = (result.title ? result.title + " · " : "") + App.db.club.abbr + " · Breed Club Hub (demo)";
+    if (result.after) result.after();
+    if (!result.keepScroll) window.scrollTo(0, 0);
+  };
+
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-go]");
+    if (g) { e.preventDefault(); App.go(g.dataset.go); return; }
+    const a = e.target.closest("[data-act]");
+    if (a && App.actions[a.dataset.act]) { e.preventDefault(); App.actions[a.dataset.act](a, e); }
+  });
+
+  App.actions = {
+    resetDemo() {
+      if (!confirm("Reset all demo data back to the original seed? Anything you added in this browser will be erased.")) return;
+      App.reset();
+      App.toast("Demo data reset");
+      App.render();
+    },
+    placeholder() { App.toast("Not built in this demo yet"); },
+  };
+
+  App.start = () => {
+    App.$("#wm").innerHTML = `A product of <b>HopNcode</b> and <b>Warren Ledger</b> · © 2026 All rights reserved · Demo with fictional data`;
+    window.addEventListener("hashchange", App.render);
+    App.render();
+  };
+})();
