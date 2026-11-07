@@ -23,13 +23,17 @@ test("paid, issued show reports are handed off on the shared record without proc
   const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
   const club = db.showClubs.find((c) => c.name === e.club);
   const numbers = db.sanctions.map((s) => s.number);
+  const overdueBefore = I.runChecks(db, B.TODAY).find((c) => c.id === "reports-overdue").items;
+  assert.ok(overdueBefore.some((item) => item.startsWith(e.club + ", " + e.date)));
   const delivery = B.handoffReport(db, e.id, club.id, { name: "demo-report.csv", size: 200 }, B.TODAY);
   assert.equal(delivery.toClub, "RRCA");
   assert.equal(delivery.simulated, true);
   assert.equal(e.report, "pending");
   assert.equal(e.reportOn, null);
   assert.deepEqual(db.sanctions.map((s) => s.number), numbers);
-  assert.ok(!I.runChecks(db, B.TODAY).flatMap((c) => c.items).some((item) => item.includes(e.club) && item.includes("119")));
+  const overdueAfter = I.runChecks(db, B.TODAY).find((c) => c.id === "reports-overdue").items;
+  assert.equal(overdueAfter.length, overdueBefore.length - 1);
+  assert.ok(!overdueAfter.some((item) => item.startsWith(e.club + ", " + e.date)));
   assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "again.csv", size: 20 }, B.TODAY), /already/);
 });
 

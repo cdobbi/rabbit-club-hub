@@ -102,8 +102,8 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
  <div class="step" tabindex="0"><span class="chip">1</span> You request<div class="tip">List each show at the area club's event and the ARBA sanction number it was given.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">2</span> You pay ${esc(c.abbr)}<div class="tip">Check or PayPal. Open $${c.fees.open} · Youth $${c.fees.youth}, or free with an Open.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">3</span> We confirm payment<div class="tip">The ${esc(c.abbr)} secretary checks your payment came in and approves the request.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">We email the area club's show secretary the ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601). You get a copy.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The area club's show secretary sends the show report (who won and placed) to ${esc(c.abbr)} and the exhibitors within 30 days. Then points post. Nothing for you to send.</div></div>
+ <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">The ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601) appear in ShowClubHub after approval. No copying them back through you. Demo only: no email sent.</div></div><span>→</span>
+ <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The area club's show secretary hands off the report to the breed club for review. Nothing for you to send. In this demo only handoff metadata is recorded; results are not imported or scored.</div></div>
 </div>
 <div class="rq-grid">
  <div class="card">

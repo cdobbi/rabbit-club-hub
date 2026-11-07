@@ -332,8 +332,8 @@ ${reqs.map((e) => `
 ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
 </tbody></table></div>
 <div class="kv" style="margin-bottom:12px"><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div></div>
-${e.paid ? `<div class="note">Email to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report (results) for these shows to ${esc(d.club.abbr)} within 30 days.”</div>
-<a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; email show secretary</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
+${e.paid ? `<div class="note">Approval publishes the issued numbers to ShowClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
+<a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers (demo)</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
     : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
   };

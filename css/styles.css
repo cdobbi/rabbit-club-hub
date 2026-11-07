@@ -100,7 +100,8 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .quick-actions{display:flex;gap:8px;flex-wrap:wrap}
 .admin-page .g2{align-items:start;grid-template-columns:1.6fr 1fr}
 .admin-page .kv{grid-template-columns:48px minmax(0,1fr);font-size:13px}
-.me-page{padding-bottom:12px}
+.me-page{padding-top:12px;padding-bottom:8px}
+.me-page .person{padding:5px 0}
 .me-page>.grid{gap:10px}.me-page .member-summary,.me-page .member-community{gap:12px}
 .me-page .g11{grid-template-columns:1fr 1fr}
 .me-page .member-community{grid-template-columns:1fr 1.5fr}
