@@ -18,6 +18,8 @@ Opening `index.html` directly still works for a browser-only preview, but **that
 
 Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
 
+Reset is disabled if any rabbit show registrations exist, including withdrawn ones, to protect their linked records.
+
 ```
 npm test   # record-integrity tests (Node 18+)
 ```

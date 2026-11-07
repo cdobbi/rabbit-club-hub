@@ -90,4 +90,8 @@ test("malformed registration backups and invalid entry availability are rejected
   const copy = structuredClone(db);
   copy.showCatalog[0].entriesOpen = "true";
   assert.throws(() => B.validateDatabase(copy), /availability/);
+  const duplicate = structuredClone(db);
+  duplicate.registrations.push({ ...structuredClone(duplicate.registrations[0]), id: "OTHER" });
+  duplicate.registrations[1].rabbits[0].ear = "test-1";
+  assert.throws(() => B.validateDatabase(duplicate), /Duplicate active/);
 });

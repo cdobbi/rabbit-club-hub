@@ -271,7 +271,7 @@
     if (!event.entriesOpen || event.date < date) throw new Error("Demo entries are closed for this show.");
     const fields = registrationFields(db, event, input);
     const previous = db.registrations.filter((r) => r.catalogId === eventId && r.exhibitorId === fields.exhibitorId && r.householdId === fields.householdId && r.status !== "Withdrawn");
-    if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
+    if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear.trim().toUpperCase() === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
     const submittedOn = officeDate(date);
     const row = Object.assign({ id: nextId(db, "REG"), catalogId: event.id, showClubId: event.showClubId, date: submittedOn, status: "Pending review", reviewNote: "" }, fields);
     db.registrations.push(row);
@@ -298,13 +298,20 @@
       if (e.entriesOpen !== undefined && typeof e.entriesOpen !== "boolean") throw new Error("Show entry availability must be true or false.");
       if (e.entriesOpen || e.showClubId !== undefined) entryEvent(db, e.id);
     }
-    const ids = new Set();
+    const ids = new Set(), activeEntries = new Set();
     for (const r of db.registrations) {
       if (!r || typeof r.id !== "string" || !r.id || ids.has(r.id)) throw new Error("Show registrations need unique IDs.");
       ids.add(r.id);
       const event = entryEvent(db, r.catalogId);
       if (event.showClubId !== r.showClubId || !["Pending review", "Reviewed (demo)", "Needs correction", "Withdrawn"].includes(r.status)) throw new Error("Invalid show registration club or status.");
-      registrationFields(db, event, r);
+      const fields = registrationFields(db, event, r);
+      if (r.status !== "Withdrawn") {
+        for (const rabbit of fields.rabbits) for (const number of rabbit.shows) {
+          const key = JSON.stringify([r.catalogId, r.householdId, r.exhibitorId, rabbit.ear, number]);
+          if (activeEntries.has(key)) throw new Error("Duplicate active rabbit/show registration.");
+          activeEntries.add(key);
+        }
+      }
       officeDate(r.date);
       officeText(r.reviewNote, "a review note", 2000, r.status !== "Needs correction");
       officeText(r.exhibitor, "an exhibitor name", 200);

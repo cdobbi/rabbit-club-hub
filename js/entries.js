@@ -68,7 +68,7 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
     const draft = captureDraft();
     try {
       const row = B.submitRegistration(App.db, draft.catalogId, { ...draft, householdId }, App.today());
-      App.audit("Demo rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits · no payment or email`);
+      App.audit("Demo rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits · no payment or email`, row.exhibitor);
       App.ui.entryDraft = null;
       App.toast("Registration saved for show-secretary review. No payment or real-show entry.");
       App.go("registershows");
@@ -77,8 +77,8 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
   App.actions.withdrawEntry = (el) => {
     if (!confirm("Withdraw this local demo registration? Nothing will be emailed.")) return;
     try {
-      B.withdrawRegistration(App.db, householdId, el.dataset.id);
-      App.audit("Demo registration withdrawn", el.dataset.id);
+      const row = B.withdrawRegistration(App.db, householdId, el.dataset.id);
+      App.audit("Demo registration withdrawn", el.dataset.id, row.exhibitor);
       App.render();
     } catch (error) { App.toast(error.message); }
   };

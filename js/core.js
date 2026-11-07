@@ -23,9 +23,9 @@
 
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
   App.reset = () => { App.db = B.resetDemoRecords(App.db); App.save(); };
-  App.audit = (action, detail) => {
+  App.audit = (action, detail, actor) => {
     const showClub = App.workspace === "show" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
-    App.db.audit.unshift({ at: new Date().toISOString(), who: showClub ? showClub.secretary : App.db.club.adminName, action, detail });
+    App.db.audit.unshift({ at: new Date().toISOString(), who: actor || (showClub ? showClub.secretary : App.db.club.adminName), action, detail });
     App.save();
   };
 
