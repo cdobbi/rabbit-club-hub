@@ -29,3 +29,11 @@ test("presentation covers all demo pages with local screenshots and explicit bou
     }
   }
 });
+
+test("refreshed presentation images use a new cache version", () => {
+  const presentationDir = path.join(__dirname, "..", "presentation");
+  const html = fs.readFileSync(path.join(presentationDir, "index.html"), "utf8");
+  const script = fs.readFileSync(path.join(presentationDir, "presentation.js"), "utf8");
+  assert.match(html, /presentation\.js\?v=host-brand-3/);
+  assert.match(script, /\?v=host-brand-3/);
+});
