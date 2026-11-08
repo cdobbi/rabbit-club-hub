@@ -38,6 +38,8 @@ Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Sample demo** on the com
 
 On GitHub Pages or another non-local HTTP(S) host, the app automatically opens the fictional sample demo without a data service. Changes are saved only in the visitor's browser, are not shared with other visitors, and may be lost if browser storage is cleared. This public preview is not secure authentication and must not be used for real private member information. The local JSON service continues to run only on the local computer.
 
+The entry page uses versioned URLs for its hosted-preview scripts to avoid reusing older cached scripts after this update. GitHub Pages may temporarily cache the entry page itself; if an older page persists after deployment, refresh it with Ctrl+F5 or allow the cache to expire.
+
 The presentation uses relative local assets with no API, external fonts, tracking or login dependency. Keep the complete `presentation/` folder together. It can be hosted as static files, including under a GitHub Pages project path. A GitHub repository URL alone does not run the slideshow: Pages or other website hosting must first be configured. Nothing has been committed, pushed or published as part of creating it.
 
 ## Local data file before SQL

@@ -72,6 +72,12 @@ test("hosted previews default to isolated sample data without contacting a data 
   }
 });
 
+test("the entry page loads the hosted-preview scripts using fresh asset URLs", () => {
+  const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.match(html, /src="js\/core\.js\?v=hosted-preview-1"/);
+  assert.match(html, /src="js\/storage\.js\?v=hosted-preview-1"/);
+});
+
 test("local working mode still reports data service failures instead of switching to samples", async () => {
   for (const hostname of ["localhost", "127.0.0.1"]) {
     const { context, element, fetches } = browser(false, hostname);
