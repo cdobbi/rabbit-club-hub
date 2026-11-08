@@ -50,9 +50,9 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 </tbody></table></div>`}`, "Shows");
   };
 
-  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="sub">Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.</p>
+  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="sub">${App.sampleMode ? "Fictional directory examples for this preview only. These are not actual breeders or contact information." : `Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.`}</p>
 <div class="toolbar"><input aria-label="Find a breeder" placeholder="Find a breeder by name, rabbitry, city or state…" oninput="App.$$('.breeder-tile').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div>
-<div class="tile-grid">${db().breeders.map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeder seed listings are used. Load your local data file or restore a backup containing the imported directory.</p>'}</div>`, "Breeders");
+<div class="tile-grid">${(App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders).map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeder seed listings are used in working-data mode. Load your local data file or restore a backup containing the imported directory.</p>'}</div>`, "Breeders");
 
   /* ---------- Request a sanction (portal) ---------- */
   V.host = () => {
@@ -132,11 +132,27 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     App.render();
   };
 
-  V.signin = () => pub(null, `<div class="login card"><h1>Sign in</h1><p class="sub">Members and club officers use the same sign-in.</p>
-<label>Email</label><input value="${esc(App.household(ME).email)}"><p></p>
-<a class="btn block" data-go="me">Email me a sign-in link</a>
-<p style="text-align:center;color:var(--muted);font-size:13px">No password to remember. Prefer a password? <a data-go="me">Use password</a></p>
-<p style="text-align:center;font-size:13px;margin-bottom:0">Not a member yet? <a data-go="join">Join the club</a></p></div>`, "Sign in");
+  V.signin = (choice = "member") => {
+    const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
+    const names = { member: "MemberClubHub", show: "ShowClubHub", breed: "BreedClubHub" };
+    const areaClub = db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
+    const email = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
+    return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
+<h1>Sign in</h1><p class="sub">${names[workspace]}</p>
+<label for="signin-email">Email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
+<p class="sub" style="font-size:13px">Demo preview only. Use the sample email to explore; no password or sign-in link is sent. This does not authenticate you.</p>
+<button class="btn block" type="submit">Continue to demo</button>
+<p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
+  };
+  App.actions.demoSignIn = () => {
+    const form = App.$("#demo-signin");
+    if (!form.reportValidity()) return;
+    const workspace = form.dataset.workspace;
+    App.demoSessions[workspace] = true;
+    const pending = App.ui.signinNext;
+    App.ui.signinNext = null;
+    App.go(pending?.workspace === workspace ? pending.route : { member: "me", breed: "admin", show: "showadmin" }[workspace]);
+  };
 
   /* ---------- Member account ---------- */
   V.me = () => {
@@ -158,8 +174,8 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
   <div class="card scroll"><h2>My rabbits</h2><table><thead><tr><th>Ear #</th><th>Class</th><th>Variety</th><th>Wins</th><th style="text-align:right">Pts</th></tr></thead><tbody>${d.rabbits.map((r) => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td style="text-align:right">${r[4]}</td></tr>`).join("")}</tbody></table></div>
  </div>
  <div class="member-community">
-  <div class="card"><h2>Household &amp; account</h2>${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div>${esc(p.name)}<br><small style="color:var(--muted)">${esc(p.division)}</small></div></div>`).join("")}<p style="margin-bottom:0"><a data-act="placeholder">Edit my contact info</a> · <a data-go="signin">Sign out</a></p></div>
-  <div class="card"><h2>Club business</h2><a href="#clubminutes" data-go="clubminutes">View shared meeting minutes</a>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
+  <div class="card"><h2>Household &amp; account</h2>${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div>${esc(p.name)}<br><small style="color:var(--muted)">${esc(p.division)}</small></div></div>`).join("")}<p style="margin-bottom:0"><a data-act="placeholder">Edit my contact info</a> · <a data-act="demoSignOut" data-workspace="member">Sign out</a></p></div>
+  <div class="card"><h2>Club business</h2>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
  </div>
 </div>`, "My account");
   };

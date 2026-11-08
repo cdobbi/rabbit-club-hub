@@ -1,0 +1,53 @@
+# Reducing secretary and exhibitor busywork
+
+Saved November 7, 2026 for a future work session. These are proposed next steps, not implemented features or approved production requirements.
+
+## Guiding goal
+
+Enter information once and let the show secretary, breed-club secretary and exhibitor work from the same linked records. People should handle exceptions and approvals, not copy information between emails and spreadsheets.
+
+## Recommended next priorities
+
+### Next session: all memberships in MemberClubHub
+
+The user requested this direction and deferred implementation until next time:
+
+- MemberClubHub is the single place members sign in to see information and memberships across participating breed clubs and area clubs.
+- Add a small **My clubs** selector while preserving the current design and three workspaces.
+- Show each selected club's membership status, renewal and club updates separately.
+- Reuse account contact information and rabbit records; keep each club's dues, expiration, household coverage, records and officer permissions separate.
+- Keep participating-show discovery and registration shared; entering a show must not automatically create a club membership.
+- Each secretary manages only their own club's roster.
+- Start with explicitly fictional linked memberships. Real authentication and club permissions remain prerequisites for live use.
+
+Do not implement this until the user resumes the work. This takes precedence over the suggested priorities below.
+
+1. **Reusable exhibitor and rabbit profiles** — reuse contact details and rabbit records across shows instead of typing them again. The current registration form captures rabbit details per submission; reusable profiles are still future work.
+2. **Self-service entry corrections** — allow exhibitors to correct tattoos, classes and show selections before a club-defined deadline. Keep a change history and notify the secretary of relevant changes. The current demo requires withdrawal and replacement.
+3. **Actual report upload and review** — store report contents, validate required fields and give the breed club a clear review queue. Current report handoffs store metadata only.
+
+## Further opportunities
+
+| Improvement | Work it removes | Important boundary |
+|---|---|---|
+| One show sanction checklist | Chasing breed clubs for payment status and issued numbers | Build on shared records; multiple connected breed clubs and real payment verification are not implemented. |
+| Direct breed-specific report delivery | Exhibitors acting as messengers and secretaries manually splitting/emailing results | Establish report formats and recipients before generation or delivery. |
+| Automatic membership checks | Manually matching exhibitors to memberships | Flag uncertain matches for review; do not assume public breeders are current members. |
+| Approved points calculations | Rebuilding standings in spreadsheets | Use each breed club's approved rules; RRCA's formula is still unverified. |
+| Shared status and targeted reminders | Repeated entry/payment/report follow-up messages | Remind only whoever needs to act; actual email delivery and scheduling are not implemented. |
+| Treasurer reconciliation exports | Repeated preparation of payment summaries | Assist reconciliation without replacing the treasurer's bank ledger or financial authority. |
+
+## Before a real multi-club trial
+
+- Implement secure accounts, club permissions and privacy safeguards before using private member data across users.
+- Obtain authorized, redacted exhibitor and breed-club reports to establish required outputs.
+- Confirm each participating area's entry fees, deadlines, breed/class eligibility and correction rules.
+- Obtain each breed club's approved membership eligibility and points rules.
+- Reconcile outputs against the existing workflow before replacing it.
+- Keep club secretary, show-entry secretary, treasurer and director responsibilities distinct.
+
+## Existing demo foundation
+
+The app already has connected workspaces, local JSON storage, membership/sanction records, club inquiry/minute desks, and local rabbit registration with area-secretary review. Registration review is not real-show acceptance. Payments, secure permissions, report-content delivery and actual points calculations remain future work.
+
+When the user resumes, start with all memberships in MemberClubHub, then revisit reusable profiles, entry corrections and report upload/review. Do not treat this roadmap as authorization to implement every item at once.

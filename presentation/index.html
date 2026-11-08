@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Club Hub demo walkthrough</title>
+  <link rel="stylesheet" href="presentation.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="#1">Club Hub <span>Demo walkthrough</span></a>
+    <label for="slide-picker">Jump to a page</label>
+    <select id="slide-picker"></select>
+  </header>
+  <main aria-label="Slideshow">
+    <section class="caption" aria-live="polite">
+      <span id="section"></span>
+      <h1 id="title"></h1>
+      <p id="description"></p>
+      <p id="boundary"></p>
+    </section>
+    <figure>
+      <a id="full-image" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <img id="screenshot" alt="">
+      </a>
+      <p id="image-error" role="alert" hidden>Screenshot unavailable. Keep the screenshots folder beside this presentation.</p>
+      <figcaption>Screenshot preview. Select the image to read the full-size page.</figcaption>
+    </figure>
+  </main>
+  <footer>
+    <button id="previous" type="button">Back</button>
+    <span id="progress" role="status"></span>
+    <button id="next" type="button">Next</button>
+    <button id="fullscreen" type="button">Fullscreen</button>
+    <small>Arrow keys to navigate · Fictional sample records · November 2026</small>
+  </footer>
+  <script src="slides.js"></script>
+  <script src="presentation.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const TODAY = "2026-11-07";
-  const SERVICE_PRICING = { breedPercent: 10, showEvent: 25, member: 0, currency: "USD", status: "Proposed introductory pricing" };
+  const SERVICE_PRICING = { breedPercent: 12.5, breedStandardPercent: 20, breedIntroYears: 1, showEvent: 49, showStandardEvent: 110, showIntroYears: 3, launchInMonths: 6, member: 0, currency: "USD", status: "Introductory production pricing" };
   function breedServiceFee(amount) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative fee amount.");
     return Math.round(Math.round(amount * 100) * SERVICE_PRICING.breedPercent / 100) / 100;

@@ -1,0 +1,90 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const B = require("../js/data.js");
+const samples = require("../js/samples.js");
+
+function browser(sampleMode = true) {
+  const elements = new Map();
+  const element = (selector) => {
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true });
+    return elements.get(selector);
+  };
+  const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
+  let fetches = 0;
+  const context = {
+    BCH: Object.assign({}, B, samples),
+    URLSearchParams,
+    location: { search: sampleMode ? "?sample=1" : "", protocol: "http:", hash: "#welcome" },
+    localStorage: { getItem: (key) => sampleMode && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
+    scrollTo() {},
+    addEventListener() {},
+    fetch: () => { fetches++; assert.fail("sample mode must not use API"); },
+  };
+  context.window = context;
+  vm.createContext(context);
+  for (const file of ["core", "public", "storage"]) vm.runInContext(fs.readFileSync(require.resolve("../js/" + file + ".js"), "utf8"), context);
+  context.App.views.welcome = () => ({ workspace: "entry", html: "Sample welcome" });
+  return { context, element, saved, fetches: () => fetches };
+}
+
+test("populated sample seed validates and keeps fictional breeders out of actual-public records", () => {
+  const db = samples.buildSampleSeed();
+  assert.ok(db.applications.length >= 2);
+  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).length);
+  assert.equal(db.breeders.length, 0);
+  assert.ok(samples.SAMPLE_BREEDERS.length >= 3);
+  assert.ok(samples.SAMPLE_BREEDERS.every((r) => r.email.endsWith("@example.com")));
+  assert.deepEqual(B.validateDatabase(JSON.parse(JSON.stringify(db))), db);
+  assert.equal(B.buildSeed().registrations.length, 0);
+});
+
+test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
+  const { context, saved, fetches, element } = browser();
+  const before = saved.get("bch-demo-v1");
+  await context.App.start();
+  context.App.db.households[0].notes = "Sample edit";
+  context.App.save();
+  assert.equal(saved.get("bch-demo-v1"), before);
+  assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Sample edit");
+  assert.equal(fetches(), 0);
+  assert.match(element("#storage-state").textContent, /Sample mode/);
+});
+
+test("workspace previews continue to the right dashboard, sign out and guard direct routes", () => {
+  const { context, element } = browser();
+  const { App } = context;
+  for (const [workspace, dashboard] of [["member", "me"], ["show", "showadmin"], ["breed", "admin"]]) {
+    const preview = App.views.signin(workspace);
+    assert.equal(preview.workspace, workspace);
+    assert.equal(preview.signin, true);
+    assert.match(preview.html, /Continue to demo/);
+    assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));
+    element("#demo-signin").dataset.workspace = workspace;
+    App.actions.demoSignIn();
+    assert.equal(context.location.hash, dashboard);
+    assert.equal(App.demoSessions[workspace], true);
+    App.actions.demoSignOut(element("#demo-signin"));
+    assert.equal(context.location.hash, "signin/" + workspace);
+    assert.ok(!App.demoSessions[workspace]);
+    App.views[dashboard] = () => ({ workspace, html: "protected" });
+    context.location.hash = "#" + dashboard;
+    App.render();
+    assert.equal(context.location.hash, "signin/" + workspace);
+    assert.equal(App.ui.signinNext.route, dashboard);
+    App.actions.demoSignIn();
+    assert.equal(context.location.hash, dashboard);
+  }
+});
+
+test("legacy desk and minutes routes cannot render their saved contents", () => {
+  const { context, element } = browser();
+  for (const route of ["secretary", "showsecretary", "clubminutes/breed"]) {
+    context.location.hash = "#" + route;
+    context.App.views[route.split("/")[0]] = () => assert.fail("hidden view invoked");
+    context.App.render();
+    assert.match(element("#app").innerHTML, /Page unavailable/);
+  }
+});

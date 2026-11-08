@@ -24,13 +24,27 @@ Reset is disabled if any rabbit show registrations exist, including withdrawn on
 npm test   # record-integrity tests (Node 18+)
 ```
 
+## Screenshot presentation
+
+Open [the browser slideshow](presentation/index.html) directly, or visit `http://127.0.0.1:4173/presentation/` while the local service is running. The welcome page also links to it. Use Back/Next, left/right arrows or the page selector; Home/End jump to the first/last slide. Screenshots can be opened full-size, and fullscreen is available where supported.
+
+The 32-slide presentation covers the visible demo pages plus the email chooser, grouped by workspace, with sign-in immediately before each workspace. It is a dated screenshot snapshot, not a live app or clickable workflow. Captures use the isolated populated sample mode, including fictional applications, rabbit registrations, breeder cards and prefilled form examples. Actual public breeder contact data and the ignored local JSON database are not included. Minutes and inquiries are not shown. Related captions identify unfinished features rather than claiming production functionality.
+
+### Sign-in and populated sample mode
+
+Each workspace card and workspace-switch link opens its own themed sign-in preview. Use **Continue to demo**, not a password. Protected demo views require that workspace's in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**. Public club information and joining remain accessible.
+
+Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Sample demo** on the compact welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. Remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
+
+The presentation uses relative local assets with no API, external fonts, tracking or login dependency. Keep the complete `presentation/` folder together. It can be hosted as static files, including under a GitHub Pages project path. A GitHub repository URL alone does not run the slideshow: Pages or other website hosting must first be configured. Nothing has been committed, pushed or published as part of creating it.
+
 ## Local data file before SQL
 
 The local service automatically saves the complete editable database to **`private-data/club-data.json`** inside the program folder. It contains versioned JSON records for public breeders, breed-club households/people, area-club member rosters, payments, shows, the shared show catalog, issued sanctions, report handoff metadata, applications, sample standings, member results/rabbits, club business, held reports, exhibitor matches and audit history. Record IDs and links are retained for an eventual SQL migration; SQL is not connected yet. Fictional fallback templates remain in the seed module; active records, including imported public breeders, are read from the JSON database rather than hardcoded into views.
 
 ### Actual data versus seed data
 
-The 32 publicly listed RRCA breeders were imported from [the RRCA directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/) on November 7, 2026, including published phone numbers where provided. Each record has an ID, `origin: "actual-public"`, source URL and import date. These records live only in the ignored local JSON database and its backups, **not in tracked source code**. No fictional breeders are generated or accepted. A fresh checkout without your local file therefore shows an empty directory until you restore/import the actual listings.
+The 32 publicly listed RRCA breeders were imported from [the RRCA directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/) on November 7, 2026, including published phone numbers where provided. Each record has an ID, `origin: "actual-public"`, source URL and import date. These records live only in the ignored local JSON database and its backups, **not in tracked source code**. Fictional breeders are never accepted as actual-public database records. A fresh checkout in working-data mode therefore shows an empty directory until you restore/import the actual listings; sample mode separately shows explicitly fictional cards.
 
 The top bar distinguishes actual public breeders from demo records elsewhere. Breeder publication is not proof of paid/current membership, and listings are not automatically turned into member accounts. Real member spreadsheets, actual show reports, payments and approved points rules are still missing, so those areas keep fictional seed records. Restore and JSON export preserve imported breeders; Reset demo preserves them as well. Explicitly replacing the entire database from a backup can replace the directory, so review that backup first.
 
@@ -82,15 +96,13 @@ One **Service pricing** page is linked from every workspace. The approved introd
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| ShowClubHub | $25 per hosted event/date, covering its Open/Youth/specialty shows | Area show club |
-| BreedClubHub | 10% of paid membership dues and sanction fees processed | Breed club |
+| ShowClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Area show club |
+| BreedClubHub | Sign up now: 12.5% of paid membership dues and sanction fees processed for 1 year, then 20% | Breed club |
 | MemberClubHub | Free | No member app-service fee |
 
-All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no proposed processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. These are proposed launch prices only: there is no billing, fund deduction, payment link, payout or refund system in this demo. Full ShowClubHub entry/judging/report-generation scope remains deferred and will be checked against the secretary-duty list the user plans to supply.
+Production is planned in about six months. Introductory periods begin at production launch, not during this preview. All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. Pricing is descriptive only: there is no service sign-up, billing, fund deduction, payment link, payout or refund system in this demo. Full ShowClubHub entry/judging/report-generation scope remains deferred.
 
-The user's 25% secretary compensation arrangement is a reference, not a verified universal club policy. A $12 sanction illustrates $1.20 at 10%, compared with $3 at 25% (60% less than that reference share). The page does not change RRCA's published fees, reprice historical payments or redirect anyone's compensation agreement. Human-secretary compensation is separate and remains a club decision.
-
-Research on November 7, 2026 did **not** find reliable rabbit-show evidence establishing $150–$250 as a standard secretary payment. Public show catalogs found in search describe exhibitor fees, which are not secretary wages; unrelated horse/cat-show pay is not used as a proxy. The reported range remains unverified, not a wage benchmark or promised software saving. A club-approved budget, secretary agreement or minutes would be needed to confirm local compensation.
+Pricing copy is customer-facing, without conversational comparisons, wage estimates or development-process notes. Service pricing does not change the club's published dues, reprice historical payments or redirect secretary compensation.
 
 ### Email links
 
@@ -106,15 +118,11 @@ The supplied Beehive State RBA excerpts describe club officers and directors, no
 - Treasurer: funds, banking, detailed financial records, budget and tax-report preparation; officers conduct an annual audit.
 - Directors: approved-budget responsibilities, correspondence and reports; awards/auction/raffle records and funds handoff, social media, equipment inventory/rentals/logistics, concessions, fundraising and venue bids.
 
-These guide the role labels and secretary desk, rather than assigning every job to a secretary. They are one club's excerpts, not verified RRCA bylaws or a universal ARBA job description; clipped sections have not been inferred. The app does not conduct meetings, hold funds, replace an audit, move equipment, run concessions or satisfy licensing obligations. The excerpts contain no visible compensation schedule and do not verify the reported show-secretary wage.
+These inform role boundaries rather than assigning every job to a secretary. They are one club's excerpts, not verified RRCA bylaws or a universal ARBA job description; clipped sections have not been inferred. The app does not conduct meetings, hold funds, replace an audit, move equipment, run concessions or satisfy licensing obligations. The excerpts contain no visible compensation schedule and do not verify the reported show-secretary wage.
 
-**Club secretary desk:** available in BreedClubHub and ShowClubHub, separately from **Show operations**. Each club has its own manually logged inquiries (sender, optional reply email, subject, notes and Open/Resolved status) and editable meeting-minute drafts. An inquiry's reply link uses the email chooser; opening a draft never sends it or marks the inquiry resolved. Nothing reads or synchronizes the club's Gmail inbox.
+**Minutes and inquiries are hidden for now**, including the separate secretary desk, member minutes page and CSV tabs. Old desk/minutes URLs display an unavailable page instead of exposing records. No replacement desk has been added.
 
-Minutes are saved as drafts and do not appear in **Club minutes** until the secretary explicitly confirms sharing a reviewed copy. Unshare before editing; save and share again after review. The member-view club selector shows only shared copies for the selected club, not drafts or inquiry notes. This is a demo publication workflow, **not secure member-only access**; use fictional test content and keep official Google documents during the parallel trial unless the club approves a replacement. No Google document updates, approval automation or email notifications are implemented.
-
-The local JSON database stores these records under `clubOffice.inquiries` and `clubOffice.minutes`, with workspace/club IDs. Full backup/restore and the Records & Audit CSV downloads include them; minutes also have a text download. Legacy files gain empty arrays, never invented correspondence or minutes. Reset demo preserves secretary records and the settings/rosters they reference.
-
-The breed desk links to existing membership/application records. The area-club desk links only to its own read-only roster; area-club application review/editing is still deferred. Treasury and director tools are not added in this phase, and no price changes or new charges accompany the desk.
+Existing `clubOffice.inquiries` and `clubOffice.minutes` records, workspace/club IDs and publication flags are preserved in the local JSON file and full backup/restore. Reset continues preserving them and their referenced settings/rosters. Hiding UI does not delete data or modify previously shared records. Nothing reads or synchronizes Gmail or Google documents.
 
 ### ShowPro research and the eventual outcome
 

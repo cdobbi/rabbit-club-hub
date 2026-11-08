@@ -51,8 +51,8 @@
     App.download("club-hub-unsaved-backup.json", JSON.stringify(App.db, null, 2), "application/json");
   };
   App.start = async () => {
-    if (location.protocol === "file:") {
-      status("Browser-only mode · run npm start for JSON-file saving");
+    if (App.sampleMode || location.protocol === "file:") {
+      status(App.sampleMode ? "Sample mode · browser-only saves · working file untouched" : "Browser-only mode · run npm start for JSON-file saving");
       App.save = () => {
         try { browserSave(); }
         catch (error) { fail(error); }

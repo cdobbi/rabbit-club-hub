@@ -5,6 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const B = require("./js/data.js");
+const presentationSlides = require("./presentation/slides.js");
 
 const ROOT = __dirname;
 const MAX_DATA_BYTES = 10 * 1024 * 1024;
@@ -12,7 +13,12 @@ const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/css/styles.css", [path.join("css", "styles.css"), "text/css"]],
-  ...["data", "integrity", "core", "email", "admin", "records", "public", "workspaces", "secretary", "entries", "storage"].map((name) =>
+  ["/presentation/", [path.join("presentation", "index.html"), "text/html"]],
+  ["/presentation/index.html", [path.join("presentation", "index.html"), "text/html"]],
+  ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
+    ["/presentation/" + file, [path.join("presentation", file), type]]),
+  ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
+  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");

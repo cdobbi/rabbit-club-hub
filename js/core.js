@@ -2,18 +2,21 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH;
-  const KEY = "bch-demo-v1";
+  const sampleMode = new URLSearchParams(location.search).get("sample") === "1";
+  const KEY = sampleMode ? "bch-sample-v2" : "bch-demo-v1";
 
   function load() {
     try {
       const s = localStorage.getItem(KEY);
       if (s) return B.ensureWorkspaces(JSON.parse(s));
     } catch (e) { /* fall back to seed */ }
-    return B.buildSeed();
+    return sampleMode ? B.buildSampleSeed() : B.buildSeed();
   }
 
   const App = {
     db: load(),
+    sampleMode,
+    demoSessions: {},
     views: {},
     ui: { memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [] },
     $: (s) => document.querySelector(s),
@@ -70,7 +73,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   };
 
-  const ADMIN_NAV = [["admin", "Dashboard"], ["secretary", "Secretary desk"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "ShowClubHub", route: "showadmin", label: "Area show-club secretary" },
@@ -78,7 +81,7 @@
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };
   function workspaceLinks(workspace) {
-    return `<div class="workspace-links" aria-label="Workspace selector">${Object.entries(WORKSPACES).filter(([k]) => k !== "entry").map(([k, w]) => `<a href="#${w.route}" data-go="${w.route}" ${workspace === k ? 'aria-current="true"' : ""}>${w.name}</a>`).join("")}<a href="#welcome" data-go="welcome">All workspaces</a><a href="#pricing" data-go="pricing" ${location.hash === "#pricing" ? 'aria-current="page"' : ""}>Service pricing</a></div>`;
+    return `<div class="workspace-links" aria-label="Workspace selector">${Object.entries(WORKSPACES).filter(([k]) => k !== "entry").map(([k, w]) => `<a href="#signin/${k}" data-go="signin/${k}" ${workspace === k ? 'aria-current="true"' : ""}>${w.name}</a>`).join("")}<a href="#welcome" data-go="welcome">All workspaces</a><a href="#pricing" data-go="pricing" ${location.hash === "#pricing" ? 'aria-current="page"' : ""}>Service pricing</a></div>`;
   }
   function navigation(items, on) {
     return `<button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" data-act="toggleNav">☰ <span>Menu</span></button>
@@ -87,34 +90,51 @@
   function adminHeader(on) {
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#admin" data-go="admin">BreedClubHub</a>
 ${navigation(ADMIN_NAV, on)}
-<div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
+<div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["registershows", "Enter a show"], ["breeders", "Breeders"], ["clubminutes", "Club minutes"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
+    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["registershows", "Enter a show"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
-<div class="who"><a data-go="me">My account</a><a data-go="admin" style="opacity:.85">Admin</a></div>`;
+<div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }
   function showHeader(on) {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">ShowClubHub</a>
-${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entries"], ["showsecretary", "Secretary desk"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
-<div class="who">Area all-breed club · demo</div>`;
+${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entries"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
+<div class="who"><a data-act="demoSignOut" data-workspace="show">Sign out</a></div>`;
   }
 
   App.render = () => {
     const hash = location.hash.slice(1) || "welcome";
     const [name, arg] = hash.split("/");
+    if (["secretary", "showsecretary", "clubminutes"].includes(name)) {
+      App.$("#app").innerHTML = '<h1>Page unavailable</h1><p>Minutes and inquiries are hidden for now.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
+      document.title = "Page unavailable · Club Hub";
+      return;
+    }
     const view = App.views[name] || App.views.admin;
     const result = view(arg);
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
+    const protectedView = workspace === "breed" || workspace === "show" || ["me", "registershows", "registershow", "host"].includes(name);
+    if (name !== "signin" && protectedView && !App.demoSessions[workspace]) {
+      App.ui.signinNext = { workspace, route: hash };
+      App.go("signin/" + workspace);
+      return;
+    }
+    if (App.sampleMode && B.sampleUI && !App.ui.samplePrepared?.[hash]) {
+      B.sampleUI(App, name, arg);
+      (App.ui.samplePrepared || (App.ui.samplePrepared = {}))[hash] = true;
+      const prepared = view(arg);
+      Object.assign(result, prepared);
+    }
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "secretary", "showsecretary", "clubminutes", "registershows", "registershow", "showentries"].includes(name) ? "compact " + name + "-page" : "";
-    App.$("#hdr").innerHTML = workspace === "entry" ? '<a class="workspace-brand" href="#welcome" data-go="welcome">Club Hub · demo</a>' : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub · demo"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
-    App.$("#data-origin").textContent = App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
+    App.$("#data-origin").textContent = App.sampleMode ? "Fictional samples · separate from your working data" : App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
     App.$("#app").innerHTML = result.html;
     document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name + " (demo)";
     if (result.after) result.after();
@@ -129,13 +149,18 @@ ${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entri
   });
 
   App.actions = {
+    demoSignOut(el) {
+      delete App.demoSessions[el.dataset.workspace];
+      App.ui.signinNext = null;
+      App.go("signin/" + el.dataset.workspace);
+    },
     toggleNav(el) {
       const open = App.$("#hdr").classList.toggle("nav-open");
       el.setAttribute("aria-expanded", String(open));
     },
     resetDemo() {
       if (App.db.registrations.length) { App.toast("Reset disabled while show registrations exist. Export a backup and use a separate demo file."); return; }
-      if (!confirm("Reset demo member/show/payment records to fictional seed data? Imported breeders and secretary inquiries/minutes are kept. Club settings and area rosters are retained when secretary records exist. Other added records will be erased; download a backup first.")) return;
+      if (!confirm("Reset demo member/show/payment records to fictional seed data? Imported breeders and saved office records are kept, including their referenced club settings and rosters. Other added records will be erased; download a backup first.")) return;
       App.reset();
       App.toast("Demo data reset");
       App.render();

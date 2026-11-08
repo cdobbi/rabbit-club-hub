@@ -11,13 +11,7 @@
       ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Area club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
       ["Review note", (r) => r.reviewNote], ["Rabbits / selected shows", (r) => JSON.stringify(r.rabbits)]] },
-    officeinquiries: { label: "Club inquiries", rows: () => db().clubOffice.inquiries, cols: [
-      ["ID", (r) => r.id], ["Workspace", (r) => r.workspace], ["Club ID", (r) => r.clubId], ["Received", (r) => r.date],
-      ["From", (r) => r.from], ["Reply email", (r) => r.email], ["Subject", (r) => r.subject], ["Status", (r) => r.status], ["Notes", (r) => r.notes]] },
-    officeminutes: { label: "Meeting minutes", rows: () => db().clubOffice.minutes, cols: [
-      ["ID", (r) => r.id], ["Workspace", (r) => r.workspace], ["Club ID", (r) => r.clubId], ["Meeting date", (r) => r.date],
-      ["Title", (r) => r.title], ["Shared (demo)", (r) => r.published ? "Yes" : "No"], ["Minutes", (r) => r.body]] },
-    breeders: { label: "Actual public breeders", rows: () => db().breeders, cols: [
+    breeders: { label: App.sampleMode ? "Fictional breeder examples" : "Actual public breeders", rows: () => App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders, cols: [
       ["ID", (b) => b.id], ["Name", (b) => b.name], ["Rabbitry", (b) => b.rabbitry], ["City", (b) => b.city], ["State", (b) => b.state],
       ["Email", (b) => b.email], ["Phone", (b) => b.phone], ["Data origin", (b) => b.origin], ["Source", (b) => b.source], ["Imported", (b) => b.importedOn]] },
     households: { label: "Memberships", rows: () => db().households, cols: [
@@ -56,6 +50,7 @@
 
   V.records = (key) => {
     if (key && DATASETS[key]) App.ui.ds = key;
+    if (!DATASETS[App.ui.ds]) App.ui.ds = "sanctions";
     const k = App.ui.ds, ds = DATASETS[k], rows = ds.rows();
     const checks = B.runChecks(db(), App.today());
     const counts = { ok: 0, warn: 0, fail: 0 };

@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const vm = require("node:vm");
 const B = require("../js/data.js");
 
 const inquiry = () => ({ date: "2026-11-07", from: "Demo Sender", email: "demo@example.com", subject: "Membership question", notes: "Follow up after review.", status: "Open" });
@@ -80,21 +79,13 @@ test("reset preserves manually entered office records and their club references 
   assert.equal(next.clubId, "TEST");
 });
 
-test("member view excludes drafts and inquiries and escapes shared minute text", () => {
-  const db = B.buildSeed();
-  B.saveOfficeRecord(db, "breed", "inquiries", { ...inquiry(), subject: "PRIVATE INQUIRY" });
-  B.saveOfficeRecord(db, "breed", "minutes", { ...minutes(), title: "PRIVATE DRAFT" });
-  const row = B.saveOfficeRecord(db, "breed", "minutes", { ...minutes(), title: "Shared meeting", body: "<script>test</script>" });
-  B.shareMinutes(db, "breed", row.id, true);
-  const App = { db, views: {}, actions: {}, ui: {}, esc: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), fmt: (s) => s, today: () => B.TODAY };
-  vm.runInNewContext(fs.readFileSync(require.resolve("../js/secretary.js"), "utf8"), { window: { BCH: B }, App });
-  const html = App.views.clubminutes("breed").html;
-  assert.ok(html.includes("Shared meeting"));
-  assert.ok(html.includes("&lt;script&gt;"));
-  assert.ok(!html.includes("PRIVATE DRAFT"));
-  assert.ok(!html.includes("PRIVATE INQUIRY"));
-  assert.ok(!App.views.clubminutes(db.showClubs[0].id).html.includes("Shared meeting"));
-  assert.ok(App.views.clubminutes("missing").html.includes('role="alert"'));
-  assert.equal(App.views.secretary().admin, true);
-  assert.equal(App.views.showsecretary().workspace, "show");
+test("minutes and inquiries have no UI links or loaded page implementation", () => {
+  const path = require("node:path");
+  const root = path.join(__dirname, "..");
+  assert.ok(!fs.readFileSync(path.join(root, "index.html"), "utf8").includes('src="js/secretary.js"'));
+  for (const file of ["public.js", "workspaces.js", "admin.js", "records.js"]) {
+    const text = fs.readFileSync(path.join(root, "js", file), "utf8");
+    assert.ok(!/data-go="(?:clubminutes|secretary|showsecretary)/.test(text));
+    assert.ok(!text.includes("Share with members"));
+  }
 });
