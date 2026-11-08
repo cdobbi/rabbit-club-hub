@@ -23,9 +23,10 @@
     previous.disabled = current === 0;
     next.disabled = current === slides.length - 1;
     $("image-error").hidden = true;
-    image.src = slide.image;
+    const imageUrl = slide.image + (["screenshots/welcome.png", "screenshots/pricing.png", "screenshots/showmembers.png"].includes(slide.image) ? "?v=host-club-1" : "");
+    image.src = imageUrl;
     image.alt = `${slide.section}: ${slide.title} - demo screenshot`;
-    $("full-image").href = slide.image;
+    $("full-image").href = imageUrl;
     $("full-image").scrollTop = 0;
     document.title = `${slide.title} - Club Hub walkthrough`;
     window.scrollTo(0, 0);

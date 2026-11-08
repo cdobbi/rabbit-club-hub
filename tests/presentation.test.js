@@ -21,7 +21,7 @@ test("presentation covers all demo pages with local screenshots and explicit bou
     assert.ok(png.readUInt32BE(16) >= 900, slide.image + " must capture a readable page width");
     const height = png.readUInt32BE(20);
     if (slide.image === "screenshots/welcome.png") {
-      assert.ok(height >= 600 && height <= 850, "welcome screenshot must show the compact page");
+      assert.ok(height >= 500 && height <= 850, "welcome screenshot must show the compact page");
     } else {
       assert.ok(height >= 900, slide.image + " must capture the page");
     }

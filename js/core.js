@@ -79,7 +79,7 @@
   const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
-    show: { name: "ShowClubHub", route: "showadmin", label: "Area show-club secretary" },
+    show: { name: "ShowClubHub", route: "showadmin", label: "Host club secretary" },
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };

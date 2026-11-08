@@ -74,9 +74,9 @@ The default entry page offers three clearly labeled demo workspaces. A persisten
 
 ShowClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in ShowClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
-The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate show-club rosters and published catalogs are included in the local JSON data file and backup/restore; handoff metadata is also in show CSV exports.
+The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate host club rosters and published catalogs are included in the local JSON data file and backup/restore; handoff metadata is also in show CSV exports.
 
-This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Show-club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
+This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Host club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
 
 ### Exhibitor registration at participating area clubs
 
@@ -100,7 +100,7 @@ One **Service pricing** page is linked from every workspace. The approved introd
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| ShowClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Area show club |
+| ShowClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Host club |
 | BreedClubHub | Sign up now: 12.5% of paid membership dues and sanction fees processed for 1 year, then 20% | Breed club |
 | MemberClubHub | Free | No member app-service fee |
 
@@ -212,7 +212,7 @@ js/email.js         shared Gmail/Outlook/default-mail draft chooser
 js/admin.js         admin pages
 js/records.js       Records & Audit, CSV/JSON export and restore
 js/public.js        public and member pages
-js/workspaces.js    entry page and show-club workspace
+js/workspaces.js    entry page and host club workspace
 js/storage.js       file-mode auto-save and visible errors
 server.js           loopback-only local JSON-file service
 private-data/       ignored local data (created on first start)

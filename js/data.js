@@ -321,7 +321,7 @@
   function handoffReport(db, eventId, showClubId, file, onDate) {
     const event = db.events.find((e) => e.id === eventId);
     const club = db.showClubs.find((c) => c.id === showClubId);
-    if (!event || !club || event.club !== club.name) throw new Error("This show does not belong to the selected show club.");
+    if (!event || !club || event.club !== club.name) throw new Error("This show does not belong to the selected host club.");
     if (event.date > onDate) throw new Error("Reports can be handed off after the show date.");
     if (!event.paid || event.status !== "sanctioned" || !db.sanctions.some((s) => s.eventId === event.id)) throw new Error("The breed sanction must be paid and issued before this handoff.");
     if (event.report === "processed" || event.reportDelivery) throw new Error("This report is already received or processed.");

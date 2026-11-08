@@ -11,7 +11,7 @@
 <h1>Choose your workspace</h1>
 <p class="sub">One place for clubs, shows and memberships.</p>
 <div class="workspace-cards">
- <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Area-club secretary</span><h2>ShowClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
+ <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>ShowClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
@@ -24,7 +24,7 @@
     return { workspace: "entry", title: "Service pricing", html: `
 <h1>Simple pricing for your club</h1><p class="sub">Production launch planned in about ${p.launchInMonths} months. Sign up now to lock in introductory pricing.</p>
 <div class="workspace-cards pricing-cards">
- <article class="card workspace-card show"><span class="workspace-role">Area show club</span><h2>ShowClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event</small></div><p><b>Sign up now and keep this price for ${p.showIntroYears} years.</b><br>Then $${p.showStandardEvent} per hosted event.</p><p>One event fee covers its Open, Youth and specialty shows.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
+ <article class="card workspace-card show"><span class="workspace-role">Host club</span><h2>ShowClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event</small></div><p><b>Sign up now and keep this price for ${p.showIntroYears} years.</b><br>Then $${p.showStandardEvent} per hosted event.</p><p>One event fee covers its Open, Youth and specialty shows.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
  <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p><b>Sign up now and keep this rate for ${p.breedIntroYears} year.</b><br>Then ${p.breedStandardPercent}% of paid dues and sanction fees processed.</p><p>Manage memberships, payment records, sanctions and report review.</p><p>No processing fee on unpaid applications or free sanctions.</p></article>
  <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>for members and exhibitors</small></div><p>Your memberships, renewals, show registrations, rabbits and results in one place.</p><p>No member app subscription. Club dues, sanction fees and show entry fees are separate.</p></article>
 </div>
@@ -34,7 +34,7 @@
 
   V.showadmin = () => {
     const c = currentClub();
-    if (!c) return showView("showadmin", "<h1>No show clubs on file</h1>", "My shows");
+    if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
     const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
     const published = db().showCatalog.filter((e) => e.club === c.name);
     return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
@@ -67,11 +67,11 @@ ${events.map((e) => {
   };
   V.showmembers = () => {
     const c = currentClub();
-    if (!c) return showView("showmembers", "<h1>No show clubs on file</h1>", "Club members");
+    if (!c) return showView("showmembers", "<h1>No host clubs on file</h1>", "Club members");
     return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This area club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
-<div class="toolbar"><input aria-label="Search show-club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
+<div class="toolbar"><input aria-label="Search host club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
 <div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
-<p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for show clubs are not implemented.</p>`, "Club members");
+<p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for host clubs are not implemented.</p>`, "Club members");
   };
 
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>
@@ -89,7 +89,7 @@ ${events.map((e) => {
 
   V.showpublish = () => {
     const c = currentClub();
-    if (!c) return showView("showpublish", "<h1>No show clubs on file</h1>", "Publish a show");
+    if (!c) return showView("showpublish", "<h1>No host clubs on file</h1>", "Publish a show");
     const p = App.ui.publish || (App.ui.publish = { date: "", city: "", state: "", shows: [{ name: "Open A", type: "Open", arba: "" }], err: "" });
     return showView("showpublish", `<h1>Publish a show</h1><p class="sub">Enter the ARBA-assigned numbers; this app does not issue ARBA sanctions.</p>${clubPicker()}
 ${p.err ? `<div class="err" role="alert">${esc(p.err)}</div>` : ""}

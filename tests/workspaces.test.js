@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const B = require("../js/data.js");
 const I = require("../js/integrity.js");
 
-test("legacy browser records gain distinct show-club rosters and a shared catalog without losing existing records", () => {
+test("legacy browser records gain distinct host club rosters and a shared catalog without losing existing records", () => {
   const db = B.buildSeed();
   delete db.showClubs;
   delete db.showCatalog;
@@ -41,7 +41,7 @@ test("report handoff rejects another club, unpaid requests, future shows and mis
   const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
   const club = db.showClubs.find((c) => c.name === e.club);
   const file = { name: "demo.csv", size: 100 };
-  assert.throws(() => B.handoffReport(db, e.id, db.showClubs.find((c) => c.id !== club.id).id, file, B.TODAY), /does not belong/);
+  assert.throws(() => B.handoffReport(db, e.id, db.showClubs.find((c) => c.id !== club.id).id, file, B.TODAY), /selected host club/);
   assert.throws(() => B.handoffReport(db, e.id, club.id, null, B.TODAY), /nonempty/);
   assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "empty.csv", size: 0 }, B.TODAY), /nonempty/);
   const future = db.events.find((x) => x.date > B.TODAY && x.status === "sanctioned");

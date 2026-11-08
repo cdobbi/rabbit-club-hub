@@ -79,8 +79,8 @@ test("invalid data and cross-origin writes are rejected; private files are not s
   for (const resource of ["/presentation/", "/presentation/slides.js", "/presentation/presentation.css", "/presentation/presentation.js", "/presentation/screenshots/welcome.png"]) {
     assert.equal((await fetch(f.url + resource)).status, 200);
   }
-  for (const script of ["core", "storage"]) {
-    const response = await fetch(f.url + `/js/${script}.js?v=hosted-preview-1`);
+  for (const [script, version] of [["data", "host-club-1"], ["core", "host-club-1"], ["workspaces", "host-club-1"], ["storage", "hosted-preview-1"]]) {
+    const response = await fetch(f.url + `/js/${script}.js?v=${version}`);
     assert.equal(response.status, 200);
     assert.equal(await response.text(), await fs.readFile(path.join(__dirname, "..", "js", script + ".js"), "utf8"));
   }

@@ -74,7 +74,7 @@ test("hosted previews default to isolated sample data without contacting a data 
 
 test("the entry page loads the hosted-preview scripts using fresh asset URLs", () => {
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
-  assert.match(html, /src="js\/core\.js\?v=hosted-preview-1"/);
+  assert.match(html, /src="js\/core\.js\?v=host-club-1"/);
   assert.match(html, /src="js\/storage\.js\?v=hosted-preview-1"/);
 });
 
