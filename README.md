@@ -12,7 +12,7 @@ No install or build step. For the local JSON-file version:
 npm start
 ```
 
-Open `http://127.0.0.1:4173/`. The entry screen offers ShowClubHub, BreedClubHub and MemberClubHub. The top bar shows when data is saving, saved or not saved.
+Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. The top bar shows when data is saving, saved or not saved.
 
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 
@@ -68,11 +68,11 @@ The top bar distinguishes actual public breeders from demo records elsewhere. Br
 
 The default entry page offers three clearly labeled demo workspaces. A persistent workspace selector lets a person demonstrate more than one role without duplicating the records.
 
-- **ShowClubHub** (forest green): the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
+- **HostClubHub** (forest green): the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
 - **BreedClubHub** (rust): the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
 - **MemberClubHub** (navy-purple): members/exhibitors find account details, renew, request breed sanctions and view public shows/results.
 
-ShowClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in ShowClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
+HostClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
 The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate host club rosters and published catalogs are included in the local JSON data file and backup/restore; handoff metadata is also in show CSV exports.
 
@@ -80,7 +80,7 @@ This is **not authentication or club-level authorization**. Demo club switching 
 
 ### Exhibitor registration at participating area clubs
 
-MemberClubHub's **Enter a show** page has a compact list searchable by club, city, state or show name. **My shows** in the account links directly to this page without enlarging the dashboard. Only current/future events explicitly opened for entries by their area club appear. ShowClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
+MemberClubHub's **Enter a show** page has a compact list searchable by club, city, state or show name. **My shows** in the account links directly to this page without enlarging the dashboard. Only current/future events explicitly opened for entries by their area club appear. HostClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
 
 Exhibitors select a person from the demo household, a contact email and one or more rabbits (ear/tattoo, breed, variety, sex and class per the show catalog), selecting the individual Open/Youth/specialty shows for each rabbit. Youth shows require a Youth exhibitor. Duplicate rabbit/show entries for an exhibitor are rejected while the earlier registration is active. Neither breed-club membership nor an area-club membership is automatically created or required by this demo.
 
@@ -100,11 +100,11 @@ One **Service pricing** page is linked from every workspace. The approved introd
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| ShowClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Host club |
+| HostClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Host club |
 | BreedClubHub | Sign up now: 12.5% of paid membership dues and sanction fees processed for 1 year, then 20% | Breed club |
 | MemberClubHub | Free | No member app-service fee |
 
-Production is planned in about six months. Introductory periods begin at production launch, not during this preview. All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. Pricing is descriptive only: there is no service sign-up, billing, fund deduction, payment link, payout or refund system in this demo. Full ShowClubHub entry/judging/report-generation scope remains deferred.
+Production is planned in about six months. Introductory periods begin at production launch, not during this preview. All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. Pricing is descriptive only: there is no service sign-up, billing, fund deduction, payment link, payout or refund system in this demo. Full HostClubHub entry/judging/report-generation scope remains deferred.
 
 Pricing copy is customer-facing, without conversational comparisons, wage estimates or development-process notes. Service pricing does not change the club's published dues, reprice historical payments or redirect secretary compensation.
 
@@ -150,7 +150,7 @@ These are verified advertised capabilities, not a hands-on review of an installe
 | Reports | Generate exhibitor and breed-specific club outputs from the same results; recipients derive from issued sanctions | Metadata-only handoff demo; real generation/delivery deferred |
 | Breed review | Receipt versus processing, membership matching and approved club point rules | Review status demo; actual import/calculation deferred |
 
-ShowClubHub's **Show workflow** page exposes this plan without presenting future features as working. The simplest next step is to examine an authorized, redacted ShowPro exhibitor report and breed-club report, establish the exact output fields and ARBA reporting requirements, then build an original import/review workflow around those outcomes. Keep the existing show software in use until output reconciliation passes. Do not assume ShowPro awards, ARBA display points and RRCA sweepstakes use identical formulas.
+HostClubHub's **Show workflow** page exposes this plan without presenting future features as working. The simplest next step is to examine an authorized, redacted ShowPro exhibitor report and breed-club report, establish the exact output fields and ARBA reporting requirements, then build an original import/review workflow around those outcomes. Keep the existing show software in use until output reconciliation passes. Do not assume ShowPro awards, ARBA display points and RRCA sweepstakes use identical formulas.
 
 **Admin**
 - **Dashboard**: a to-do list (held show reports, paid requests to approve, overdue reports, exhibitors to match, renewals) and a records-check summary.

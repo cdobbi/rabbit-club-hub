@@ -30,7 +30,9 @@ test("customer pricing states both rates and terms without conversational compar
   vm.runInNewContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), { window: { BCH: B }, App });
   const html = App.views.pricing().html;
   assert.match(App.views.welcome().html, /Host club secretary/);
+  assert.match(App.views.welcome().html, /HostClubHub/);
   assert.match(html, /Host club/);
+  assert.match(html, /HostClubHub/);
   assert.doesNotMatch(html, /area show club/i);
   for (const text of ["$49", "3 years", "$110", "12.5%", "1 year", "20%", "paid dues &amp; sanction fees processed", "about 6 months", "Introductory periods begin at production launch", "Free"]) assert.ok(html.includes(text), text);
   assert.ok(!/you described|25% arrangement|wage benchmark|proposed app fee|Copilot|not implemented/.test(html));

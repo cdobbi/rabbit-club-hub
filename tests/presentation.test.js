@@ -6,6 +6,8 @@ const slides = require("../presentation/slides.js");
 
 test("presentation covers all demo pages with local screenshots and explicit boundaries", () => {
   assert.equal(slides.length, 32);
+  assert.ok(slides.some((s) => s.section === "HostClubHub"));
+  assert.ok(slides.every((s) => !JSON.stringify(s).includes("ShowClubHub")));
   assert.equal(slides[1].image, "screenshots/signin-member.png");
   assert.ok(!slides.some((s) => /clubminutes|secretary\.png|showsecretary/.test(s.image)));
   for (const [workspace, dashboard] of [["member", "me"], ["show", "showadmin"], ["breed", "admin"]]) {

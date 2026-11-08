@@ -8,7 +8,7 @@
 
   const DATASETS = {
     registrations: { label: "Rabbit show registrations", rows: () => db().registrations, cols: [
-      ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Area club ID", (r) => r.showClubId],
+      ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Host club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
       ["Review note", (r) => r.reviewNote], ["Rabbits / selected shows", (r) => JSON.stringify(r.rabbits)]] },
     breeders: { label: App.sampleMode ? "Fictional breeder examples" : "Actual public breeders", rows: () => App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders, cols: [
@@ -23,14 +23,14 @@
       ["ID", (p) => p.id], ["Date", (p) => p.date], ["Kind", (p) => p.kind], ["Amount", (p) => Number(p.amount).toFixed(2)], ["Method", (p) => p.method], ["Reference", (p) => p.ref],
       ["For", (p) => (p.householdId ? hName(p.householdId) : eClub(p.eventId))], ["Linked record", (p) => p.householdId || p.eventId || ""], ["Note", (p) => p.note]] },
     events: { label: "Shows & requests", rows: () => db().events.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), cols: [
-      ["ID", (e) => e.id], ["Show date", (e) => e.date], ["Area club", (e) => e.club], ["City", (e) => e.city], ["State", (e) => e.state], ["Show secretary", (e) => e.secretary], ["Secretary email", (e) => e.secEmail],
+      ["ID", (e) => e.id], ["Show date", (e) => e.date], ["Host club", (e) => e.club], ["City", (e) => e.city], ["State", (e) => e.state], ["Show secretary", (e) => e.secretary], ["Secretary email", (e) => e.secEmail],
       ["Requested by", (e) => e.requestedBy], ["Came in by", (e) => e.source], ["Received", (e) => e.receivedOn], ["Status", (e) => e.status], ["Paid", (e) => (e.paid ? "Yes" : "No")],
       ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Demo handoff date", (e) => e.reportDelivery?.on || ""], ["Demo report filename", (e) => e.reportDelivery?.filename || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
     sanctions: { label: "Sanctions", rows: () => db().sanctions, cols: [
       ["Sanction #", (s) => s.number], ["ARBA #", (s) => s.arba], ["Prefix", (s) => s.prefix], ["Show", (s) => s.show], ["Type", (s) => s.type], ["Fee", (s) => s.fee.toFixed(2)],
-      ["Area club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
+      ["Host club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
     reports: { label: "Held reports", rows: () => db().orphanReports, cols: [
-      ["ID", (r) => r.id], ["Area club", (r) => r.club], ["Show date", (r) => r.date], ["Received", (r) => r.receivedOn], ["Shows", (r) => r.shows], ["Status", (r) => (r.resolved ? "Released" : "Held: no sanction on file")]] },
+      ["ID", (r) => r.id], ["Host club", (r) => r.club], ["Show date", (r) => r.date], ["Received", (r) => r.receivedOn], ["Shows", (r) => r.shows], ["Status", (r) => (r.resolved ? "Released" : "Held: no sanction on file")]] },
     exhibitors: { label: "Exhibitors", rows: () => db().exhibitors, cols: [
       ["Exhibitor name", (x) => x.name], ["State", (x) => x.state], ["Shows", (x) => x.shows], ["Last shown", (x) => x.lastShown],
       ["Linked member", (x) => (x.householdId ? hName(x.householdId) : x.nonMember ? "Non-member" : "Not matched")]] },

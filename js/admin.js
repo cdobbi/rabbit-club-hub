@@ -31,7 +31,7 @@
     if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
     if (d.applications?.length) todo.push(["var(--warn)", `${d.applications.length} demo membership applications`, "Saved locally · payment and membership not confirmed", "Review", "applications"]);
     const received = d.events.filter((e) => e.reportDelivery && e.report !== "processed");
-    if (received.length) todo.push(["var(--ok)", `${received.length} demo reports handed off for review`, "ShowClubHub handoff metadata · no results imported or points calculated", "Review", "sanctions"]);
+    if (received.length) todo.push(["var(--ok)", `${received.length} demo reports handed off for review`, "HostClubHub handoff metadata · no results imported or points calculated", "Review", "sanctions"]);
 
     const recent = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
@@ -258,9 +258,9 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
         return `${r.length} sent<br><small style="color:var(--muted)">last ${App.fmtShort(last.on)} · ${esc(last.by)}</small>`;
       };
       const sample = overdue[0] || waiting[0];
-      body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The area club's show secretary hands it off from ShowClubHub. Review received reports before marking processed; points are not calculated here. Reminders and report handoffs are simulated, not emailed.</p>
+      body = `<p class="sub" style="margin-top:-6px">A show report is the results (who won and placed). The host club's show secretary hands it off from HostClubHub. Review received reports before marking processed; points are not calculated here. Reminders and report handoffs are simulated, not emailed.</p>
 ${overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Sends one reminder to each show secretary more than 30 days late.</span></div>` : ""}
-<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
 ${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td>${e.reportDelivery ? `<span class="chip info">Demo report handed off</span><br><small>${esc(e.reportDelivery.filename)}<br>${App.fmt(e.reportDelivery.on)} · awaiting review<br>Metadata only; no file uploaded</small>` : `<span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span>`}</td><td>${remSummary(e)}</td>
 <td style="white-space:nowrap">${!e.reportDelivery ? `<a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> ` : ""}<a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Mark processed (demo)</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
 ${sample ? `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Preview the reminder email</summary>
@@ -277,12 +277,12 @@ Show reports are due within 30 days of the show, and our members' sweepstakes po
 Thank you,
 ${esc(d.club.secretary.name)}, ${esc(d.club.abbr)} Secretary</div></details>` : ""}`;
     }
-    if (tab === "upcoming") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Requested by</th><th>Came in by</th></tr></thead><tbody>
+    if (tab === "upcoming") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>${esc(d.club.abbr)} sanction #</th><th>Requested by</th><th>Came in by</th></tr></thead><tbody>
 ${upcoming.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${esc(e.requestedBy)}</td><td>${App.sourceChip(e.source)}</td></tr>`).join("") || `<tr><td colspan="5" class="sub">Nothing upcoming.</td></tr>`}</tbody></table></div>`;
-    if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
+    if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
 ${processed.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${App.fmt(e.reportOn)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">None yet.</td></tr>`}</tbody></table></div>`;
     if (tab === "all") body = `<div class="toolbar"><input placeholder="Search sanction #, ARBA #, club, show name…" oninput="App.filterRows('#srowsAll', this.value)"><a class="btn ghost" data-go="records/sanctions">⬇ Download</a></div>
-<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>${esc(d.club.abbr)} #</th><th>Show</th><th>Area club · date</th><th>Fee</th><th>Came in by</th><th>Issued</th></tr></thead><tbody id="srowsAll">
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>${esc(d.club.abbr)} #</th><th>Show</th><th>Host club · date</th><th>Fee</th><th>Came in by</th><th>Issued</th></tr></thead><tbody id="srowsAll">
 ${d.sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {}; return `<tr class="${App.ui.highlight.includes(s.id) ? "hl" : ""}"><td class="mono"><b>${s.number}</b></td><td>${esc(s.show)} <small style="color:var(--muted)">${s.type}</small></td><td>${esc(e.club)}<br><small style="color:var(--muted)">${App.fmt(e.date)}</small></td><td>${s.fee ? App.money(s.fee) : "free"}</td><td>${App.sourceChip(e.source)}</td><td>${App.fmt(s.issuedOn)}</td></tr>`; }).join("")}</tbody></table></div>`;
     return admin("sanctions", `
 <div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${d.sanctions.length} sanctions · ${App.money(fees)}</p></div>
@@ -332,7 +332,7 @@ ${reqs.map((e) => `
 ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
 </tbody></table></div>
 <div class="kv" style="margin-bottom:12px"><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div></div>
-${e.paid ? `<div class="note">Approval publishes the issued numbers to ShowClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
+${e.paid ? `<div class="note">Approval publishes the issued numbers to HostClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
 <a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers (demo)</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
     : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
@@ -356,10 +356,10 @@ ${e.paid ? `<div class="note">Approval publishes the issued numbers to ShowClubH
     const e = App.event(el.dataset.id);
     const issued = App.issue(e);
     App.audit("Sanctions issued", `${e.club} · ${issued.map((s) => s.number).join(", ")}`);
-    App.audit("Sanction confirmation simulated", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy} · visible in ShowClubHub`);
+    App.audit("Sanction confirmation simulated", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy} · visible in HostClubHub`);
     App.ui.highlight = issued.map((s) => s.id);
     App.ui.sTab = "all";
-    App.toast(`Approved. ${issued.length} numbers available in ShowClubHub; no email sent.`);
+    App.toast(`Approved. ${issued.length} numbers available in HostClubHub; no email sent.`);
     App.go("sanctions");
   };
   App.actions.decline = (el) => {
@@ -405,14 +405,14 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
    <div class="field"><label>Their email (for the confirmation)</label><input placeholder="optional" ${b("requesterEmail")}></div></div>
   </div>
   <div class="card"><h2>2. The show</h2>
-   <div class="field"><label>Area club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)"><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
+   <div class="field"><label>Host club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)"><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
    <div class="grid" style="grid-template-columns:1fr 1fr 80px;gap:8px"><div class="field"><label>Show date</label><input type="date" ${b("date")}></div><div class="field"><label>City</label><input ${b("city")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(m.state)}" oninput="App.ui.ms.state=this.value.toUpperCase()"></div></div>
    <div class="grid g11"><div class="field"><label>Show secretary</label><input ${b("secretary")}></div><div class="field"><label>Show secretary email</label><input ${b("secEmail")}></div></div>
   </div>
  </div>
  <div class="grid" style="align-content:start">
   <div class="card manual-rows"><h2>3. Sanctions</h2>
-   <p class="sub" style="font-size:13px;margin:-4px 0 10px">One row for each show that day, with the ARBA number the area club gave it. Clubs name shows anything (Open B, Battle of the Blues, Full Arch Frenzy…).</p>
+   <p class="sub" style="font-size:13px;margin:-4px 0 10px">One row for each show that day, with the ARBA number the host club gave it. Clubs name shows anything (Open B, Battle of the Blues, Full Arch Frenzy…).</p>
    <div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name</span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
    ${m.shows.map((s, i) => `<div class="srow"><input value="${esc(s.name)}" oninput="App.ui.ms.shows[${i}].name=this.value"><select onchange="App.ui.ms.shows[${i}].type=this.value;App.render()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.ms.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.ms.shows.splice(${i},1);App.render()">✕</a></div>`).join("")}
    <a onclick="App.ui.ms.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add another show</a>
@@ -442,7 +442,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
   App.actions.saveManual = () => {
     const m = App.ui.ms, d = App.db, errors = [];
     m.shows = m.shows.filter((s) => s.name.trim() || s.arba.trim());
-    if (!m.club.trim()) errors.push("Enter the area club putting on the show.");
+    if (!m.club.trim()) errors.push("Enter the host club putting on the show.");
     if (!m.date) errors.push("Enter the show date.");
     if (!m.secretary.trim()) errors.push("Enter the show secretary's name.");
     if (!m.shows.length) errors.push("Add at least one sanction.");

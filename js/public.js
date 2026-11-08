@@ -16,9 +16,9 @@
 <div class="grid g3" style="margin-bottom:24px">
  <a class="big" data-go="results"><div class="ic">🏆</div><h2>Results &amp; Standings</h2><p>Sweepstakes, quality points, Rabbit of the Year, nationals and convention.</p></a>
  <a class="big" data-go="events"><div class="ic">📅</div><h2>Upcoming shows</h2><p>${next.length} sanctioned shows coming up.${next[0] ? ` Next: ${esc(next[0].club)}, ${esc(next[0].city)} ${next[0].state} · ${App.fmtShort(next[0].date)}.` : ""}</p></a>
- <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at an area club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
+ <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at an host club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
 </div>
-<div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating area-club shows →</a></div>
+<div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating host club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
 <div class="card"><h2>${d.club.pointsYear} Open Sweepstakes: top 5</h2><table><tbody>
 ${d.standings.Open.slice(0, 5).map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1]}</td><td style="text-align:right">${r[3].toLocaleString()} pts</td></tr>`).join("")}
@@ -41,11 +41,11 @@ ${list.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1
     const sanc = d.events.filter((e) => e.status === "sanctioned");
     const up = sanc.filter((e) => e.date >= t).sort((a, b) => (a.date < b.date ? -1 : 1));
     const past = sanc.filter((e) => e.date < t).sort((a, b) => (a.date < b.date ? 1 : -1));
-    return pub("events", `<h1>Shows</h1><p class="sub">${esc(d.club.abbr)}-sanctioned shows. <a href="#registershows" data-go="registershows">Register rabbits at participating area-club shows</a>—a separate workflow from breed sanctions.</p>
+    return pub("events", `<h1>Shows</h1><p class="sub">${esc(d.club.abbr)}-sanctioned shows. <a href="#registershows" data-go="registershows">Register rabbits at participating host club shows</a>—a separate workflow from breed sanctions.</p>
 <div class="tabs"><a class="${tab === "upcoming" ? "on" : ""}" onclick="App.ui.evTab='upcoming';App.render()">Upcoming (${up.length})</a><a class="${tab === "status" ? "on" : ""}" onclick="App.ui.evTab='status';App.render()">Report status</a></div>
 ${tab === "upcoming" ? `<div class="tile-grid">${up.map(showTile).join("") || `<p class="sub">No upcoming shows.</p>`}</div>`
-    : `<p class="sub" style="margin-top:-8px">A show report is the results. The area club's show secretary sends it within 30 days, then points post.</p>
-<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Area club</th><th>Shows</th><th>Report</th></tr></thead><tbody>
+    : `<p class="sub" style="margin-top:-8px">A show report is the results. The host club's show secretary sends it within 30 days, then points post.</p>
+<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>Shows</th><th>Report</th></tr></thead><tbody>
 ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${e.shows.length}</td><td>${e.report === "processed" ? `<span class="chip ok">In · ${App.fmtShort(e.reportOn)}</span>` : e.reportDelivery ? '<span class="chip info">Demo handoff · awaiting review</span>' : `<span class="chip warn">Waiting ${App.days(e.date, t)} days</span>`}</td></tr>`).join("")}
 </tbody></table></div>`}`, "Shows");
   };
@@ -63,18 +63,18 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
     return pub("host", `
 <div class="rq">
 <div style="margin-bottom:8px"><h1 style="font-size:24px">Request a Rhinelander sanction</h1>
-<p class="sub" style="margin:0;font-size:14px">So your Rhinelander wins at an area club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p></div>
+<p class="sub" style="margin:0;font-size:14px">So your Rhinelander wins at an host club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p></div>
 <div class="steps5">
- <div class="step" tabindex="0"><span class="chip">1</span> You request<div class="tip">List each show at the area club's event and the ARBA sanction number it was given.</div></div><span>→</span>
+ <div class="step" tabindex="0"><span class="chip">1</span> You request<div class="tip">List each show at the host club's event and the ARBA sanction number it was given.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">2</span> You pay ${esc(c.abbr)}<div class="tip">Check or PayPal. Open $${c.fees.open} · Youth $${c.fees.youth}, or free with an Open.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">3</span> We confirm payment<div class="tip">The ${esc(c.abbr)} secretary checks your payment came in and approves the request.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">The ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601) appear in ShowClubHub after approval. No copying them back through you. Demo only: no email sent.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The area club's show secretary hands off the report to the breed club for review. Nothing for you to send. In this demo only handoff metadata is recorded; results are not imported or scored.</div></div>
+ <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">The ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601) appear in HostClubHub after approval. No copying them back through you. Demo only: no email sent.</div></div><span>→</span>
+ <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The host club's show secretary hands off the report to the breed club for review. Nothing for you to send. In this demo only handoff metadata is recorded; results are not imported or scored.</div></div>
 </div>
 <div class="rq-grid">
  <div class="card">
   <h2>1. Which show?</h2>
-  <input id="show" placeholder="Search area club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
+  <input id="show" placeholder="Search host club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
   <div id="showfill" style="margin-top:10px"></div>
  </div>
  <div class="card">
@@ -106,11 +106,11 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
     const fee = (s) => B.feeFor(c, fake, s);
     if (r.club) {
       el.innerHTML = `<div class="note" style="margin-bottom:8px;padding:8px 12px">✓ <b>${esc(r.club)}</b> · ${App.fmt(r.date)} · ${esc(r.city)}, ${esc(r.state)} · Show secretary ${esc(r.secretary)}</div>
-<div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name <span title="Use the names from the area club's catalog. Clubs name shows anything: Open B, Battle of the Blues, Full Arch Frenzy…" style="cursor:help">ⓘ</span></span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
+<div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name <span title="Use the names from the host club's catalog. Clubs name shows anything: Open B, Battle of the Blues, Full Arch Frenzy…" style="cursor:help">ⓘ</span></span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
 ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" value="${esc(s.name)}" oninput="App.ui.rq.shows[${i}].name=this.value"><select onchange="App.ui.rq.shows[${i}].type=this.value;App.drawShowFill()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.rq.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.rq.shows.splice(${i},1);App.drawShowFill()">✕</a></div>`).join("")}
 <a style="font-size:14px" onclick="App.ui.rq.shows.push({name:'',type:'Open',arba:''});App.drawShowFill()">+ Add another show</a>`;
     } else {
-      el.innerHTML = `<p class="sub" style="font-size:13px;margin:0">${r.q.trim().length >= 3 ? "No show found. Try the area club's name or city, or email the secretary." : "Find the show, then list each show that day you want Rhinelander sanctioned at, with its ARBA number."}</p>`;
+      el.innerHTML = `<p class="sub" style="font-size:13px;margin:0">${r.q.trim().length >= 3 ? "No show found. Try the host club's name or city, or email the secretary." : "Find the show, then list each show that day you want Rhinelander sanctioned at, with its ARBA number."}</p>`;
     }
     const total = r.shows.reduce((t, s) => t + fee(s), 0);
     App.$("#tot").textContent = `Total ${App.money(total)}${r.shows.length ? " · " + r.shows.length + " show" + (r.shows.length > 1 ? "s" : "") : ""}`;
@@ -134,7 +134,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
 
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
-    const names = { member: "MemberClubHub", show: "ShowClubHub", breed: "BreedClubHub" };
+    const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const areaClub = db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
     const email = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">

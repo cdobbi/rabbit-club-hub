@@ -223,7 +223,7 @@
 
   function entryEvent(db, id) {
     const event = db.showCatalog.find((e) => e.id === id);
-    if (!event || !db.showClubs.some((c) => c.id === event.showClubId && c.name === event.club)) throw new Error("Select a show published by a participating area club.");
+    if (!event || !db.showClubs.some((c) => c.id === event.showClubId && c.name === event.club)) throw new Error("Select a show published by a participating host club.");
     return event;
   }
   function openEntryEvents(db, date) {
@@ -232,7 +232,7 @@
   }
   function setEntriesOpen(db, eventId, clubId, open, date) {
     const event = db.showCatalog.find((e) => e.id === eventId), club = db.showClubs.find((c) => c.id === clubId);
-    if (!event || !club || event.club !== club.name) throw new Error("This published show does not belong to the selected area club.");
+    if (!event || !club || event.club !== club.name) throw new Error("This published show does not belong to the selected host club.");
     if (typeof open !== "boolean" || (open && event.date < date)) throw new Error("Only current or future shows can open demo entries.");
     event.showClubId = clubId;
     event.entriesOpen = open;
@@ -279,7 +279,7 @@
   }
   function reviewRegistration(db, clubId, id, status, note) {
     const row = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
-    if (!row) throw new Error("That registration does not belong to this area club.");
+    if (!row) throw new Error("That registration does not belong to this host club.");
     if (row.status === "Withdrawn" || !["Reviewed (demo)", "Needs correction"].includes(status)) throw new Error("Choose a review status for a non-withdrawn registration.");
     const reviewNote = officeText(note, "a review note", 2000, status !== "Needs correction");
     row.status = status;

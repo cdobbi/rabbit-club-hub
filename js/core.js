@@ -79,7 +79,7 @@
   const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
-    show: { name: "ShowClubHub", route: "showadmin", label: "Host club secretary" },
+    show: { name: "HostClubHub", route: "showadmin", label: "Host club secretary" },
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };
@@ -102,7 +102,7 @@ ${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }
   function showHeader(on) {
-    return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">ShowClubHub</a>
+    return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">HostClubHub</a>
 ${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entries"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="show">Sign out</a></div>`;
   }

@@ -10,8 +10,8 @@
 
   App.entryShowList = () => {
     const events = B.openEntryEvents(App.db, App.today());
-    return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find an area club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
-<div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small></div><a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits (demo)</a></div>`).join("") || '<p class="sub">No participating shows have opened demo entries yet. Area clubs open entries from ShowClubHub.</p>'}</div>
+    return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find an host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
+<div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small></div><a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits (demo)</a></div>`).join("") || '<p class="sub">No participating shows have opened demo entries yet. Host clubs open entries from HostClubHub.</p>'}</div>
 <p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>`;
   };
   App.filterEntryShows = (query) => {
@@ -22,9 +22,9 @@
   V.registershows = () => {
     const rows = App.db.registrations.filter((r) => r.householdId === householdId).slice().reverse();
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
-<p class="sub">Participating area clubs that open entries here share your registration with their ShowClubHub secretary. You do not need to join each area club just to submit a demo entry.</p>
+<p class="sub">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit a demo entry.</p>
 <div class="note">Fictional shows and local demo registrations only. No fees collected, entries emailed or real-show acceptance. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
-<section class="card"><h2>Participating area-club shows</h2>${App.entryShowList()}</section>
+<section class="card"><h2>Participating host club shows</h2>${App.entryShowList()}</section>
 <section class="card office-lists"><h2>My household's registrations</h2>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
       return `<details><summary>${esc(r.exhibitor)} · ${esc(e ? eventLabel(e) : r.catalogId)} · ${esc(r.status)}</summary><small>${esc(r.id)} · ${r.status === "Reviewed (demo)" ? "Reviewed locally, not accepted into a real show." : "No payment or real-show confirmation."}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="sub">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details>`;
@@ -84,11 +84,11 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
   };
   V.showentries = () => {
     const c = club();
-    if (!c) return errorView("No area clubs on file.", "show");
+    if (!c) return errorView("No host clubs on file.", "show");
     const rows = App.db.registrations.filter((r) => r.showClubId === c.id);
     return { workspace: "show", area: "showentries", title: "Exhibitor entries", html: `<h1>Exhibitor entries</h1>
-<div class="toolbar"><label for="entry-club">Area club</label><select id="entry-club" onchange="App.ui.showClubId=this.value;App.render()">${App.db.showClubs.map((item) => `<option value="${esc(item.id)}" ${item.id === c.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select><a href="#showadmin" data-go="showadmin">Open / close demo entries</a></div>
-<p class="note">Local registrations for this area club only. Reviewing is not real-show acceptance, payment verification or class/eligibility validation. No emails or judging reports are generated.</p>
+<div class="toolbar"><label for="entry-club">Host club</label><select id="entry-club" onchange="App.ui.showClubId=this.value;App.render()">${App.db.showClubs.map((item) => `<option value="${esc(item.id)}" ${item.id === c.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select><a href="#showadmin" data-go="showadmin">Open / close demo entries</a></div>
+<p class="note">Local registrations for this host club only. Reviewing is not real-show acceptance, payment verification or class/eligibility validation. No emails or judging reports are generated.</p>
 <section class="card office-lists">${rows.map((r) => `<details><summary>${esc(r.exhibitor)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.date)} · ${esc(r.status)}</summary><p>${esc(r.id)} · ${esc(r.email)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.city)}</p>${details(r)}<p class="office-text">${esc(r.reviewNote)}</p>
 ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""}>Reviewed (demo)</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</details>`).join("") || '<p class="sub">No exhibitor registrations received for this club yet.</p>'}</section>` };
   };

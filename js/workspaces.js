@@ -5,13 +5,13 @@
   const db = () => App.db;
   const showView = (area, html, title) => ({ workspace: "show", admin: false, area, html, title });
   const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
-  const clubPicker = () => `<div class="toolbar"><label for="show-club">Demo area club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small>Fictional rosters; not verified ARBA charter records.</small></div>`;
+  const clubPicker = () => `<div class="toolbar"><label for="show-club">Demo host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small>Fictional rosters; not verified ARBA charter records.</small></div>`;
 
   V.welcome = () => ({ workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="sub">One place for clubs, shows and memberships.</p>
 <div class="workspace-cards">
- <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>ShowClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
+ <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
@@ -24,7 +24,7 @@
     return { workspace: "entry", title: "Service pricing", html: `
 <h1>Simple pricing for your club</h1><p class="sub">Production launch planned in about ${p.launchInMonths} months. Sign up now to lock in introductory pricing.</p>
 <div class="workspace-cards pricing-cards">
- <article class="card workspace-card show"><span class="workspace-role">Host club</span><h2>ShowClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event</small></div><p><b>Sign up now and keep this price for ${p.showIntroYears} years.</b><br>Then $${p.showStandardEvent} per hosted event.</p><p>One event fee covers its Open, Youth and specialty shows.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
+ <article class="card workspace-card show"><span class="workspace-role">Host club</span><h2>HostClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event</small></div><p><b>Sign up now and keep this price for ${p.showIntroYears} years.</b><br>Then $${p.showStandardEvent} per hosted event.</p><p>One event fee covers its Open, Youth and specialty shows.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
  <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p><b>Sign up now and keep this rate for ${p.breedIntroYears} year.</b><br>Then ${p.breedStandardPercent}% of paid dues and sanction fees processed.</p><p>Manage memberships, payment records, sanctions and report review.</p><p>No processing fee on unpaid applications or free sanctions.</p></article>
  <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>for members and exhibitors</small></div><p>Your memberships, renewals, show registrations, rabbits and results in one place.</p><p>No member app subscription. Club dues, sanction fees and show entry fees are separate.</p></article>
 </div>
@@ -48,7 +48,7 @@ ${events.map((e) => {
 <td>${e.shows.map((s) => { const issued = sanctions.find((n) => n.arba === s.arba); return `<div><small>${esc(s.name)} · ${esc(s.type)}</small><br><span class="mono">${esc(s.arba)} → ${issued ? esc(issued.number) : "Awaiting approval"}</span></div>`; }).join("")}</td>
 <td><b>${esc(db().club.abbr)} · Rhinelander</b><br><span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? "Paid" : "Payment pending"}</span><br><small>${e.status === "sanctioned" ? "Issued by breed club" : "Breed approval pending"}</small></td>
 <td>${e.report === "processed" ? '<span class="chip ok">Processed by breed club</span>' : e.reportDelivery ? `<span class="chip info">Demo handoff recorded</span><br><small>${esc(e.reportDelivery.filename)} · ${App.fmtShort(e.reportDelivery.on)}<br>Awaiting breed-club processing</small>` : eligible ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send report to ${esc(db().club.abbr)} (demo)</button>` : `<small>${e.date > App.today() ? "After the show" : "Paid, issued sanction required"}</small>`}</td></tr>`;
-    }).join("") || '<tr><td colspan="4">No breed-sanction requests for this area club yet.</td></tr>'}
+    }).join("") || '<tr><td colspan="4">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
 <p class="sub" style="margin-top:8px;font-size:13px">Only this demo's connected breed club (RRCA) is shown. The send button records a handoff and filename in the shared record; file contents are not uploaded, stored or emailed. It does not calculate points.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
@@ -68,7 +68,7 @@ ${events.map((e) => {
   V.showmembers = () => {
     const c = currentClub();
     if (!c) return showView("showmembers", "<h1>No host clubs on file</h1>", "Club members");
-    return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This area club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
+    return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This host club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
 <div class="toolbar"><input aria-label="Search host club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
 <div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
 <p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for host clubs are not implemented.</p>`, "Club members");
