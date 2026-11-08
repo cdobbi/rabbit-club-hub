@@ -52,7 +52,8 @@
   };
   App.start = async () => {
     if (App.sampleMode || location.protocol === "file:") {
-      status(App.sampleMode ? "Sample mode · browser-only saves · working file untouched" : "Browser-only mode · run npm start for JSON-file saving");
+      status(App.hostedPreview ? "Public demo · fictional data · saves only in this browser" :
+        App.sampleMode ? "Sample mode · browser-only saves · working file untouched" : "Browser-only mode · run npm start for JSON-file saving");
       App.save = () => {
         try { browserSave(); }
         catch (error) { fail(error); }

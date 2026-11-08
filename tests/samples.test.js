@@ -5,10 +5,11 @@ const vm = require("node:vm");
 const B = require("../js/data.js");
 const samples = require("../js/samples.js");
 
-function browser(sampleMode = true) {
+function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") {
+  const isolated = sampleMode || ((protocol === "http:" || protocol === "https:") && !["localhost", "127.0.0.1"].includes(hostname));
   const elements = new Map();
   const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true });
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true });
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
@@ -16,12 +17,14 @@ function browser(sampleMode = true) {
   const context = {
     BCH: Object.assign({}, B, samples),
     URLSearchParams,
-    location: { search: sampleMode ? "?sample=1" : "", protocol: "http:", hash: "#welcome" },
-    localStorage: { getItem: (key) => sampleMode && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
+    localStorage: { getItem: (key) => isolated && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
+    setTimeout() {},
+    clearTimeout() {},
     addEventListener() {},
-    fetch: () => { fetches++; assert.fail("sample mode must not use API"); },
+    fetch: () => { fetches++; throw new Error("Data service unavailable"); },
   };
   context.window = context;
   vm.createContext(context);
@@ -51,6 +54,41 @@ test("sample mode loads/saves only its separate browser key and never requests t
   assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Sample edit");
   assert.equal(fetches(), 0);
   assert.match(element("#storage-state").textContent, /Sample mode/);
+});
+
+test("hosted previews default to isolated sample data without contacting a data service", async () => {
+  for (const hostname of ["example.github.io", "demo.example.com"]) {
+    const { context, saved, fetches, element } = browser(false, hostname, "https:");
+    await context.App.start();
+    assert.equal(context.App.sampleMode, true);
+    assert.equal(context.App.hostedPreview, true);
+    assert.ok(context.App.db.applications.length > 0);
+    context.App.db.households[0].notes = "Browser-only hosted edit";
+    context.App.save();
+    assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Browser-only hosted edit");
+    assert.equal(saved.get("bch-demo-v1"), JSON.stringify({ working: "untouched" }));
+    assert.equal(fetches(), 0);
+    assert.match(element("#storage-state").textContent, /Public demo.*only in this browser/);
+  }
+});
+
+test("local working mode still reports data service failures instead of switching to samples", async () => {
+  for (const hostname of ["localhost", "127.0.0.1"]) {
+    const { context, element, fetches } = browser(false, hostname);
+    await context.App.start();
+    assert.equal(context.App.sampleMode, false);
+    assert.equal(fetches(), 1);
+    assert.match(element("#app").innerHTML, /Cannot open the data file/);
+    assert.match(element("#storage-state").textContent, /NOT SAVED.*Data service unavailable/);
+  }
+});
+
+test("direct file previews retain their existing browser-only mode", async () => {
+  const { context, element, fetches } = browser(false, "", "file:");
+  await context.App.start();
+  assert.equal(context.App.sampleMode, false);
+  assert.equal(fetches(), 0);
+  assert.match(element("#storage-state").textContent, /Browser-only mode/);
 });
 
 test("workspace previews continue to the right dashboard, sign out and guard direct routes", () => {

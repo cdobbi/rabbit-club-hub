@@ -2,7 +2,9 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH;
-  const sampleMode = new URLSearchParams(location.search).get("sample") === "1";
+  const hostedPreview = (location.protocol === "http:" || location.protocol === "https:") &&
+    location.hostname !== "localhost" && location.hostname !== "127.0.0.1";
+  const sampleMode = hostedPreview || new URLSearchParams(location.search).get("sample") === "1";
   const KEY = sampleMode ? "bch-sample-v2" : "bch-demo-v1";
 
   function load() {
@@ -16,6 +18,7 @@
   const App = {
     db: load(),
     sampleMode,
+    hostedPreview,
     demoSessions: {},
     views: {},
     ui: { memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [] },
