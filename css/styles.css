@@ -7,6 +7,7 @@ body[data-workspace=member]{--brand:#30355f;--brand2:#575081;--bg:#f5f5fa;--chip
 body[data-workspace=entry]{--brand:#353b44;--brand2:#525c69}
 a{color:var(--brand);text-decoration:none;cursor:pointer}
 a:hover{text-decoration:underline}
+.product-credit{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 16px}
 
 @media print{.demo-bar,header nav,.no-print{display:none!important}}
 

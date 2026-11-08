@@ -25,6 +25,7 @@ img{display:block;width:100%;height:auto}
 figcaption{font-size:12px;color:var(--muted);margin-top:8px}
 footer{display:flex;align-items:center;justify-content:center;gap:16px;padding:14px 24px;background:#fff;border-top:1px solid #ddd;position:sticky;bottom:0}
 footer small{color:var(--muted);font-size:12px}
+footer small a{color:var(--accent)}
 #next{background:var(--accent);color:#fff;border-color:var(--accent)}
 #image-error{padding:16px;color:#a52323}
 [hidden]{display:none!important}
