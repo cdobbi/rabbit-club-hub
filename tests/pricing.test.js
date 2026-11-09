@@ -26,8 +26,9 @@ test("service fee calculation rejects invalid monetary input", () => {
 });
 
 test("customer pricing states both rates and terms without conversational comparisons", () => {
-  const App = { views: {}, actions: {}, esc: (value) => value };
-  vm.runInNewContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), { window: { BCH: B }, App });
+  const App = { views: {}, actions: {}, db: B.buildSeed(), esc: (value) => value };
+  const context = { window: { BCH: B }, App };
+  for (const name of ["workspaces", "portal"]) vm.runInNewContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   const html = App.views.pricing().html;
   assert.match(App.views.welcome().html, /Host club secretary/);
   assert.match(App.views.welcome().html, /HostClubHub/);

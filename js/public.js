@@ -20,20 +20,7 @@
 </div>
 <div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating host club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
-<div class="card"><h2>${d.club.pointsYear} Open Sweepstakes: top 5</h2><table><tbody>
-${d.standings.Open.slice(0, 5).map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1]}</td><td style="text-align:right">${r[3].toLocaleString()} pts</td></tr>`).join("")}
-</tbody></table><p style="margin-bottom:0"><a data-go="results">See full standings →</a></p></div>`, "Home");
-  };
-
-  V.results = () => {
-    const div = App.ui.div || "Open";
-    const list = db().standings[div];
-    return pub("results", `<h1>Results &amp; Standings</h1><p class="sub">${db().club.pointsYear} points year · Sample standings; RRCA's calculation rules are not yet verified.</p>
-<div class="tabs"><a class="on">Sweepstakes</a><a data-act="placeholder">Quality points</a><a data-act="placeholder">Rabbit of the Year</a><a data-act="placeholder">Herdsman</a><a data-act="placeholder">Nationals</a><a data-act="placeholder">Convention</a></div>
-<div class="tabs">${["Open", "Youth"].map((x) => `<a class="${div === x ? "on" : ""}" onclick="App.ui.div='${x}';App.render()">${x}</a>`).join("")}</div>
-<div class="card scroll sheet" style="padding:0"><table><thead><tr><th>#</th><th>Exhibitor</th><th>State</th><th>Shows</th><th style="text-align:right">Points</th></tr></thead><tbody>
-${list.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r[0])}</b></td><td>${r[1]}</td><td>${r[2]}</td><td style="text-align:right">${r[3].toLocaleString()}.0</td></tr>`).join("")}
-</tbody></table></div>`, "Standings");
+<div class="card"><h2>Your points belong in your account</h2><p>Sweepstakes (overall, Black and Blue), Quality Points, Rabbit of the Year and Herdsman, with Nationals and Convention filters.</p><a data-go="points">Sign in to see your points</a></div>`, "Home");
   };
 
   V.events = () => {
@@ -50,7 +37,7 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 </tbody></table></div>`}`, "Shows");
   };
 
-  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="sub">${App.sampleMode ? "Fictional directory examples for this preview only. These are not actual breeders or contact information." : `Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.`}</p>
+  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="${App.sampleMode ? "demo-instruction" : "sub"}">${App.sampleMode ? "Fictional directory examples for this preview only. These are not actual breeders or contact information." : `Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.`}</p>
 <div class="toolbar"><input aria-label="Find a breeder" placeholder="Find a breeder by name, rabbitry, city or state…" oninput="App.$$('.breeder-tile').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div>
 <div class="tile-grid">${(App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders).map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeder seed listings are used in working-data mode. Load your local data file or restore a backup containing the imported directory.</p>'}</div>`, "Breeders");
 
@@ -62,6 +49,7 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
     const payInfo = r.pay === "PayPal" ? `Send to <b>${esc(c.secretary.paypal)}</b> with the show name in the note.` : `Payable to ${esc(c.abbr)}. Mail to <b>${esc(c.secretary.name)}, ${esc(c.secretary.mail)}</b>.`;
     return pub("host", `
 <div class="rq">
+<p class="demo-instruction">Demo requests are saved locally, not sent to clubs. No payment is collected or email sent.</p>
 <div style="margin-bottom:8px"><h1 style="font-size:24px">Request a Rhinelander sanction</h1>
 <p class="sub" style="margin:0;font-size:14px">So your Rhinelander wins at an host club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p></div>
 <div class="steps5">
@@ -123,7 +111,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const taken = shows.find((s) => d.sanctions.some((x) => x.arba === s.arba) || d.events.some((e) => e.status === "requested" && e.shows.some((y) => y.arba === s.arba)));
     if (taken) return App.toast(`${taken.arba} is already sanctioned or requested`);
     const e = { id: B.nextId(d, "E"), catalogId: r.eventPick, club: r.club, city: r.city, state: r.state, date: r.date || App.today(), secretary: r.secretary || "(not given)", secEmail: r.secEmail || "",
-      requestedBy: r.name.trim(), requesterEmail: r.email.trim(), source: "Portal", receivedOn: App.today(), status: "requested", paid: false, report: "upcoming", reportOn: null,
+      requestedBy: r.name.trim(), requesterEmail: r.email.trim(), requesterHouseholdId: ME, source: "Portal", receivedOn: App.today(), status: "requested", paid: false, report: "upcoming", reportOn: null,
       note: r.from ? "Paying from: " + r.from : "", shows: shows.map((s) => ({ name: s.name.trim(), type: s.type, arba: s.arba })) };
     d.events.push(e);
     App.audit("Sanction request received (Portal)", `${e.club} · ${e.shows.length} show(s) · ${App.money(App.total(e))} by ${r.pay} · from ${e.requestedBy}`);
@@ -136,11 +124,12 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const areaClub = db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
-    const email = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
+    const sampleEmail = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
+    const email = App.sampleMode ? sampleEmail : "demo@example.com";
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
-<h1>Sign in</h1><p class="sub">${names[workspace]}</p>
-<label for="signin-email">Email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
-<p class="sub" style="font-size:13px">Demo preview only. Use the sample email to explore; no password or sign-in link is sent. This does not authenticate you.</p>
+<h1>Demo login</h1><p class="sub">${names[workspace]}</p>
+<label for="signin-email">Example email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
+<p class="demo-instruction">This is a preview, not a secure login. No password or sign-in link is sent.</p>
 <button class="btn block" type="submit">Continue to demo</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
@@ -154,82 +143,62 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     App.go(pending?.workspace === workspace ? pending.route : { member: "me", breed: "admin", show: "showadmin" }[workspace]);
   };
 
-  /* ---------- Member account ---------- */
-  V.me = () => {
-    const h = App.household(ME), who = App.ui.meWho, d = db().memberResults[who];
-    const showers = [h.people[0], h.people[2]];
-    const s = App.status(h);
-    return pub(null, `
-<div class="row" style="flex-wrap:wrap"><div><h1>Hi ${esc(showers[who].name.split(" ")[0])} 👋</h1><p class="sub">${esc(h.name)} · ${esc(h.plan)} membership</p></div>
-<div class="tabs" style="margin:0"><span style="align-self:center;font-size:13px;color:var(--muted);margin-right:4px">Showing:</span>${showers.map((p, i) => `<a class="${who === i ? "on" : ""}" onclick="App.ui.meWho=${i};App.render()">${esc(p.name.split(" ")[0])}</a>`).join("")}</div></div>
-<div class="grid">
- <div class="member-summary">
-  <div class="card" style="border-color:var(--ok)"><h2>Membership ${App.statusChip(s)}</h2><p class="sub" style="margin:0 0 12px">Good through ${App.fmt(h.expires)}<br>${esc(h.plan)} · covers ${h.people.length} people</p><a class="btn sm ok" data-act="startRenewal">Renew early</a></div>
-  <div class="card"><div class="row"><h2>Points: ${db().club.pointsYear} ${d.div}</h2><a data-go="results">Standings →</a></div>
-   <p class="sub" style="margin:-8px 0 10px;font-size:13px">Shows under the name <b>${esc(d.ex)}</b></p>
-   <div class="member-stats"><div class="stat">${d.pts}<small>sweepstakes pts</small></div><div class="stat">${d.place}<small>${d.div} overall</small></div><div class="stat">${d.shows}<small>shows</small></div></div></div>
- </div>
- <div class="grid g11">
-  <div class="card scroll"><div class="row section-heading"><h2>My shows</h2><a href="#registershows" data-go="registershows">Enter rabbits / my registrations</a></div><table><tbody>${d.list.map((r) => `<tr><td>${App.fmtShort(r[0])}</td><td>${esc(r[1])}</td><td><span class="chip ${/BOB|BOS/.test(r[2]) ? "ok" : ""}">${r[2]}</span></td><td><small>${esc(r[3])}</small></td></tr>`).join("")}</tbody></table></div>
-  <div class="card scroll"><h2>My rabbits</h2><table><thead><tr><th>Ear #</th><th>Class</th><th>Variety</th><th>Wins</th><th style="text-align:right">Pts</th></tr></thead><tbody>${d.rabbits.map((r) => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td style="text-align:right">${r[4]}</td></tr>`).join("")}</tbody></table></div>
- </div>
- <div class="member-community">
-  <div class="card"><h2>Household &amp; account</h2>${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div>${esc(p.name)}<br><small style="color:var(--muted)">${esc(p.division)}</small></div></div>`).join("")}<p style="margin-bottom:0"><a data-act="placeholder">Edit my contact info</a> · <a data-act="demoSignOut" data-workspace="member">Sign out</a></p></div>
-  <div class="card"><h2>Club business</h2>${db().clubBusiness.map((item) => `<div class="person"><div style="flex:1"><b>${esc(item.title)}</b><br><small style="color:var(--muted)">${esc(item.detail)}</small></div>${item.action ? `<a class="btn sm ghost" data-act="placeholder">${esc(item.action)}</a>` : ""}</div>`).join("")}</div>
- </div>
-</div>`, "My account");
-  };
-
   /* ---------- Join / renew: one page ---------- */
-  const newJoin = () => ({ action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: "PayPal", rabbitry: "", err: "" });
-  App.actions.startRenewal = () => {
+  const newJoin = (clubKey = "breed") => ({ clubKey, householdId: ME, action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: "PayPal", rabbitry: "", consent: false, err: "" });
+  App.actions.chooseJoinClub = (key) => { if (!key) return; App.ui.join = null; App.go("join/" + key); };
+  App.actions.startRenewal = (el) => {
     const h = App.household(ME);
-    App.ui.join = Object.assign(newJoin(), { action: "renew", plan: h.plan, people: h.people.map(({ name, division, dob }) => ({ name, division, dob })), email: h.email, phone: h.phone, address: h.address, state: h.state });
-    App.go("join");
+    const key = el?.dataset.club || "breed";
+    const roster = db().showClubs.find((c) => c.id === key)?.members.filter((m) => m.householdId === ME);
+    App.ui.join = Object.assign(newJoin(key), { action: "renew", plan: key === "breed" ? h.plan : roster?.length > 1 ? "Family" : roster?.[0]?.division === "Youth" ? "Youth" : "Individual",
+      people: (key === "breed" ? h.people : roster?.length ? roster : [h.people[0]]).map(({ name, division, dob }) => ({ name, division: division || "Adult", dob: dob || "" })), email: h.email, phone: h.phone, address: h.address, state: h.state });
+    App.go("join/" + key);
   };
-  V.join = () => {
-    const j = App.ui.join || (App.ui.join = newJoin());
+  V.join = (key = "breed") => {
+    const club = B.membershipClubs(db()).find((c) => c.key === key);
+    if (!club) return pub("join", '<h1>Club not found</h1><a data-go="memberships">Choose a club</a>', "Join / Renew");
+    const j = App.ui.join?.clubKey === key ? App.ui.join : (App.ui.join = newJoin(key));
+    const breed = key === "breed";
+    let amount, feeError = "";
+    try { amount = B.applicationAmount(db(), Object.assign({}, j, { date: App.today() })); }
+    catch (error) { feeError = error.message; }
     const select = (key, label, choices) => `<div><label for="join-${key}">${label}</label><select id="join-${key}" onchange="App.ui.join.${key}=${key === "years" ? "+this.value" : "this.value"};App.render()">${choices.map(([v, l]) => `<option value="${v}" ${j[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
     const input = (key, label, type = "text", required = true) => `<div><label for="join-${key}">${label}</label><input id="join-${key}" type="${type}" ${required ? "required" : ""} value="${esc(j[key])}" oninput="App.ui.join.${key}=this.value"></div>`;
-    const descriptions = { Individual: "One adult.", Youth: "One youth.", "Husband/Wife": "Two adults in the same household.", Family: "Two adults and up to three children." };
-    return pub("join", `<h1>Join or renew</h1><p class="sub">Everything on one page. Demo only: use fictional contact information; no payment is collected.</p>
+    const descriptions = { Individual: "One adult, age 19 or older.", Youth: "One youth, younger than 19.", "Husband/Wife": "Two adults in the same household.", Family: breed ? "Two adults and up to three children." : "2 to 10 people sharing an address (demo policy)." };
+    return pub("join", `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
+${App.clubChooser(key)}
+<p class="demo-instruction">Demo only: use fictional contact information. Youth age out on their 19th birthday, not by school grade. No payment is collected.</p>
 ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
 <form id="join-form" onsubmit="event.preventDefault();App.actions.submitJoin()">
-<div class="card join-options">${select("action", "Membership", [["new", "New membership"], ["renew", "Renewal"]])}${select("plan", "Plan", Object.keys(B.MEMBERSHIP_FEES.Domestic).map((p) => [p, p]))}${select("years", "Term", [[1, "1 year"], [3, "3 years"]])}${select("region", "Fee schedule", [["Domestic", "Domestic (U.S.)"], ["Foreign", "Foreign"]])}</div>
+<div class="card join-options">${select("action", "Membership", [["new", "New membership"], ["renew", "Renewal"]])}${select("plan", "Plan", (breed ? Object.keys(B.MEMBERSHIP_FEES.Domestic) : ["Individual", "Youth", "Family"]).map((p) => [p, p]))}${select("years", "Term", breed ? [[1, "1 year"], [3, "3 years"]] : [[1, "1 year"]])}${breed ? select("region", "Fee schedule", [["Domestic", "Domestic (U.S.)"], ["Foreign", "Foreign"]]) : "<p>Host dues are set by this club's secretary.</p>"}</div>
 <div class="grid join-body">
  <div class="card"><h2>People on the membership</h2><p class="sub eligibility">${descriptions[j.plan]} Shared mailing address.</p>
  <div class="join-person headings"><span>Name</span><span>Division</span><span>Youth birthday</span><span></span></div>
  ${j.people.map((p, i) => `<div class="join-person"><input required aria-label="Person ${i + 1} full name" placeholder="Full name" value="${esc(p.name)}" oninput="App.ui.join.people[${i}].name=this.value"><select aria-label="Person ${i + 1} division" onchange="App.ui.join.people[${i}].division=this.value;App.render()">${["Adult", "Youth"].map((v) => `<option ${p.division === v ? "selected" : ""}>${v}</option>`).join("")}</select><input type="date" aria-label="Person ${i + 1} youth birthday" ${p.division === "Youth" ? "required" : "disabled"} value="${esc(p.dob)}" oninput="App.ui.join.people[${i}].dob=this.value">${j.people.length > 1 ? `<button type="button" class="remove-person" aria-label="Remove person ${i + 1}" onclick="App.ui.join.people.splice(${i},1);App.render()">×</button>` : "<span></span>"}</div>`).join("")}
- ${j.people.length < (j.plan === "Family" ? 5 : j.plan === "Husband/Wife" ? 2 : 1) ? `<button type="button" class="btn sm ghost" onclick="App.ui.join.people.push({name:'',division:App.ui.join.people.filter(p=>p.division==='Adult').length<2?'Adult':'Youth',dob:''});App.render()">+ Add person</button>` : ""}
+ ${j.people.length < (j.plan === "Family" ? breed ? 5 : 10 : j.plan === "Husband/Wife" ? 2 : 1) ? `<button type="button" class="btn sm ghost" onclick="App.ui.join.people.push({name:'',division:App.ui.join.people.filter(p=>p.division==='Adult').length<2?'Adult':'Youth',dob:''});App.render()">+ Add person</button>` : ""}
  <div class="grid contact-grid">${input("email", "Email", "email")}${input("phone", "Phone", "tel", false)}${input("rabbitry", "Rabbitry (optional)", "text", false)}${input("address", "Mailing address (street, city, ZIP)")}${input("state", "State / province")}${input("country", "Country")}</div>
  </div>
- <div class="card join-payment"><h2>Fee &amp; payment</h2><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${App.money(B.membershipFee(j.plan, j.years, j.action, j.region))}</strong></div>
+ <div class="card join-payment"><h2>Membership dues</h2><p><b>Payable to ${esc(club.name)}</b></p><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${amount === undefined ? "Not available" : App.money(amount)}</strong></div>
+ ${feeError ? `<p class="err" role="alert">${esc(feeError)}</p>` : ""}
  <p class="sub eligibility">${j.region} · USD · ${esc(j.plan)}</p>
  ${select("payment", "Payment preference", [["PayPal", "PayPal"], ["Check", "Check"]])}
- <p class="payment-info">This demo does not take payments. For a real application and payment instructions, use <a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA's official Join page</a>.</p>
- <p class="sub eligibility">Published fees: 1-year and discounted 3-year terms, with separate new and renewal rates. No invented 2-year option.</p>
- <button class="btn block" type="submit">Save demo application</button>
- <p class="sub eligibility" style="margin-top:8px">Saved in this browser for secretary review, not sent to RRCA. Membership is not activated.</p>
+ <p class="payment-info demo-instruction">This demo does not take payments. ${breed ? 'For real payment instructions, use <a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA\'s official Join page</a>.' : "Ask this host club's secretary for real payment instructions."}</p>
+ ${breed ? `<p class="sub eligibility">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
+ <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save demo application</button>
+ <p class="demo-instruction">Saved locally for this club's secretary. No payment or email is sent. Approval is separate.</p>
  </div>
 </div></form>`, "Join / Renew");
   };
   App.actions.submitJoin = () => {
     const j = App.ui.join;
     if (!App.$("#join-form").reportValidity()) return;
-    const err = B.membershipPeopleError(j.plan, j.people);
-    if (err) { j.err = err; return App.render(); }
-    if ((j.region === "Domestic") !== /^(usa|us|united states|united states of america)$/i.test(j.country.trim())) {
-      j.err = "Choose Domestic for a U.S. address, or Foreign for another country.";
-      return App.render();
-    }
-    const amount = B.membershipFee(j.plan, j.years, j.action, j.region);
-    const application = Object.assign({}, j, { id: B.nextId(db(), "J"), date: App.today(), amount, status: "Pending review", people: j.people.map((p) => Object.assign({}, p)) });
-    delete application.err;
-    (db().applications || (db().applications = [])).push(application);
-    App.audit("Demo membership application saved", `${application.id} · ${j.action} · ${j.plan} · ${App.money(amount)}`);
-    App.ui.join = null;
-    App.toast("Demo application saved locally. No payment or email sent.");
-    App.go("applications");
+    try {
+      const application = B.submitMembership(db(), j, App.today());
+      App.audit("Demo membership application saved", `${application.id} · ${application.clubName} · ${j.plan} · ${App.money(application.amount)}`);
+      App.ui.join = null;
+      App.toast("Application saved for this club. No payment or email sent.");
+      App.go("memberships");
+    } catch (error) { j.err = error.message; App.render(); }
   };
-  V.applications = () => pub("join", `<h1>Demo applications</h1><p class="sub">Browser-local review records. Nothing has been sent or charged.</p><div class="card scroll sheet"><table><thead><tr><th>People</th><th>Membership</th><th>Contact</th><th>Fee (USD)</th><th>Status</th></tr></thead><tbody>${(db().applications || []).map((j) => `<tr><td>${j.people.map((p) => `${esc(p.name)} (${esc(p.division)}${p.dob ? ", " + esc(p.dob) : ""})`).join("<br>")}</td><td>${esc(j.action)} · ${esc(j.plan)} · ${j.years} yr<br>${esc(j.region)} · ${esc(j.payment)}</td><td>${esc(j.email)}<br>${esc(j.phone)}<br>${esc(j.address)}, ${esc(j.state)}, ${esc(j.country)}${j.rabbitry ? "<br>" + esc(j.rabbitry) : ""}</td><td>${App.money(j.amount)}</td><td>${esc(j.status)}</td></tr>`).join("") || '<tr><td colspan="5">No demo applications yet.</td></tr>'}</tbody></table></div><p><a data-go="join">Join / renew</a> · <a data-go="admin">Secretary dashboard</a></p>`, "Demo applications");
+  V.applications = () => V.memberships();
 })();

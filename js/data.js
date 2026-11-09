@@ -27,6 +27,252 @@
     return "";
   }
 
+  const POINT_CATEGORIES = ["Sweepstakes", "Quality Points", "Rabbit of the Year", "Herdsman"];
+  const RULE_SOURCES = {
+    rrca: "https://rhinelanderrabbits.com/constitution-and-by-laws/",
+    conduct: "https://docs.google.com/document/d/18Z69PSjX6JzKJ7qjXI3gR6HZFbUBFELjSa5_aHwPMyA/edit",
+    beehive: "https://beehivestaterabbits.com/official-files",
+    beehiveMembership: "https://beehivestaterabbits.com/become-a-member",
+    categories: "https://rrca.breedclubservices.com/",
+  };
+  function ageOn(dob, date) {
+    officeDate(dob);
+    officeDate(date);
+    if (dob > date) throw new Error("A birthday cannot be in the future.");
+    return Number(date.slice(0, 4)) - Number(dob.slice(0, 4)) - (date.slice(5) < dob.slice(5) ? 1 : 0);
+  }
+  function ageEligibilityError(people, date) {
+    for (const p of people) {
+      if (p.division === "Youth" && !p.dob) return "Enter a youth birthday to verify eligibility; youth age out on their 19th birthday.";
+      if (p.dob) {
+        const adult = ageOn(p.dob, date) >= 19;
+        if (adult !== (p.division === "Adult")) return `${p.name}: choose ${adult ? "Adult" : "Youth"} based on age on ${date}. Youth age out at 19.`;
+      }
+    }
+    return "";
+  }
+  function membershipClubs(db) {
+    return [{ key: "breed", name: db.club.name, type: "Breed club" },
+      ...db.showClubs.map((c) => ({ key: c.id, name: c.name, type: "Host club" }))];
+  }
+  function clubApplications(db, key, householdId) {
+    officeScope(db, key);
+    return db.applications.filter((a) => (a.clubKey || "breed") === key && (!householdId || a.householdId === householdId));
+  }
+  function membershipExpiry(date, years, existing) {
+    officeDate(date);
+    const end = Number(date.slice(0, 4)) + (date.slice(5) >= "07-01" ? 1 : 0);
+    const base = existing && existing >= date ? Number(existing.slice(0, 4)) : end;
+    return `${base + years - (existing && existing >= date ? 0 : 1)}-06-30`;
+  }
+  function applicationAmount(db, input) {
+    officeScope(db, input.clubKey);
+    if (input.clubKey === "breed") {
+      const h = db.households.find((r) => r.id === input.householdId);
+      if (input.action === "renew" && h?.expires && daysSince(h.expires, input.date) > 30) throw new Error("The RRCA 30-day renewal grace period has ended. Select New membership at the published new-member rate.");
+      return membershipFee(input.plan, input.years, input.action, input.region);
+    }
+    const club = db.showClubs.find((c) => c.id === input.clubKey);
+    if (input.years !== 1 || !["new", "renew"].includes(input.action) || !["Individual", "Youth", "Family"].includes(input.plan)) throw new Error("Host club demo memberships use an annual Individual, Youth or Family plan.");
+    const fee = club.dues?.[input.plan];
+    if (!Number.isFinite(fee) || fee < 0) throw new Error("This host club has not set dues for that plan. Contact its secretary.");
+    return fee;
+  }
+  function daysSince(from, to) {
+    return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+  }
+  function submitMembership(db, input, date) {
+    const club = officeScope(db, input.clubKey);
+    officeDate(date);
+    if (!db.households.some((h) => h.id === input.householdId)) throw new Error("Select your member account before applying.");
+    if (!Array.isArray(input.people) || !input.people.length) throw new Error("Add the people covered by this membership.");
+    const people = input.people.map((p) => ({
+      name: officeText(p.name, "each person's name", 200), division: p.division, dob: p.dob || "",
+    }));
+    const err = input.clubKey === "breed" ? membershipPeopleError(input.plan, people) :
+      people.some((p) => !["Adult", "Youth"].includes(p.division)) ? "Choose Adult or Youth." :
+      input.plan === "Family" ? (people.length < 2 || people.length > 10 ? "Host family memberships cover 2 to 10 people sharing an address in this demo." : "") :
+      people.length !== 1 || people[0].division !== (input.plan === "Youth" ? "Youth" : "Adult") ? "Choose one person in the plan's division." : "";
+    if (err) throw new Error(err);
+    const ageError = ageEligibilityError(people, date);
+    if (ageError) throw new Error(ageError);
+    if (input.clubKey === "breed" && input.consent !== true) throw new Error("Acknowledge the RRCA rules and Code of Conduct before applying.");
+    if (clubApplications(db, input.clubKey, input.householdId).some((a) => a.status === "Pending review")) throw new Error("You already have an application waiting for this club. View it under Memberships.");
+    const email = officeText(input.email, "a contact email", 254);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Error("Enter a valid contact email.");
+    if (!["PayPal", "Check"].includes(input.payment)) throw new Error("Select a payment preference.");
+    const row = {
+      clubKey: input.clubKey, householdId: input.householdId, date, people, email,
+      action: input.action, plan: input.plan, years: input.years, region: input.region,
+      phone: officeText(input.phone, "a phone number", 100, true),
+      address: officeText(input.address, "a shared mailing address", 500),
+      state: officeText(input.state, "a state or province", 100),
+      country: officeText(input.country, "a country", 100),
+      rabbitry: officeText(input.rabbitry, "a rabbitry name", 200, true),
+      payment: input.payment, consent: input.consent === true, status: "Pending review", paymentStatus: "Not recorded",
+    };
+    if (input.clubKey === "breed" && (input.region === "Domestic") !== /^(usa|us|united states|united states of america)$/i.test(row.country)) throw new Error("Choose Domestic for a U.S. address, or Foreign for another country.");
+    row.amount = applicationAmount(db, row);
+    row.clubName = club.name;
+    row.id = nextId(db, "J");
+    db.applications.push(row);
+    return row;
+  }
+  function reviewMembership(db, key, id, decision, payment, date) {
+    const a = clubApplications(db, key).find((r) => r.id === id);
+    if (!a || a.status !== "Pending review") throw new Error("Select a pending application belonging to this club.");
+    if (!["Approved", "Declined"].includes(decision)) throw new Error("Choose Approved or Declined.");
+    officeDate(date);
+    if (decision === "Declined") { a.status = decision; a.reviewedOn = date; return a; }
+    const ageError = ageEligibilityError(a.people, date);
+    if (ageError) throw new Error(ageError);
+    if (!payment || !["PayPal", "Check", "Cash", "No fee"].includes(payment.method)) throw new Error("Record the payment method before approving.");
+    if ((a.amount > 0 && payment.method === "No fee") || !Number.isFinite(a.amount) || a.amount < 0) throw new Error("Record payment for the full dues amount before approving.");
+    const ref = officeText(payment.ref, "a payment reference (or no-fee reason)", 200);
+    let h = a.householdId && db.households.find((r) => r.id === a.householdId);
+    if (key === "breed") {
+      if (![1, 3].includes(a.years)) throw new Error("Choose a supported membership term before approval.");
+      const error = membershipPeopleError(a.plan, a.people);
+      if (error) throw new Error(error);
+      if (h?.people.some((p) => !a.people.some((next) => next.name === p.name) &&
+          (db.registrations.some((r) => r.exhibitorId === p.id) || db.pointEntries.some((r) => r.personId === p.id)))) throw new Error("Keep people with linked show entries or points on this membership; contact details and historical links must be preserved.");
+      if (!h) {
+        h = { id: nextId(db, "H"), joined: date, notes: "", active: true };
+        db.households.push(h);
+        a.householdId = h.id;
+      }
+      const existing = a.action === "renew" ? h.expires : null;
+      a.expires = membershipExpiry(date, a.years, existing);
+      Object.assign(h, { name: a.people.length > 1 ? a.people[0].name.split(" ").pop() + " household" : a.people[0].name,
+        plan: a.plan, region: a.region, email: a.email, phone: a.phone, address: a.address, state: a.state, expires: a.expires, active: true,
+        people: a.people.map((p) => Object.assign({}, p, { id: h.people?.find((old) => old.name === p.name)?.id || nextId(db, "PERSON") })) });
+      addPayment(db, { date, kind: "Membership", householdId: h.id, clubKey: key, applicationId: a.id, amount: a.amount, method: payment.method, ref, note: a.plan + " membership" });
+    } else {
+      const c = db.showClubs.find((r) => r.id === key);
+      const prior = c.members.find((r) => r.householdId === a.householdId);
+      const base = a.action === "renew" && prior?.expires > date ? prior.expires : date;
+      const d = new Date(base + "T12:00:00Z");
+      d.setUTCFullYear(d.getUTCFullYear() + 1);
+      a.expires = d.toISOString().slice(0, 10);
+      c.members = c.members.filter((r) => r.householdId !== a.householdId);
+      a.people.forEach((p, i) => c.members.push({ id: `${a.id}-${i + 1}`, householdId: a.householdId, name: p.name, division: p.division, dob: p.dob, email: a.email, phone: a.phone, address: a.address, role: "Member", expires: a.expires, applicationId: a.id }));
+      db.clubPayments.push({ id: nextId(db, "CP"), clubKey: key, householdId: a.householdId, applicationId: a.id, date, amount: a.amount, method: payment.method, ref, kind: "Membership" });
+    }
+    Object.assign(a, { status: "Approved", paymentStatus: "Recorded", reviewedOn: date, paymentRef: ref });
+    return a;
+  }
+
+  function pointFields(db, input, checkEligibility = true) {
+    const h = db.households.find((r) => r.id === input.householdId);
+    const person = h?.people.find((r) => r.id === input.personId);
+    if (!person) throw new Error("Choose a member and exhibitor belonging to this breed club.");
+    if (!POINT_CATEGORIES.includes(input.category) || !["Open", "Youth"].includes(input.division) ||
+        !["Black", "Blue"].includes(input.variety) || !["Show", "Nationals", "Convention"].includes(input.eventType)) throw new Error("Choose a category, Open/Youth, variety and event type.");
+    const date = officeDate(input.date);
+    const sanction = db.sanctions.find((s) => s.number === input.sanctionNumber);
+    const event = sanction && db.events.find((e) => e.id === sanction.eventId);
+    if (!event || event.date !== date || sanction.type !== input.division || event.status !== "sanctioned") throw new Error("Choose an issued sanction matching this date and Open/Youth division.");
+    if (!Number.isFinite(input.points) || input.points < 0) throw new Error("Enter nonnegative, club-reviewed points from the source report.");
+    if (!["Draft", "Reviewed"].includes(input.status)) throw new Error("Choose Draft or Reviewed.");
+    if (!Number.isSafeInteger(input.rabbitCount) || input.rabbitCount < 1 || !Number.isSafeInteger(input.exhibitorCount) || input.exhibitorCount < 1) throw new Error("Enter positive whole rabbit and exhibitor counts from the report.");
+    if (checkEligibility && input.status === "Reviewed") {
+      if (!h.active || h.joined > date || (h.expires && h.expires < date)) throw new Error("Membership eligibility on the show date needs secretary review before points can be marked Reviewed.");
+      if (input.division === "Youth" && (!person.dob || ageOn(person.dob, date) >= 19)) throw new Error("Youth points require an exhibitor younger than 19 on the show date.");
+      if (input.category === "Quality Points" && (input.rabbitCount < 5 || input.exhibitorCount < 3)) throw new Error("RRCA Quality Points require at least 5 rabbits and 3 exhibitors.");
+    }
+    return {
+      householdId: h.id, personId: person.id, date, sanctionNumber: sanction.number,
+      show: event.club + " / " + sanction.show, division: input.division, variety: input.variety,
+      category: input.category, eventType: input.eventType, points: input.points, status: input.status,
+      rabbitCount: input.rabbitCount, exhibitorCount: input.exhibitorCount,
+      ear: officeText(input.ear, "an ear number", 100),
+      award: officeText(input.award, "a placement or award", 100),
+      source: officeText(input.source, "the report / score-sheet reference", 300),
+    };
+  }
+  function savePointEntry(db, input, id, onDate = TODAY) {
+    const fields = pointFields(db, input);
+    officeDate(onDate);
+    if (fields.status === "Reviewed" && fields.date > onDate) throw new Error("Points can be saved after the show has taken place.");
+    const existing = id && db.pointEntries.find((r) => r.id === id);
+    if (id && !existing) throw new Error("Points record not found.");
+    if (db.pointEntries.some((r) => r.id !== id && r.personId === fields.personId && r.ear.toUpperCase() === fields.ear.toUpperCase() &&
+        r.sanctionNumber === fields.sanctionNumber && r.category === fields.category)) throw new Error("This rabbit already has a points row for that sanction and category. Edit the existing row.");
+    if (existing) { Object.assign(existing, fields); return existing; }
+    const row = Object.assign({ id: nextId(db, "PT") }, fields);
+    db.pointEntries.push(row);
+    return row;
+  }
+  function pointsLedger(db, filters = {}) {
+    const rows = db.pointEntries.filter((r) => (!filters.householdId || r.householdId === filters.householdId) &&
+      (!filters.personId || r.personId === filters.personId) && (!filters.category || r.category === filters.category) &&
+      (!filters.division || r.division === filters.division) && (!filters.variety || r.variety === filters.variety) &&
+      (!filters.eventType || r.eventType === filters.eventType) &&
+      (!filters.year || (r.date >= `${filters.year}-07-01` && r.date <= `${Number(filters.year) + 1}-06-30`)) &&
+      (filters.includeDrafts || r.status === "Reviewed"))
+      .slice().sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    const totals = new Map();
+    return rows.map((r) => {
+      const key = [r.personId, r.division, r.category].join("|");
+      const total = (totals.get(key) || 0) + (r.status === "Reviewed" ? r.points : 0);
+      totals.set(key, total);
+      return Object.assign({}, r, { runningTotal: total });
+    });
+  }
+  function saveHostContact(db, key, kind, input, id) {
+    const c = db.showClubs.find((r) => r.id === key);
+    if (!c || !["judges", "officers"].includes(kind)) throw new Error("Choose a host club and Judges or Officers.");
+    const fields = { name: officeText(input.name, "a name", 200), email: officeText(input.email, "an email", 254),
+      phone: officeText(input.phone, "a phone number", 100, true),
+      bio: officeText(input.bio, kind === "judges" ? "a short judge bio" : "an officer role", 1000, true) };
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(fields.email)) throw new Error("Enter a valid contact email.");
+    const existing = id && c[kind].find((r) => r.id === id);
+    if (id && !existing) throw new Error("That contact does not belong to this club.");
+    if (existing) { Object.assign(existing, fields); return existing; }
+    const row = Object.assign({ id: nextId(db, "HC") }, fields);
+    c[kind].push(row);
+    return row;
+  }
+  function addJudgingDate(db, key, input) {
+    const c = db.showClubs.find((r) => r.id === key);
+    if (!c || !c.judges.some((j) => j.id === input.judgeId)) throw new Error("Choose a judge from this club's directory.");
+    const row = { judgeId: input.judgeId, date: officeDate(input.date), show: officeText(input.show, "a show name", 200) };
+    if (c.judgingHistory.some((r) => r.judgeId === row.judgeId && r.date === row.date && r.show === row.show)) throw new Error("This judging date is already recorded.");
+    row.id = nextId(db, "JD");
+    c.judgingHistory.push(row);
+    return row;
+  }
+  function votingLink(value) {
+    const urlText = officeText(value, "a voting link", 2000, true);
+    if (urlText) {
+      let url;
+      try { url = new URL(urlText); } catch { throw new Error("Enter a complete HTTPS voting URL."); }
+      if (url.protocol !== "https:") throw new Error("Voting links must use HTTPS.");
+    }
+    return urlText;
+  }
+  function saveHostSettings(db, key, input) {
+    const c = db.showClubs.find((r) => r.id === key);
+    if (!c) throw new Error("Choose a host club.");
+    const dues = Object.fromEntries(["Individual", "Youth", "Family"].map((p) => {
+      const amount = input[p];
+      if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter nonnegative annual dues for every plan.");
+      return [p, amount];
+    }));
+    const votingUrl = votingLink(input.votingUrl);
+    Object.assign(c, { dues, votingUrl });
+    return c;
+  }
+  function recordEntryPayment(db, clubId, id, input, date) {
+    const r = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
+    if (!r || r.status === "Withdrawn") throw new Error("Choose an active registration belonging to this host club.");
+    if (r.entryPayment) throw new Error("Payment is already recorded for this entry.");
+    if (!Number.isFinite(input.amount) || input.amount <= 0 || !["Cash", "Check", "PayPal"].includes(input.method)) throw new Error("Enter a positive received amount and a payment method.");
+    const payment = { date: officeDate(date), amount: input.amount, method: input.method, ref: officeText(input.ref, "a payment reference", 200) };
+    r.entryPayment = payment;
+    return r;
+  }
+
   function feeFor(club, event, show) {
     if (show.type === "Open") return club.fees.open;
     return event.shows.some((s) => s.type === "Open") ? 0 : club.fees.youth;
@@ -86,6 +332,15 @@
     if (db.breeders === undefined) db.breeders = [];
     if (db.clubOffice === undefined) db.clubOffice = { inquiries: [], minutes: [] };
     if (db.registrations === undefined) db.registrations = [];
+    if (db.applications === undefined) db.applications = [];
+    if (db.clubPayments === undefined) db.clubPayments = [];
+    if (db.pointEntries === undefined) db.pointEntries = [];
+    for (const c of db.showClubs) {
+      if (c.judges === undefined) c.judges = [];
+      if (c.judgingHistory === undefined) c.judgingHistory = [];
+      if (c.officers === undefined) c.officers = [];
+      if (c.votingUrl === undefined) c.votingUrl = "";
+    }
     if (db.memberResults === undefined) db.memberResults = [
       { ex: "Jordan Avery", div: "Open", pts: 487, place: "5th", shows: 4, origin: "seed",
         list: [["2026-10-03", "Golden Bear RF · Open B", "BOB", "Senior Doe · AV-21"], ["2026-09-26", "Prairie Wind RC · Battle of the Blues", "BOS", "Senior Buck · AV-09"], ["2026-08-01", "North Woods RC · Open A", "2nd", "Junior Doe · AV-30"]],
@@ -124,7 +379,51 @@
     ensureWorkspaces(db);
     validateClubOffice(db);
     validateRegistrations(db);
+    validatePortalRecords(db);
     return db;
+  }
+
+  function validatePortalRecords(db) {
+    for (const key of ["applications", "clubPayments", "pointEntries"]) {
+      if (!Array.isArray(db[key]) || db[key].some((r) => !r || typeof r.id !== "string") ||
+          new Set(db[key].map((r) => r.id)).size !== db[key].length) throw new Error(`Invalid ${key} records or duplicate IDs.`);
+    }
+    for (const a of db.applications) {
+      officeScope(db, a.clubKey || "breed");
+      if (!Array.isArray(a.people) || !a.people.length || a.people.some((p) => !p || typeof p.name !== "string") ||
+          ((a.clubKey || a.amount !== undefined) && (!Number.isFinite(a.amount) || a.amount < 0)) || !["Pending review", "Approved", "Declined"].includes(a.status) ||
+          (a.householdId && !db.households.some((h) => h.id === a.householdId))) throw new Error("Invalid club membership application.");
+    }
+    for (const p of db.clubPayments) {
+      if (!db.showClubs.some((c) => c.id === p.clubKey) || !Number.isFinite(p.amount) || p.amount < 0 ||
+          !db.applications.some((a) => a.id === p.applicationId && a.clubKey === p.clubKey && a.householdId === p.householdId)) throw new Error("Invalid host club payment link.");
+      officeDate(p.date);
+    }
+    const pointKeys = new Set();
+    for (const p of db.pointEntries) {
+      pointFields(db, p, false);
+      const key = [p.personId, p.ear.toUpperCase(), p.sanctionNumber, p.category].join("|");
+      if (pointKeys.has(key)) throw new Error("Duplicate rabbit/show/category points row.");
+      pointKeys.add(key);
+    }
+    for (const c of db.showClubs) {
+      if (["judges", "officers", "judgingHistory"].some((key) => !Array.isArray(c[key]))) throw new Error("Invalid host club contact/history records.");
+      for (const kind of ["judges", "officers"]) {
+        if (new Set(c[kind].map((r) => r.id)).size !== c[kind].length) throw new Error("Duplicate host contact IDs.");
+        for (const r of c[kind]) {
+          if (!r || typeof r.id !== "string") throw new Error("Invalid host contact.");
+          for (const field of ["name", "email", "phone", "bio"]) officeText(r[field], "host contact details", field === "bio" ? 1000 : 254, field === "bio" || field === "phone");
+          if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(r.email)) throw new Error("Invalid host contact email.");
+        }
+      }
+      for (const r of c.judgingHistory) {
+        if (!r || !c.judges.some((j) => j.id === r.judgeId)) throw new Error("Judging history must reference this club's judge.");
+        officeDate(r.date);
+        officeText(r.show, "a show name", 200);
+      }
+      if (c.dues !== undefined && (!c.dues || ["Individual", "Youth", "Family"].some((p) => !Number.isFinite(c.dues[p]) || c.dues[p] < 0))) throw new Error("Host dues need a nonnegative amount for every plan.");
+      votingLink(c.votingUrl);
+    }
   }
 
   function officeScope(db, key) {
@@ -209,6 +508,8 @@
 
   function resetDemoRecords(db) {
     if (db.registrations?.length) throw new Error("Demo reset is disabled while show registrations exist. Export a full backup and use a separate demo file to avoid losing linked entries.");
+    if (db.applications?.length || db.pointEntries?.length || db.clubPayments?.length ||
+        db.showClubs?.some((c) => c.judges?.length || c.officers?.length || c.judgingHistory?.length || c.dues || c.votingUrl)) throw new Error("Demo reset is disabled while club applications, points or host duty records exist. Export a backup and use a separate demo file.");
     const seed = buildSeed();
     seed.breeders = structuredClone(db.breeders || []);
     if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
@@ -257,7 +558,7 @@
       for (const number of r.shows) {
         const show = event.shows.find((s) => s.arba === number);
         if (!show) throw new Error("Select only shows published for this event.");
-        if (show.type === "Youth" && person.division !== "Youth") throw new Error("Youth shows require a Youth exhibitor.");
+        if (show.type === "Youth" && (person.division !== "Youth" || !person.dob || ageOn(person.dob, event.date) >= 19)) throw new Error("Youth shows require a Youth exhibitor younger than 19 on the show date with a birthday on file.");
         const pair = ear + "\n" + number;
         if (pairs.has(pair)) throw new Error("The same rabbit cannot be entered twice in the same show.");
         pairs.add(pair);
@@ -315,6 +616,12 @@
       officeDate(r.date);
       officeText(r.reviewNote, "a review note", 2000, r.status !== "Needs correction");
       officeText(r.exhibitor, "an exhibitor name", 200);
+      if (r.entryPayment !== undefined) {
+        const p = r.entryPayment;
+        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
+        officeDate(p.date);
+        officeText(p.ref, "a payment reference", 200);
+      }
     }
   }
 
@@ -487,7 +794,7 @@
     return db;
   }
 
-  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, membershipExpiry, applicationAmount, submitMembership, reviewMembership, savePointEntry, pointsLedger, saveHostContact, addJudgingDate, saveHostSettings, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

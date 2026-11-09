@@ -6,12 +6,10 @@
 <meta name="copyright" content="© 2026 HopNcode and Warren Ledger. All rights reserved.">
 <meta name="author" content="HopNcode and Warren Ledger">
 <title>Breed Club Hub (demo)</title>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=membership-summary-1">
 </head>
 <body>
-<div class="demo-bar"><b>DEMO</b> <span id="data-origin">Opening records…</span> · <span id="storage-state" role="status" aria-live="polite">Opening data…</span>
-  <a data-go="admin">Admin</a> <a data-go="records">Records &amp; Audit</a> <a data-go="newsanction">Enter a sanction</a>
-  <a data-go="home">Public site</a> <a data-go="host">Request a sanction</a> <a data-go="me">Member account</a>
+<div class="demo-bar"><b>DEMO</b> <span class="demo-reminder">Use fictional details. Sign-in is not secure; no payments or automatic emails.</span> <span id="data-origin">Opening records…</span> · <span id="storage-state" role="status" aria-live="polite">Opening data…</span>
   <a data-act="resetDemo">Reset demo</a></div>
 <div id="storage-problem" class="err" role="alert" hidden>Keep this page open to preserve unsaved edits.
   <button class="btn sm ghost" data-act="downloadUnsaved">Download unsaved data</button>
@@ -19,7 +17,7 @@
 <header id="hdr"></header>
 <div id="workspace-switcher"></div>
 <main id="app"></main>
-<footer class="product-credit">A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a> and <a href="https://www.warren-ledger.com">Warren Ledger</a>.</footer>
+<footer class="product-credit">A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a>&trade; and <a href="https://www.warren-ledger.com">Warren Ledger</a>&trade;. &copy; 2026. All rights reserved.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="email-dialog" aria-labelledby="email-title" aria-describedby="email-explanation">
  <h2 id="email-title">Choose your email app</h2>
@@ -32,16 +30,17 @@
  <p><a id="email-default" data-mail-provider="default">Use my default mail app</a></p>
  <button id="email-cancel" class="btn ghost" type="button" autofocus>Cancel</button>
 </dialog>
-<script src="js/data.js?v=host-brand-2"></script>
+<script src="js/data.js?v=responsive-demos-2"></script>
 <script src="js/integrity.js"></script>
 <script src="js/samples.js"></script>
-<script src="js/core.js?v=host-brand-2"></script>
+<script src="js/core.js?v=demo-login-1"></script>
 <script src="js/email.js"></script>
-<script src="js/admin.js?v=host-brand-2"></script>
-<script src="js/records.js?v=host-brand-2"></script>
-<script src="js/public.js?v=host-brand-2"></script>
-<script src="js/workspaces.js?v=host-brand-2"></script>
-<script src="js/entries.js?v=host-brand-2"></script>
+<script src="js/admin.js?v=demo-notices-1"></script>
+<script src="js/records.js?v=responsive-demos-2"></script>
+<script src="js/public.js?v=demo-login-1"></script>
+<script src="js/workspaces.js?v=compact-footer-1"></script>
+<script src="js/entries.js?v=demo-notices-1"></script>
+<script src="js/portal.js?v=membership-summary-1"></script>
 <script src="js/storage.js?v=hosted-preview-1"></script>
 <script>App.start();</script>
 </body>

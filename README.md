@@ -18,7 +18,7 @@ Opening `index.html` directly still works for a browser-only preview, but **that
 
 Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
 
-Reset is disabled if any rabbit show registrations exist, including withdrawn ones, to protect their linked records.
+Reset is disabled if any rabbit show registrations exist (including withdrawn ones), or club applications, points, receipts or host-duty records exist, to protect their linked records.
 
 ```
 npm test   # record-integrity tests (Node 18+)
@@ -32,7 +32,9 @@ The 32-slide presentation covers the visible demo pages plus the email chooser, 
 
 ### Sign-in and populated sample mode
 
-Each workspace card and workspace-switch link opens its own themed sign-in preview. Use **Continue to demo**, not a password. Protected demo views require that workspace's in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**. Public club information and joining remain accessible.
+Each workspace card opens its own themed demo login with an example email. Use **Landing page / choose a demo** to return to the landing page and select another workspace. Use **Continue to demo**, not a password. Protected demo views require that workspace's in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**. Public club information and joining remain accessible.
+
+The demo bar stays visible on every page. Highlighted demo guides describe how to explore each screen; separate highlighted notes identify preview limitations. Email links can open a draft in the user's email app, but the demo does not send emails automatically.
 
 Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Sample demo** on the compact welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
 
@@ -43,6 +45,31 @@ The entry page uses versioned URLs for its hosted-preview scripts to avoid reusi
 The presentation uses relative local assets with no API, external fonts, tracking or login dependency. Keep the complete `presentation/` folder together. It can be hosted as static files, including under a GitHub Pages project path. A GitHub repository URL alone does not run the slideshow: Pages or other website hosting must first be configured. Nothing has been committed, pushed or published as part of creating it.
 
 ## Local data file before SQL
+
+### Club memberships, points and host duties
+
+The landing page's **Join your club here** dropdown uses one application flow for breed and host clubs. The demo member account remains the fictional Avery household (`H1`), not a newly authenticated identity. **Memberships** shows its separate club memberships and applications. Host and breed approvals, dues and rosters are independent. Applications without an account link from older demos appear only in the receiving breed club's review queue, not in the exhibitor's personal applications.
+
+- BreedClubHub's **Applications** queue contains only breed applications. HostClubHub's **Memberships > Review applications** contains only the selected host club's applications. Approval records a manual dues receipt; it does not collect money. Host dues go to `clubPayments`, never the breed-club payment ledger.
+- RRCA uses published new/renewal rates and 1-/3-year terms. Approvals use July-June membership years. Renewals after the 30-day grace period require the new-member rate. No historical payments, memberships, standings or issued sanction numbers are repriced.
+- Youth eligibility is age-based: younger than 19, with adulthood beginning on the 19th birthday. Youth birthdays are required to check this; school grade is not used. Show entry checks age on the show date. Historical point rows are not rewritten when someone ages out, and membership changes cannot remove exhibitors with linked entries or points.
+- RRCA applications require acknowledgement of its rules and 2026 Code of Conduct. Membership rejection/approval remains a club decision. No disciplinary decisions, ballots, reminders or point forfeitures are automated.
+- **My account**, **My shows**, **Sanctions** and **Points** present the demo household's own records. A breed sanction covers a breed/show, not acceptance of an individual rabbit. Approved numbers are matched to personal sanction requests or the ARBA numbers in that household's active entries.
+- **Points** uses compact desktop ledgers and labeled cards on small screens, with ear number, date, show/sanction, division, variety, award, report reference and running total. All four RRCA categories are selectable: **Sweepstakes**, **Quality Points**, **Rabbit of the Year**, and **Herdsman**. Sweepstakes supports overall, Black and Blue filtering. **Nationals** and **Convention** are event/result filters, not additional point categories. Points years run July-June; Open and Youth running totals remain separate for each exhibitor/category.
+- BreedClubHub's **Points** screen allows manual entry/editing of report facts and club-reviewed awarded points. Saved entries require membership eligibility on the show date; Quality Points additionally require at least 5 rabbits and 3 exhibitors. Legacy unreviewed entries remain excluded from totals and appear as **Needs review** until edited and saved. The application does **not** calculate a complete sweepstakes, quality, Rabbit of the Year or Herdsman formula. Source references are text, not uploaded score sheets. The sample ledger is fictional and separate from the retained older sample standings.
+- HostClubHub shows compact sanction rows without exhibitor sanction-payment details. Its own entry receipts remain visible to the host and exhibitor. **Judges / officers** stores short judge bios, contact information and officer/director roles. **Judging dates** stores past and scheduled assignments; only completed dates contribute to “last judged.”
+- **Show history** derives rabbit/exhibitor counts from active registrations, deduplicated per event date. These are not verified attendance counts; historical shows without entry records say **Not recorded**, not zero. Host clubs can save an HTTPS voting-provider link in **Memberships > Membership dues / voting link**; approved members see it in their account. The provider must enforce eligibility and ballot secrecy.
+
+Sample mode adds fictional points, judge contacts and host dues without modifying the working JSON database. Existing working host clubs must configure their own dues before accepting applications; there is no silent fallback to RRCA dues or zero. Colors and raised panels are retained; only data-heavy screens use dense table spacing. **Full backup / Restore** retains all added arrays and links. Reset is blocked while applications, points, registrations, receipts or host duty records exist.
+
+**Privacy boundary:** these are scoped demo views, not production authorization. The local browser and local-machine backup still hold a shared database. Workspace switching is intentionally available for demonstration; do not enter real private member information. Authentication, server-side club permissions, payment processing, automatic score-sheet imports/calculation, attendance/check-in and actual voting remain future work.
+
+#### Published rules checked November 9, 2026
+
+- [RRCA Constitution & By-Laws](https://rhinelanderrabbits.com/constitution-and-by-laws/) and its linked [2024 document](https://rhinelanderrabbits.com/wp-content/uploads/2024/09/2024-RRCA-CBL.pdf): age 19, July-June terms, renewal grace period, adult voting/no proxy voting, club approval and secretary/treasurer responsibilities. The HTML text is readable; the linked PDF is supplied by the club. `rhinelanderrabbits.com` identifies itself as the **Rhinelander Rabbit Club of America** official website, not a different club.
+- [RRCA Code of Conduct](https://docs.google.com/document/d/18Z69PSjX6JzKJ7qjXI3gR6HZFbUBFELjSa5_aHwPMyA/edit), linked from its [membership form](https://rrca.breedclubservices.com/Join): prepared February 20, 2026; the form identifies July 1, 2026 as its effective date. It covers sportsmanship, respectful conduct and confidential club review of complaints. The form now records acknowledgement, not automatic enforcement.
+- [RRCA on Breed Club Services](https://rrca.breedclubservices.com/), including its Sweepstakes, Quality Points, Rabbit of the Year and Herdsman sections: used to verify category names and the published Quality Points minimum, **not** to copy styling or real exhibitor results.
+- [Beehive membership page](https://beehivestaterabbits.com/become-a-member): youth through 18 and adults 19+. Its [Official Files page](https://beehivestaterabbits.com/official-files) advertises a 2023 constitution and charter, but both download targets currently return JPEG images, not the named documents. The complete Beehive bylaws/CCRs therefore could not be verified and have not been treated as universal rules. No alternate CCR document was established. Host sample plans are explicitly fictional, not Beehive's full published plan structure.
 
 The local service automatically saves the complete editable database to **`private-data/club-data.json`** inside the program folder. It contains versioned JSON records for public breeders, breed-club households/people, area-club member rosters, payments, shows, the shared show catalog, issued sanctions, report handoff metadata, applications, sample standings, member results/rabbits, club business, held reports, exhibitor matches and audit history. Record IDs and links are retained for an eventual SQL migration; SQL is not connected yet. Fictional fallback templates remain in the seed module; active records, including imported public breeders, are read from the JSON database rather than hardcoded into views.
 
@@ -66,7 +93,7 @@ The top bar distinguishes actual public breeders from demo records elsewhere. Br
 
 ### One app, three workspaces
 
-The default entry page offers three clearly labeled demo workspaces. A persistent workspace selector lets a person demonstrate more than one role without duplicating the records.
+The default entry page offers three clearly labeled demo workspaces. Return to the entry page to select another demo; the records are shared.
 
 - **HostClubHub** (forest green): the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
 - **BreedClubHub** (rust): the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
@@ -86,7 +113,7 @@ Exhibitors select a person from the demo household, a contact email and one or m
 
 Submission saves **Pending review** to `registrations` in the local JSON database. The host club secretary records **Reviewed (demo)** or **Needs correction** with a note; the member sees the same status. Reviewed does not mean accepted into a real show. Exhibitors can withdraw; a correction is made by withdrawing and submitting a replacement while entries remain open. Closing entries blocks new submissions without deleting existing registrations or preventing review.
 
-This is distinct from buying/requesting a breed sanction. No payments, automatic emails, official breed/class eligibility validation, entry deadlines or real-show acceptance are implemented. Use fictional data until permissions and each club's rules are configured. Local JSON backup/restore and Records & Audit CSV exports include registrations and their rabbit/show selections. Demo reset is blocked while registrations exist to protect their linked household/catalog records; use a separate demo data file rather than erasing entries.
+This is distinct from buying/requesting a breed sanction. Manual entry receipts and youth age checks are available, but payment processing, automatic emails, complete official breed/class eligibility validation, entry deadlines and real-show acceptance are not implemented. Use fictional data until permissions and each club's rules are configured. Local JSON backup/restore and Records & Audit CSV exports include registrations and their rabbit/show selections. Demo reset is blocked while registrations exist to protect their linked household/catalog records; use a separate demo data file rather than erasing entries.
 
 **Deferred phase: full show management.** Paid entries, check-in, official class rules, judging, results and show finances remain future work. Local entry submission/review is not a complete show-management engine.
 
@@ -96,7 +123,7 @@ Checked November 7, 2026: **Club Hub / ClubHub is already used**, including [Clu
 
 ### Service pricing
 
-One **Service pricing** page is linked from every workspace. The approved introductory proposal is:
+Service pricing is hidden from the demo navigation for now. The retained introductory proposal is:
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
@@ -213,6 +240,8 @@ js/admin.js         admin pages
 js/records.js       Records & Audit, CSV/JSON export and restore
 js/public.js        public and member pages
 js/workspaces.js    entry page and host club workspace
+js/entries.js       exhibitor registrations and host entry receipts/review
+js/portal.js        separate club memberships, points ledgers and host duties
 js/storage.js       file-mode auto-save and visible errors
 server.js           loopback-only local JSON-file service
 private-data/       ignored local data (created on first start)

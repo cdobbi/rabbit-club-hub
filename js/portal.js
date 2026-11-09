@@ -1,0 +1,217 @@
+/* Club-specific demo workflows. Not authentication or server authorization. */
+(function () {
+  const B = window.BCH, V = App.views, esc = App.esc, ME = "H1";
+  const db = () => App.db;
+  const host = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
+  const view = (workspace, area, title, html) => ({ workspace, admin: workspace === "breed", area, title, html });
+  const link = (route, label) => `<a href="#${esc(route)}" data-go="${esc(route)}">${label}</a>`;
+  const empty = (columns, text) => `<tr><td colspan="${columns}">${text}</td></tr>`;
+  const sheet = (headings, rows, id = "") => `<div class="card scroll sheet${headings.length <= 3 ? " small-sheet" : ""}" tabindex="0" aria-label="Data table"><table><thead><tr>${headings.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody ${id ? `id="${id}"` : ""}>${rows}</tbody></table></div>`;
+  const search = (id, label) => `<div class="toolbar"><input type="search" aria-label="${label}" placeholder="${label}..." oninput="App.filterRows('#${id}',this.value)"></div>`;
+  const options = (values, selected) => values.map(([value, label]) => `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
+  const hostPicker = () => `<div class="toolbar"><label for="portal-club">Demo host club</label><select id="portal-club" onchange="App.ui.showClubId=this.value;App.ui.hostContact=null;App.render()">${options(db().showClubs.map((c) => [c.id, c.name]), host()?.id)}</select></div>`;
+  const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
+  App.clubChooser = (selected = "") => `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(B.membershipClubs(db()).map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
+  App.memberNav = memberNav;
+
+  V.memberships = () => {
+    const h = App.household(ME);
+    const rows = B.membershipClubs(db()).map((c) => {
+      const roster = c.key === "breed" ? null : db().showClubs.find((r) => r.id === c.key).members.filter((m) => m.householdId === ME);
+      const belongs = c.key === "breed" ? h.active : roster.length > 0;
+      const expires = c.key === "breed" ? h.expires : roster[0]?.expires;
+      const pending = B.clubApplications(db(), c.key, ME).find((a) => a.status === "Pending review");
+      const status = belongs ? expires && expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
+      return `<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${status}</td><td>${belongs ? expires ? App.fmt(expires) : "Lifetime" : "-"}</td><td>${pending ? "Application pending" : belongs ? `<a data-act="startRenewal" data-club="${esc(c.key)}">Renew</a>` : link("join/" + c.key, "Apply")}</td></tr>`;
+    }).join("");
+    const applications = db().applications.filter((a) => a.householdId === ME).slice().reverse();
+    return view("member", "memberships", "My memberships", `<h1>My memberships</h1>${memberNav("memberships")}${App.clubChooser()}
+${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows)}
+<h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td>${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td>${esc(a.plan)}</td><td class="num">${App.money(a.amount)}</td><td>${esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}</td></tr>`).join("") || empty(6, "No applications submitted from this account."))}
+<p class="demo-instruction">Demo applications are not sent, and no payment is collected.</p>`);
+  };
+  V.me = () => {
+    const h = App.household(ME);
+    const entries = db().registrations.filter((r) => r.householdId === ME && r.status !== "Withdrawn");
+    const points = B.pointsLedger(db(), { householdId: ME, year: db().club.pointsYear });
+    const totals = B.POINT_CATEGORIES.map((category) => `<tr><td>${link("points/" + category, esc(category))}</td><td class="num">${points.filter((p) => p.category === category).reduce((sum, p) => sum + p.points, 0)}</td></tr>`).join("");
+    const clubs = db().showClubs.filter((c) => c.members.some((m) => m.householdId === ME));
+    return view("member", "me", "My account", `<h1>Welcome, ${esc(h.people[0].name.split(" ")[0])}</h1><p class="sub">Your memberships, show entries, sanctions and points.</p>${memberNav("me")}
+<div class="grid g11"><section class="card"><h2>Memberships</h2><p class="membership-summary">${esc(db().club.abbr)} · ${App.status(h)}${h.expires ? " through " + App.fmt(h.expires) : ""}</p>${clubs.map((c) => `<p class="membership-summary">${esc(c.name)} · ${esc(c.members.find((m) => m.householdId === ME).expires)}</p>`).join("")}<p>${link("memberships", "View memberships / join another club")}</p></section>
+<section class="card"><h2>My show entries</h2><p>${entries.length} active registrations</p><p>${link("registershows", "View registered rabbits and entry status")}</p><p>${link("mysanctions", "View my sanctions and approvals")}</p></section></div>
+<h2 class="section-title">My household's points · ${db().club.pointsYear}-${Number(db().club.pointsYear) + 1}</h2>${sheet(["Category", "Reviewed total"], totals)}
+<div class="grid g11"><section class="card"><h2>Account contacts</h2><p>${esc(h.email)}<br>${esc(h.phone)}</p><p>${h.people.map((p) => `${esc(p.name)} · ${p.division === "Youth" && p.dob && B.ageOn(p.dob, App.today()) >= 19 ? "Adult (aged out at 19; contact secretary)" : esc(p.division)}`).join("<br>")}</p></section>
+<section class="card"><h2>Club voting</h2>${clubs.map((c) => `<p>${esc(c.name)}: ${c.votingUrl ? `<a href="${esc(c.votingUrl)}" target="_blank" rel="noopener">Open club ballot</a>` : "No voting link published."}</p>`).join("") || "<p>Host-club voting links appear here after that club approves your membership.</p>"}<p class="demo-instruction">Eligibility and ballot privacy are managed by the club's voting provider. This demo does not collect votes.</p></section></div>`);
+  };
+  V.mysanctions = () => {
+    const h = App.household(ME);
+    const entryNumbers = new Set(db().registrations.filter((r) => r.householdId === ME && r.status !== "Withdrawn").flatMap((r) => r.rabbits.flatMap((rabbit) => rabbit.shows)));
+    const resultNumbers = new Set(B.pointsLedger(db(), { householdId: ME }).map((r) => r.sanctionNumber));
+    db().sanctions.filter((s) => resultNumbers.has(s.number)).forEach((s) => entryNumbers.add(s.arba));
+    const events = db().events.filter((e) => e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase()) || e.shows.some((s) => entryNumbers.has(s.arba)));
+    return view("member", "mysanctions", "My sanctions", `<h1>My sanctions</h1><p class="sub">Your requests and sanctions covering your registered shows or reviewed results. A sanction approves a breed at a show, not an individual rabbit.</p>${memberNav("mysanctions")}<p>${link("host", "Request a breed sanction")}</p>${sheet(["Date", "Host club", "Show", "Division", "Breed sanction", "Approval"], events.flatMap((e) => e.shows.map((s) => {
+      const issued = db().sanctions.find((r) => r.eventId === e.id && r.arba === s.arba);
+      return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${issued ? esc(issued.number) : "-"}</td><td>${issued ? "Approved" : "Pending breed-club approval"}</td></tr>`;
+    })).join("") || empty(6, "No requests or approved sanctions linked to your account yet."))}`);
+  };
+  function applicationReview(key) {
+    const scope = B.officeScope(db(), key), isHost = key !== "breed";
+    const list = B.clubApplications(db(), key).slice().reverse();
+    const rows = list.map((a) => {
+      const review = a.status === "Pending review" ? `<details><summary>Review application</summary>
+<form data-id="${esc(a.id)}" data-club="${esc(key)}" onsubmit="event.preventDefault();App.actions.reviewClubApplication(this)">
+<label>Decision<select name="decision"><option>Approved</option><option>Declined</option></select></label>
+<label>Received by<select name="method">${options([["Check", "Check"], ["PayPal", "PayPal"], ["Cash", "Cash"], ["No fee", "No fee"]], a.payment)}</select></label>
+<label>Payment reference<input name="ref" maxlength="200" placeholder="Required for approval"></label><button class="btn sm" type="submit">Save review</button></form></details>` : esc(a.status) + (a.expires ? "<br>Through " + App.fmt(a.expires) : "");
+      const people = a.people.map((p) => `${esc(p.name)} · ${esc(p.division)}${p.division === "Youth" && p.dob ? " · age " + B.ageOn(p.dob, App.today()) : ""}`).join("<br>");
+      const amount = Number.isFinite(a.amount) ? App.money(a.amount) : "Needs dues review";
+      return `<tr><td>${App.fmt(a.date)}</td><td>${people}<br><small>${esc(a.action)} · ${esc(a.plan)} · ${esc(a.years)} yr</small></td>
+<td><a href="mailto:${esc(a.email)}">${esc(a.email)}</a><br>${esc(a.phone)}<details><summary>Mailing details</summary>${esc(a.address)}, ${esc(a.state)}<br>${esc(a.country)}</details></td>
+<td class="num">${amount}<br>${esc(a.paymentStatus || "Not recorded")}</td><td>${review}</td></tr>`;
+    }).join("");
+    return view(isHost ? "show" : "breed", isHost ? "showmembers" : "members", "Membership applications", `<h1>Membership applications</h1><p class="demo-instruction">${esc(scope.name)} · Record dues received before approving. No funds are collected in the demo.</p>${isHost ? hostPicker() : ""}
+<p>${link(isHost ? "showmembers" : "members", "Back to members")}</p>${search("application-rows", "Search this club's applications")}
+${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"], rows || empty(5, "No applications for this club."), "application-rows")}`);
+  }
+  V.reviewapplications = () => applicationReview("breed");
+  V.showapplications = () => host() ? applicationReview(host().id) : view("show", "showmembers", "Applications", "<h1>No host clubs on file</h1>");
+  App.actions.reviewClubApplication = (form) => {
+    try {
+      const f = Object.fromEntries(new FormData(form));
+      const a = B.reviewMembership(db(), form.dataset.club, form.dataset.id, f.decision, { method: f.method, ref: f.ref }, App.today());
+      App.audit("Club membership reviewed", `${a.id} · ${form.dataset.club} · ${a.status}`);
+      App.toast("Club review saved. No money or email sent.");
+      App.render();
+    } catch (error) { App.toast(error.message); }
+  };
+
+  function pointsPage(breed, category) {
+    const stateKey = breed ? "breedPoints" : "memberPoints";
+    const f = App.ui[stateKey] || (App.ui[stateKey] = { category: "Sweepstakes", year: String(db().club.pointsYear), division: "", variety: "", personId: "", eventType: "" });
+    if (B.POINT_CATEGORIES.includes(category)) f.category = category;
+    if (["Nationals", "Convention"].includes(category)) f.eventType = category;
+    const rows = B.pointsLedger(db(), Object.assign({}, f, { householdId: breed ? undefined : ME, includeDrafts: breed }));
+    const people = (breed ? db().households : [App.household(ME)]).flatMap((h) => h.people);
+    const field = (key, label, values) => `<label>${label}<select onchange="App.ui.${stateKey}.${key}=this.value;App.go('${breed ? "clubpoints" : "points"}');App.render()">${options(values, f[key])}</select></label>`;
+    const years = [...new Set([String(db().club.pointsYear), ...db().pointEntries.map((r) => String(Number(r.date.slice(0, 4)) - (r.date.slice(5) < "07-01" ? 1 : 0)))])].sort().reverse();
+    const base = breed ? "clubpoints" : "points";
+    const totals = B.POINT_CATEGORIES.map((c) => {
+      const total = B.pointsLedger(db(), Object.assign({}, f, { category: c, householdId: breed ? undefined : ME })).reduce((sum, r) => sum + r.points, 0);
+      return `<tr><td>${link(base + "/" + c, esc(c))}</td><td class="num">${total.toLocaleString()}</td></tr>`;
+    }).join("");
+    return view(breed ? "breed" : "member", breed ? "clubpoints" : "points", breed ? "Member points" : "My points", `<h1>${breed ? "Member points" : "My points"}</h1><p class="sub">${esc(db().club.name)}</p>${breed ? "" : memberNav("points")}
+<div class="ledger-filters"><label>Points category<select aria-label="Points category" onchange="App.go('${base}/'+encodeURIComponent(this.value))">${options(B.POINT_CATEGORIES.map((c) => [c, c]), f.category)}</select></label>${field("year", "Points year (July-June)", years.map((y) => [y, `${y}-${Number(y) + 1}`]))}${field("personId", "Exhibitor", [["", breed ? "All members" : "My household"], ...people.map((p) => [p.id, p.name])])}${field("division", "Division", [["", "Open and Youth"], ["Open", "Open"], ["Youth", "Youth"]])}${field("variety", "Variety", [["", "Overall (Black + Blue)"], ["Black", "Black"], ["Blue", "Blue"]])}${field("eventType", "Results", [["", "All shows"], ["Show", "Regular shows"], ["Nationals", "Nationals"], ["Convention", "Convention"]])}</div>
+<details class="ledger-help"><summary>Quality Points eligibility</summary><p>Quality Points require at least 5 rabbits and 3 exhibitors.</p></details>
+${breed ? `<p>${link("pointentry", "+ Enter score-sheet / report points")}</p>` : ""}
+${search("point-rows", "Search points")}
+${sheet(["Date", "Exhibitor", "Show / sanction", "Ear #", "Division", "Variety", "Award", "Points", "Running total", "Source / review"], rows.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(people.find((p) => p.id === r.personId)?.name || r.personId)}</td><td>${esc(r.show)}<br><small>${esc(r.sanctionNumber)} · ${esc(r.eventType)}</small></td><td class="mono">${esc(r.ear)}</td><td>${esc(r.division)}</td><td>${esc(r.variety)}</td><td>${esc(r.award)}</td><td class="num">${r.points}</td><td class="num">${r.status === "Draft" ? "—" : r.runningTotal}</td><td>${esc(r.source)}<br>${r.status === "Draft" ? "Needs review (not included)" : esc(r.status)}${breed ? " · " + link("pointentry/" + r.id, "Edit") : ""}</td></tr>`).join("") || empty(10, "No points for these filters."), "point-rows")}
+<h2 class="section-title">Category totals</h2>${sheet(["Category", "Points"], totals)}`);
+  }
+  V.points = (category) => pointsPage(false, category);
+  V.results = (category) => pointsPage(false, category);
+  V.clubpoints = (category) => pointsPage(true, category);
+  V.pointentry = (id) => {
+    const existing = id && db().pointEntries.find((r) => r.id === id);
+    if (id && !existing) return view("breed", "clubpoints", "Points", '<h1>Points record not found</h1>');
+    const p = existing || { personId: "H1-1", category: "Sweepstakes", sanctionNumber: db().sanctions[0]?.number, variety: "Black", eventType: "Show", points: "", ear: "", award: "", source: "", rabbitCount: "", exhibitorCount: "" };
+    const select = (name, label, values) => `<label>${label}<select name="${name}">${options(values, p[name])}</select></label>`;
+    const input = (name, label, type = "text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(p[name])}" required ${type === "number" ? 'min="0" step="any"' : 'maxlength="300"'}></label>`;
+    return view("breed", "clubpoints", "Score-sheet points", `<h1>${existing ? "Edit" : "Enter"} score-sheet points</h1><p class="sub">Enter awarded points for one rabbit and show.</p>
+<form class="card points-form" data-id="${esc(id || "")}" onsubmit="event.preventDefault();App.actions.savePoints(this)"><div class="grid g3">
+${select("personId", "Member / exhibitor", db().households.flatMap((h) => h.people.map((r) => [r.id, r.name + " / " + h.name])))}
+${select("sanctionNumber", "Issued show sanction (date / division)", db().sanctions.map((s) => [s.number, `${db().events.find((e) => e.id === s.eventId).date} / ${s.show} / ${s.number}`]))}
+${select("category", "Category", B.POINT_CATEGORIES.map((c) => [c, c]))}${select("variety", "Variety", [["Black", "Black"], ["Blue", "Blue"]])}${select("eventType", "Event type", [["Show", "Show"], ["Nationals", "Nationals"], ["Convention", "Convention"]])}
+${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", "Awarded points", "number")}${input("rabbitCount", "Rabbits in breed", "number")}${input("exhibitorCount", "Exhibitors in breed", "number")}${input("source", "Report / score-sheet reference")}
+</div><p class="sub eligibility">Membership must be current on the show date. Youth must be younger than 19.</p><div class="quick-actions"><button class="btn sm" type="submit">Save points</button>${link("clubpoints", "Back to points")}</div></form>`);
+  };
+  App.actions.savePoints = (form) => {
+    try {
+      const f = Object.fromEntries(new FormData(form));
+      const h = db().households.find((r) => r.people.some((p) => p.id === f.personId));
+      const s = db().sanctions.find((r) => r.number === f.sanctionNumber);
+      if (!h || !s) throw new Error("Choose a member and an issued sanction.");
+      const e = db().events.find((r) => r.id === s.eventId);
+      const r = B.savePointEntry(db(), Object.assign(f, { householdId: h.id, date: e.date, division: s.type, status: "Reviewed",
+        points: Number(f.points), rabbitCount: Number(f.rabbitCount), exhibitorCount: Number(f.exhibitorCount) }), form.dataset.id || undefined, App.today());
+      App.audit("Points ledger saved", `${r.id} · ${r.category} · ${r.status}`);
+      App.go("clubpoints/" + r.category);
+    } catch (error) { App.toast(error.message); }
+  };
+
+  V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.slice().sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
+    const e = db().events.find((r) => r.id === s.eventId);
+    return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td>${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportDelivery ? "Received; awaiting review" : "Not received")}</td></tr>`;
+  }).join("") || empty(7, "No issued sanctions."), "sanction-history")}`);
+
+  V.showmembers = () => {
+    const c = host();
+    if (!c) return view("show", "showmembers", "Members", "<h1>No host clubs on file</h1>");
+    return view("show", "showmembers", "Host club memberships", `<h1>${esc(c.name)} members</h1><p class="sub">Only memberships to this host club. Breed-club rosters and dues are not shown.</p>${hostPicker()}<p>${link("showapplications", `Review applications (${B.clubApplications(db(), c.id).filter((a) => a.status === "Pending review").length} pending)`)} · ${link("hostsettings", "Membership dues / voting link")}</p>${search("host-members", "Search this club's members")}${sheet(["Member", "Email", "Phone", "Division / role", "Good through", "Status"], c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.phone || "-")}</td><td>${esc(m.division || m.role)}</td><td>${App.fmt(m.expires)}</td><td>${m.expires < App.today() ? "Expired" : "Current"}</td></tr>`).join("") || empty(6, "No members for this club."), "host-members")}`);
+  };
+  V.hostcontacts = (kind = "judges") => {
+    const c = host();
+    if (!c) return view("show", "hostcontacts", "Club contacts", "<h1>No host clubs on file</h1>");
+    if (!["judges", "officers"].includes(kind)) kind = "judges";
+    const title = kind === "judges" ? "Judges" : "Officers & directors";
+    const edit = App.ui.hostContact?.clubId === c.id && App.ui.hostContact.kind === kind ? c[kind].find((r) => r.id === App.ui.hostContact.id) : null;
+    const contact = edit || { name: "", email: "", phone: "", bio: "" };
+    return view("show", "hostcontacts", title, `<h1>${title}</h1><p class="sub">Contacts for ${esc(c.name)}. Private to this host-club workspace.</p>${hostPicker()}<div class="tabs">${link("hostcontacts/judges", "Judges")}${link("hostcontacts/officers", "Officers &amp; directors")}${link("judgehistory", "Judging dates")}</div>
+${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / role", kind === "judges" ? "Last judged here" : "Edit"], c[kind].map((r) => {
+      const last = c.judgingHistory.filter((h) => h.judgeId === r.id && h.date <= App.today()).map((h) => h.date).sort().pop();
+      return `<tr><td>${esc(r.name)}<br><a data-act="editHostContact" data-kind="${kind}" data-id="${esc(r.id)}">Edit</a></td><td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(r.phone || "-")}</td><td>${esc(r.bio)}</td><td>${kind === "judges" ? last ? App.fmt(last) : "Not recorded" : "-"}</td></tr>`;
+    }).join("") || empty(5, "No contacts entered yet."))}
+<h2 class="section-title">${edit ? "Edit contact" : "Add contact"}</h2><form class="card" data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">Save contact</button></form>`);
+  };
+  App.actions.editHostContact = (el) => { App.ui.hostContact = { clubId: host().id, kind: el.dataset.kind, id: el.dataset.id }; App.render(); };
+  App.actions.saveHostContact = (form) => {
+    try {
+      const row = B.saveHostContact(db(), host().id, form.dataset.kind, Object.fromEntries(new FormData(form)), form.dataset.id || undefined);
+      App.ui.hostContact = null;
+      App.audit("Host contact saved", `${host().id} · ${row.id}`);
+      App.render();
+    } catch (error) { App.toast(error.message); }
+  };
+  V.judgehistory = () => {
+    const c = host();
+    if (!c) return view("show", "hostcontacts", "Judging dates", "<h1>No host clubs on file</h1>");
+    return view("show", "hostcontacts", "Judging dates", `<h1>Judging dates</h1><p class="sub">${esc(c.name)} · completed and scheduled assignments. Future dates do not count as last judged.</p>${hostPicker()}<p>${link("hostcontacts/judges", "Judge contacts / last judged")}</p>${sheet(["Date", "Judge", "Show", "Assignment"], c.judgingHistory.slice().sort((a, b) => b.date.localeCompare(a.date)).map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(c.judges.find((j) => j.id === r.judgeId).name)}</td><td>${esc(r.show)}</td><td>${r.date > App.today() ? "Scheduled" : "Completed"}</td></tr>`).join("") || empty(4, "No judging dates recorded."))}
+<h2 class="section-title">Add a judging date</h2><form class="card" onsubmit="event.preventDefault();App.actions.addJudgingDate(this)"><div class="grid g3"><label>Judge<select name="judgeId" required>${options(c.judges.map((j) => [j.id, j.name]), "")}</select></label><label>Date<input name="date" type="date" required></label><label>Show<input name="show" required maxlength="200"></label></div><button class="btn sm" type="submit" ${!c.judges.length ? "disabled" : ""}>Save judging date</button></form>`);
+  };
+  App.actions.addJudgingDate = (form) => {
+    try {
+      const r = B.addJudgingDate(db(), host().id, Object.fromEntries(new FormData(form)));
+      App.audit("Judging date saved", `${host().id} · ${r.date}`);
+      App.render();
+    } catch (error) { App.toast(error.message); }
+  };
+  V.hostsettings = () => {
+    const c = host();
+    if (!c) return view("show", "showmembers", "Club settings", "<h1>No host clubs on file</h1>");
+    return view("show", "showmembers", "Dues & voting", `<h1>Membership dues &amp; voting</h1><p class="demo-instruction">${esc(c.name)} only. These annual demo dues are not RRCA dues or Beehive's published plans.</p>${hostPicker()}<form class="card" onsubmit="event.preventDefault();App.actions.saveHostSettings(this)"><div class="grid g3">${["Individual", "Youth", "Family"].map((p) => `<label>${p} annual dues (USD)<input name="${p}" type="number" step="0.01" min="0" required value="${esc(c.dues?.[p] ?? "")}"></label>`).join("")}</div><label>Member ballot link (optional; HTTPS)<input name="votingUrl" type="url" maxlength="2000" value="${esc(c.votingUrl)}"></label><p class="demo-instruction">Use a voting provider that verifies each member's eligibility and protects ballot secrecy. A link is not a voting system.</p><button class="btn sm" type="submit">Save this club's settings</button></form>`);
+  };
+  App.actions.saveHostSettings = (form) => {
+    try {
+      const f = Object.fromEntries(new FormData(form));
+      for (const p of ["Individual", "Youth", "Family"]) f[p] = Number(f[p]);
+      B.saveHostSettings(db(), host().id, f);
+      App.audit("Host settings saved", host().id);
+      App.toast("Dues and voting link saved for this host club.");
+      App.go("showmembers");
+    } catch (error) { App.toast(error.message); }
+  };
+  V.showhistory = () => {
+    const c = host();
+    if (!c) return view("show", "showhistory", "Show history", "<h1>No host clubs on file</h1>");
+    const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...db().events.filter((e) => e.club === c.name).map((e) => e.date)])].sort().reverse();
+    return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)} · registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit/exhibitor is counted once per event date.</p>${hostPicker()}
+${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {
+      const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
+      const entries = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId) && r.status !== "Withdrawn");
+      const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
+      const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
+      const report = db().events.filter((e) => e.club === c.name && e.date === date);
+      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${report.map((e) => e.report === "processed" ? "Processed" : e.reportDelivery ? "Handed off" : "Not received").join(", ") || "No handoff record"}</td></tr>`;
+    }).join("") || empty(5, "No shows published yet."))}
+<p>${link("showentries", "Review this club's entries")} · <a href="mailto:${esc(db().club.secretary.email)}">Email ${esc(db().club.abbr)} breed-club secretary</a></p>`);
+  };
+})();

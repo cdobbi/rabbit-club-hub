@@ -10,7 +10,10 @@
   function load() {
     try {
       const s = localStorage.getItem(KEY);
-      if (s) return B.ensureWorkspaces(JSON.parse(s));
+      if (s) {
+        const records = B.ensureWorkspaces(JSON.parse(s));
+        return sampleMode ? B.populateClubSamples(records) : records;
+      }
     } catch (e) { /* fall back to seed */ }
     return sampleMode ? B.buildSampleSeed() : B.buildSeed();
   }
@@ -76,7 +79,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   };
 
-  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["sanctions", "Shows & Sanctions"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["reviewapplications", "Applications"], ["clubpoints", "Points"], ["sanctions", "Sanctions"], ["sanctionhistory", "Sanction history"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "HostClubHub", route: "showadmin", label: "Host club secretary" },
@@ -84,7 +87,7 @@
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };
   function workspaceLinks(workspace) {
-    return `<div class="workspace-links" aria-label="Workspace selector">${Object.entries(WORKSPACES).filter(([k]) => k !== "entry").map(([k, w]) => `<a href="#signin/${k}" data-go="signin/${k}" ${workspace === k ? 'aria-current="true"' : ""}>${w.name}</a>`).join("")}<a href="#welcome" data-go="welcome">All workspaces</a><a href="#pricing" data-go="pricing" ${location.hash === "#pricing" ? 'aria-current="page"' : ""}>Service pricing</a></div>`;
+    return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Landing page / choose a demo</a></div>';
   }
   function navigation(items, on) {
     return `<button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" data-act="toggleNav">☰ <span>Menu</span></button>
@@ -93,33 +96,86 @@
   function adminHeader(on) {
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#admin" data-go="admin">BreedClubHub</a>
 ${navigation(ADMIN_NAV, on)}
-<div class="who"><a data-go="home" style="opacity:.85">View public site ↗</a><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
+<div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["home", "Home"], ["results", "Results &amp; Standings"], ["events", "Shows"], ["registershows", "Enter a show"], ["breeders", "Breeders"], ["join", "Join / Renew"], ["host", "Request a Sanction"]];
+    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["points", "Points"], ["breeders", "Breeders"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }
   function showHeader(on) {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">HostClubHub</a>
-${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entries"], ["showmembers", "Club members"], ["showpublish", "Publish a show"], ["showworkflow", "Show workflow"]], on)}
+${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["showmembers", "Memberships"], ["hostcontacts", "Judges / officers"], ["showhistory", "Show history"]], on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="show">Sign out</a></div>`;
   }
 
+  const demoGuides = {
+    welcome: "Choose a workspace to explore, or select a club to try the membership form.",
+    signin: "Use the example email and select Continue to demo.",
+    home: "Choose a section to explore shows, memberships, sanctions or points.",
+    events: "Choose Upcoming or Report status to explore show records.",
+    breeders: "Search the directory by name, rabbitry, city or state.",
+    host: "Find a show, enter the requested details and submit a demo sanction request.",
+    join: "Choose a club and membership plan, then complete and save the application.",
+    applications: "Choose a club to apply or review the household's membership applications.",
+    memberships: "Choose a club to apply, or review the household's memberships and applications.",
+    me: "Use the account links to explore memberships, show entries, sanctions and points.",
+    mysanctions: "Review linked sanctions, or select Request a breed sanction to try a request.",
+    points: "Choose a points category and use the filters to explore the results.",
+    results: "Choose a points category and use the filters to explore the results.",
+    registershows: "Choose an open show to enter rabbits, or expand an existing registration.",
+    registershow: "Select an exhibitor, add rabbits and choose their shows before submitting.",
+    showadmin: "Choose a host club to view its shows, sanctions and report handoffs.",
+    showpublish: "Choose a host club, enter the show details and ARBA numbers, then publish.",
+    showworkflow: "Follow the links in the table to explore the available show workflows.",
+    showentries: "Choose a host club, then expand an entry to review rabbits or record a receipt.",
+    showmembers: "Choose a host club, search its members, or open Review applications.",
+    showapplications: "Choose a host club and expand a pending application to review it.",
+    hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts.",
+    judgehistory: "Choose a host club to view judging dates or add an assignment.",
+    hostsettings: "Choose a host club, enter its dues and optional voting link, then save.",
+    showhistory: "Choose a host club to view its recorded shows and registration totals.",
+    admin: "Use the dashboard links to explore applications, members, sanctions and points.",
+    members: "Search or filter memberships, then select a row to open its details.",
+    m: "Review the membership details and use the available actions to edit or renew.",
+    addmember: "Complete the membership and contact fields to add a demo member.",
+    match: "Choose a member for an unmatched exhibitor, or mark them as a non-member.",
+    sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions.",
+    requests: "Open a request and record a demo payment before approving or declining it.",
+    newsanction: "Enter the request, show and sanction details, then save the record.",
+    comms: "Explore the communication examples; sending and editing are not available.",
+    settings: "Review club settings and use the Save button to update sanction settings.",
+    records: "Choose a dataset to search or download, or review the records check.",
+    reviewapplications: "Expand a pending application to record a decision and receipt.",
+    clubpoints: "Choose a points category and filters, or select Enter score-sheet points.",
+    pointentry: "Choose the exhibitor and sanction, enter the awarded points, then save.",
+    sanctionhistory: "Search the issued sanctions and review their report status.",
+  };
+
   App.render = () => {
     const hash = location.hash.slice(1) || "welcome";
-    const [name, arg] = hash.split("/");
+    const [name, rawArg] = hash.split("/");
+    let arg;
+    try { arg = rawArg === undefined ? undefined : decodeURIComponent(rawArg); }
+    catch {
+      App.$("#app").innerHTML = '<h1>Invalid page address</h1><p>The page address contains invalid encoded text.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
+      return;
+    }
     if (["secretary", "showsecretary", "clubminutes"].includes(name)) {
       App.$("#app").innerHTML = '<h1>Page unavailable</h1><p>Minutes and inquiries are hidden for now.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
       document.title = "Page unavailable · Club Hub";
+      return;
+    }
+    if (name === "pricing") {
+      App.go("welcome");
       return;
     }
     const view = App.views[name] || App.views.admin;
     const result = view(arg);
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
-    const protectedView = workspace === "breed" || workspace === "show" || ["me", "registershows", "registershow", "host"].includes(name);
+    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "results", "registershows", "registershow", "host"].includes(name);
     if (name !== "signin" && protectedView && !App.demoSessions[workspace]) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
@@ -134,17 +190,35 @@ ${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entri
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub · demo"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     App.$("#data-origin").textContent = App.sampleMode ? "Fictional samples · separate from your working data" : App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
-    App.$("#app").innerHTML = result.html;
+    const guide = demoGuides[name];
+    const guideHtml = guide ? `<aside class="demo-instruction demo-guide" aria-label="Demo guide"><strong>Demo guide:</strong> ${App.esc(guide)}</aside>` : "";
+    App.$("#app").innerHTML = result.html.replace(/<h1(?:\s[^>]*)?>[\s\S]*?<\/h1>/i, (heading) =>
+      /not found|no host clubs/i.test(heading) ? heading : heading + guideHtml);
+    App.$("#app").querySelectorAll?.("table").forEach((table) => {
+      const headings = [...table.querySelectorAll(":scope > thead > tr > th")];
+      if (!headings.length) return;
+      table.classList.add("responsive-table");
+      table.querySelectorAll(":scope > tbody > tr").forEach((row) => {
+        [...row.children].forEach((cell, index) => {
+          if (cell.colSpan === 1 && headings[index]) cell.dataset.label = headings[index].textContent.trim();
+          if (cell.querySelector("details, form")) cell.classList.add("responsive-detail");
+        });
+      });
+    });
     document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name + " (demo)";
     if (result.after) result.after();
     if (!result.keepScroll) window.scrollTo(0, 0);
   };
 
   document.addEventListener("click", (e) => {
+    const header = App.$("#hdr");
+    if (header.classList.contains("nav-open") && !header.contains(e.target)) {
+      App.actions.toggleNav(App.$(".nav-toggle"));
+    }
     const g = e.target.closest("[data-go]");
     if (g) { e.preventDefault(); App.go(g.dataset.go); return; }
     const a = e.target.closest("[data-act]");
@@ -164,9 +238,11 @@ ${navigation([["showadmin", "Show operations"], ["showentries", "Exhibitor entri
     resetDemo() {
       if (App.db.registrations.length) { App.toast("Reset disabled while show registrations exist. Export a backup and use a separate demo file."); return; }
       if (!confirm("Reset demo member/show/payment records to fictional seed data? Imported breeders and saved office records are kept, including their referenced club settings and rosters. Other added records will be erased; download a backup first.")) return;
-      App.reset();
-      App.toast("Demo data reset");
-      App.render();
+      try {
+        App.reset();
+        App.toast("Demo data reset");
+        App.render();
+      } catch (error) { App.toast(error.message); }
     },
     placeholder() { App.toast("Not built in this demo yet"); },
   };

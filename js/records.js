@@ -7,6 +7,14 @@
   const eClub = (id) => (App.event(id) || {}).club || "";
 
   const DATASETS = {
+    applications: { label: "Breed membership applications", rows: () => B.clubApplications(db(), "breed"), cols: [
+      ["ID", (r) => r.id], ["Submitted", (r) => r.date], ["Household", (r) => r.householdId], ["People", (r) => r.people.map((p) => p.name).join("; ")],
+      ["Plan", (r) => r.plan], ["Dues", (r) => r.amount === undefined ? "Needs dues review" : r.amount], ["Payment", (r) => r.paymentStatus || "Not recorded"], ["Status", (r) => r.status], ["Expires", (r) => r.expires]] },
+    points: { label: "Breed points ledger", rows: () => B.pointsLedger(db(), { includeDrafts: true }), cols: [
+      ["ID", (r) => r.id], ["Member", (r) => hName(r.householdId)], ["Person ID", (r) => r.personId], ["Date", (r) => r.date], ["Show", (r) => r.show],
+      ["Sanction", (r) => r.sanctionNumber], ["Ear", (r) => r.ear], ["Division", (r) => r.division], ["Variety", (r) => r.variety], ["Category", (r) => r.category],
+      ["Event type", (r) => r.eventType], ["Award", (r) => r.award], ["Points", (r) => r.points], ["Running total", (r) => r.runningTotal],
+      ["Rabbits in breed", (r) => r.rabbitCount], ["Exhibitors in breed", (r) => r.exhibitorCount], ["Source", (r) => r.source], ["Status", (r) => r.status === "Draft" ? "Needs review" : r.status]] },
     registrations: { label: "Rabbit show registrations", rows: () => db().registrations, cols: [
       ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Host club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],

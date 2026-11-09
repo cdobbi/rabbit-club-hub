@@ -29,7 +29,8 @@
     if (late.length) todo.push(["var(--warn)", `${late.length} show reports not in yet`, `Oldest: ${esc(late[0].club)} (${App.days(late[0].date, t)} days) · demo reminders available`, "View", "sanctions"]);
     if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} exhibitors to match`, "Their points don't count toward a membership until they're matched", "Match", "match"]);
     if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
-    if (d.applications?.length) todo.push(["var(--warn)", `${d.applications.length} demo membership applications`, "Saved locally · payment and membership not confirmed", "Review", "applications"]);
+    const applications = B.clubApplications(d, "breed").filter((a) => a.status === "Pending review");
+    if (applications.length) todo.push(["var(--warn)", `${applications.length} breed-club membership applications`, "Only this club's applicants · awaiting dues confirmation and approval", "Review", "reviewapplications"]);
     const received = d.events.filter((e) => e.reportDelivery && e.report !== "processed");
     if (received.length) todo.push(["var(--ok)", `${received.length} demo reports handed off for review`, "HostClubHub handoff metadata · no results imported or points calculated", "Review", "sanctions"]);
 
@@ -37,7 +38,7 @@
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
 
     return admin("admin", `
-<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="sub">Your breed-club memberships, sanctions and reports · demo records, not emailed.</p>
+<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="demo-instruction">Your breed-club memberships, sanctions and reports · demo records, not emailed.</p>
 <div class="grid g4" style="margin-bottom:20px">
  <div class="card"><div class="stat">${people}<small>members · ${d.households.length} memberships</small></div></div>
  <div class="card"><div class="stat">${soon.length}<small>renewals due in 60 days</small></div></div>
@@ -53,7 +54,8 @@
    <div class="quick-actions"><a class="btn sm" data-go="addmember">+ Add member</a>
    <a class="btn sm ghost" data-go="newsanction">+ Enter sanction</a>
    <a class="btn sm ghost" data-go="records">Records &amp; downloads</a>
-   <a class="btn sm ghost" data-go="applications">Demo applications</a></div>
+   <a class="btn sm ghost" data-go="reviewapplications">Membership applications</a>
+   <a class="btn sm ghost" data-go="clubpoints">Member points</a></div>
   </div>
   <a class="card" data-go="records" style="color:inherit;text-decoration:none"><h2 style="margin-bottom:4px">Records check</h2>
    ${fails ? `<span class="chip bad">${fails} problem${fails > 1 ? "s" : ""}</span> ` : ""}${warns ? `<span class="chip warn">${warns} to review</span> ` : ""}<span class="chip ok">${checks.length - fails - warns} passed</span>
@@ -114,12 +116,14 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
   <div class="card scroll"><h2>Payments</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>For</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${App.fmt(p.date)}</td><td>${esc(p.note)}</td><td>${esc(p.method)}</td><td class="mono">${esc(p.ref)}</td><td style="text-align:right">${App.money(p.amount)}</td></tr>`).join("")}</tbody></table>` : `<p class="sub" style="margin:0">${h.plan === "Complimentary" ? "Complimentary membership, no payment due." : "⚠ No payment on file."}</p>`}</div>
  </div>
  <div class="card" style="align-self:start"><h2>Contact</h2><div class="kv"><div>Email</div><div>${esc(h.email)}</div><div>Phone</div><div>${esc(h.phone)}</div><div>Address</div><div>${esc(h.address)}</div><div>Joined</div><div>${App.fmt(h.joined)}</div><div>Record ID</div><div class="mono">${h.id}</div></div></div>
-</div>`, { title: h.name });
+</div>`, { title: h.name, after: renewing ? App.renewQuote : undefined });
   };
 
   App.renewQuote = () => {
     const plan = App.$("#rnPlan").value;
-    App.$("#rnTotal").textContent = plan ? App.money(B.membershipFee(plan, +App.$("#rnYears").value, "renew", App.$("#rnRegion").value)) : "Choose a plan for pricing";
+    const h = App.household(App.ui.renewing);
+    const late = h?.expires && App.days(h.expires, App.today()) > 30;
+    App.$("#rnTotal").textContent = plan ? App.money(B.membershipFee(plan, +App.$("#rnYears").value, late ? "new" : "renew", App.$("#rnRegion").value)) + (late ? " (new-member rate after grace period)" : "") : "Choose a plan for pricing";
   };
   App.actions.renew = (el) => {
     const h = App.household(el.dataset.id);
@@ -128,9 +132,13 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
     if (!plan) return App.toast("Choose a published plan before recording a renewal.");
     const err = B.membershipPeopleError(plan, h.people);
     if (err) return App.toast(err);
-    const amount = B.membershipFee(plan, years, "renew", region);
-    const base = h.expires < App.today() ? App.today() : h.expires;
-    h.expires = App.addYears(base, years);
+    let ageError;
+    try { ageError = B.ageEligibilityError(h.people, App.today()); }
+    catch (error) { return App.toast(error.message); }
+    if (ageError) return App.toast(ageError);
+    const late = h.expires && App.days(h.expires, App.today()) > 30;
+    const amount = B.membershipFee(plan, years, late ? "new" : "renew", region);
+    h.expires = B.membershipExpiry(App.today(), years, h.expires);
     h.plan = plan;
     h.region = region;
     h.active = true;
@@ -162,7 +170,8 @@ ${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
   <div class="field"><label>Years</label><select onchange="App.ui.nm.years=+this.value;App.render()">${[1, 3].map((y) => `<option ${nm.years === y ? "selected" : ""}>${y}</option>`).join("")}</select></div></div>
   <div class="field"><label>Fee schedule</label><select onchange="App.ui.nm.region=this.value;App.render()">${["Domestic", "Foreign"].map((r) => `<option ${nm.region === r ? "selected" : ""}>${r}</option>`).join("")}</select></div>
   <label>People</label>
-  ${nm.people.map((p, i) => `<div class="grid" style="grid-template-columns:1fr 110px;gap:8px;margin-bottom:8px"><input placeholder="Full name" value="${esc(p[0])}" oninput="App.ui.nm.people[${i}][0]=this.value"><select onchange="App.ui.nm.people[${i}][1]=this.value"><option ${p[1] === "Adult" ? "selected" : ""}>Adult</option><option ${p[1] === "Youth" ? "selected" : ""}>Youth</option></select></div>`).join("")}
+  ${nm.people.map((p, i) => `<div class="join-person"><input aria-label="Person ${i + 1} full name" placeholder="Full name" value="${esc(p[0])}" oninput="App.ui.nm.people[${i}][0]=this.value"><select aria-label="Person ${i + 1} division" onchange="App.ui.nm.people[${i}][1]=this.value;App.render()"><option ${p[1] === "Adult" ? "selected" : ""}>Adult</option><option ${p[1] === "Youth" ? "selected" : ""}>Youth</option></select><input type="date" aria-label="Person ${i + 1} youth birthday" ${p[1] === "Youth" ? "" : "disabled"} value="${esc(p[2] || "")}" oninput="App.ui.nm.people[${i}][2]=this.value"></div>`).join("")}
+  <p class="sub eligibility">Youth are younger than 19. A youth birthday is required for eligibility; school grade is not used.</p>
   ${multi ? `<a onclick="App.ui.nm.people.push(['','Adult']);App.render()">+ Add person</a>` : ""}
  </div>
  <div class="card"><h2>Contact &amp; payment</h2>
@@ -183,12 +192,16 @@ ${nm.err ? `<div class="err">${esc(nm.err)}</div>` : ""}
     if (!/^\S+@\S+\.\S+$/.test(nm.email)) { nm.err = "Enter a valid email address."; return App.render(); }
     const err = B.membershipPeopleError(nm.plan, people.map(([name, division]) => ({ name, division })));
     if (err) { nm.err = err; return App.render(); }
+    try {
+      const ageError = B.ageEligibilityError(people.map(([name, division, dob]) => ({ name, division, dob })), App.today());
+      if (ageError) throw new Error(ageError);
+    } catch (error) { nm.err = error.message; return App.render(); }
     const amount = B.membershipFee(nm.plan, nm.years, "new", nm.region);
     const id = B.nextId(d, "H");
     const last = people[0][0].trim().split(/\s+/).pop();
     const expires = App.addYears(App.db.club.pointsYear + 1 + "-06-30", nm.years - 1);
     d.households.push({ id, name: people.length > 1 ? last + " household" : people[0][0].trim(), plan: nm.plan, region: nm.region, joined: App.today(), expires, email: nm.email.trim(), phone: nm.phone.trim(), address: nm.address.trim(), state: nm.state.trim(), notes: "", active: true,
-      people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0].trim(), division: p[1], dob: "" })) });
+      people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0].trim(), division: p[1], dob: p[2] || "" })) });
     if (nm.method !== "Not paid yet" && amount > 0) B.addPayment(d, { date: App.today(), kind: "Membership", householdId: id, amount, method: nm.method, ref: nm.ref.trim(), note: nm.plan + " membership" });
     App.audit("Member added", `${people.map((p) => p[0]).join(", ")} · ${nm.plan}${expires ? " through " + App.fmt(expires) : ""}`);
     App.ui.nm = null;
@@ -332,7 +345,7 @@ ${reqs.map((e) => `
 ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
 </tbody></table></div>
 <div class="kv" style="margin-bottom:12px"><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div></div>
-${e.paid ? `<div class="note">Approval publishes the issued numbers to HostClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
+${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers to HostClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
 <a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers (demo)</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
     : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
@@ -517,7 +530,8 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  </div>
  <div class="card scroll sheet"><h2>Published membership fees (USD)</h2><p class="sub" style="font-size:13px"><a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA fee source</a> · New / renewal. Historical payments are not repriced. Life and Complimentary remain legacy records, not priced offers.</p>${Object.entries(B.MEMBERSHIP_FEES).map(([region, plans]) => `<h3>${region}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${p}</td><td>$${fees[0]} / $${fees[1]}</td><td>$${fees[2]} / $${fees[3]}</td></tr>`).join("")}</tbody></table>`).join("")}</div>
  <div class="card"><h2>Payments</h2><div class="kv"><div>PayPal</div><div>${esc(c.secretary.paypal)}</div><div>Checks to</div><div>${esc(c.secretary.mail)}</div></div></div>
- <div class="card"><h2>Demo data</h2><p class="sub" style="font-size:14px;margin:0 0 12px">The top bar shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces demo member/show/payment records with fictional seed data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
+ <div class="card"><h2>Club rules used here</h2><p>Youth age out on their 19th birthday. RRCA membership years run July 1-June 30, with a 30-day renewal grace period. Adult voting and membership approval remain club responsibilities.</p><p><a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA Constitution &amp; By-Laws</a> · <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">2026 Code of Conduct</a></p><p><a href="${B.RULE_SOURCES.beehiveMembership}" target="_blank" rel="noopener">Beehive membership</a> also uses youth through 18 and adults 19+. Its <a href="${B.RULE_SOURCES.beehive}" target="_blank" rel="noopener">constitution download</a> currently returns an image; unverified policies have not been automated.</p><small>Sources checked November 9, 2026. Category names verified on <a href="${B.RULE_SOURCES.categories}" target="_blank" rel="noopener">RRCA's Breed Club Services site</a>. A full approved scoring formula is still needed.</small></div>
+ <div class="card"><h2>Demo data</h2><p class="demo-instruction">The top bar shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces demo member/show/payment records with fictional seed data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset demo data</a></div>
 </div>`, { title: "Settings" });
   };
   App.actions.saveSettings = () => {

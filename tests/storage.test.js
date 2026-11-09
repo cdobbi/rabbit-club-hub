@@ -46,6 +46,19 @@ test("all editable record sets persist to JSON and survive a service restart", a
   B.setEntriesOpen(data, event.id, data.showClubs.find((club) => club.name === event.club).id, true, B.TODAY);
   B.submitRegistration(data, event.id, { householdId: household.id, exhibitorId: household.people[0].id, email: household.email,
     rabbits: [{ ear: "TEST", breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [event.shows[0].arba] }] }, B.TODAY);
+  const club = data.showClubs.find((c) => c.id === event.showClubId);
+  B.saveHostSettings(data, club.id, { Individual: 20, Youth: 10, Family: 30, votingUrl: "https://example.com/ballot" });
+  const application = B.submitMembership(data, { clubKey: club.id, householdId: household.id, action: "new", plan: "Individual", years: 1,
+    region: "Domestic", people: [household.people[0]], email: household.email, phone: household.phone, address: household.address,
+    state: household.state, country: "USA", rabbitry: "", payment: "Check" }, B.TODAY);
+  B.reviewMembership(data, club.id, application.id, "Approved", { method: "Check", ref: "TEST-MEMBERSHIP" }, B.TODAY);
+  const judge = B.saveHostContact(data, club.id, "judges", { name: "Test Judge", email: "judge@example.com", phone: "", bio: "Fictional test." });
+  B.addJudgingDate(data, club.id, { judgeId: judge.id, date: B.TODAY, show: "Test show" });
+  B.recordEntryPayment(data, club.id, data.registrations[0].id, { amount: 10, method: "Cash", ref: "TEST-ENTRY" }, B.TODAY);
+  const sanction = data.sanctions[0];
+  B.savePointEntry(data, { householdId: household.id, personId: household.people[0].id, date: data.events.find((e) => e.id === sanction.eventId).date,
+    sanctionNumber: sanction.number, division: sanction.type, category: "Sweepstakes", variety: "Black", ear: "TEST-EAR",
+    eventType: "Show", award: "BOB", points: 10, status: "Reviewed", rabbitCount: 6, exhibitorCount: 3, source: "Fictional test report" });
   const response = await put(f, data);
   assert.equal(response.status, 200);
   assert.deepEqual(JSON.parse(await fs.readFile(f.filename, "utf8")), data);
@@ -79,7 +92,7 @@ test("invalid data and cross-origin writes are rejected; private files are not s
   for (const resource of ["/presentation/", "/presentation/slides.js", "/presentation/presentation.css", "/presentation/presentation.js", "/presentation/screenshots/welcome.png"]) {
     assert.equal((await fetch(f.url + resource)).status, 200);
   }
-  for (const [script, version] of [["data", "host-brand-2"], ["core", "host-brand-2"], ["admin", "host-brand-2"], ["records", "host-brand-2"], ["public", "host-brand-2"], ["workspaces", "host-brand-2"], ["entries", "host-brand-2"], ["storage", "hosted-preview-1"]]) {
+  for (const [script, version] of [["data", "host-brand-2"], ["core", "host-brand-2"], ["admin", "host-brand-2"], ["records", "host-brand-2"], ["public", "host-brand-2"], ["workspaces", "host-brand-2"], ["entries", "host-brand-2"], ["portal", "club-ledgers-1"], ["storage", "hosted-preview-1"]]) {
     const response = await fetch(f.url + `/js/${script}.js?v=${version}`);
     assert.equal(response.status, 200);
     assert.equal(await response.text(), await fs.readFile(path.join(__dirname, "..", "js", script + ".js"), "utf8"));

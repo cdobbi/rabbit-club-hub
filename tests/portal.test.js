@@ -1,0 +1,323 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const B = require("../js/data.js");
+const integrity = require("../js/integrity.js");
+const samples = require("../js/samples.js");
+
+function application(db, clubKey = "breed") {
+  const h = db.households[0];
+  return { clubKey, householdId: h.id, action: "new", plan: "Family", years: 1, region: "Domestic",
+    people: structuredClone(h.people), email: h.email, phone: h.phone, address: h.address, state: h.state,
+    country: "USA", rabbitry: "", payment: "Check", consent: true };
+}
+const receipt = { method: "Check", ref: "DEMO-123" };
+function points(db, patch = {}) {
+  const s = db.sanctions[0], e = db.events.find((r) => r.id === s.eventId);
+  return { householdId: "H1", personId: "H1-1", date: e.date, sanctionNumber: s.number, division: s.type,
+    category: "Sweepstakes", variety: "Black", ear: "TEST-1", eventType: "Show", award: "BOB",
+    points: 12, status: "Reviewed", rabbitCount: 6, exhibitorCount: 3, source: "Fictional report page 2", ...patch };
+}
+
+test("age eligibility changes exactly on the 19th birthday and never uses school grade", () => {
+  assert.equal(B.ageOn("2007-11-07", "2026-11-06"), 18);
+  assert.equal(B.ageOn("2007-11-07", "2026-11-07"), 19);
+  assert.equal(B.ageEligibilityError([{ name: "Sample", division: "Youth", dob: "2007-11-07", grade: "12" }], "2026-11-06"), "");
+  assert.match(B.ageEligibilityError([{ name: "Sample", division: "Youth", dob: "2007-11-07", grade: "12" }], "2026-11-07"), /Adult/);
+  assert.match(B.ageEligibilityError([{ name: "Sample", division: "Youth" }], B.TODAY), /birthday/);
+  for (const date of ["2026-02-30", "tomorrow", "2027-01-01"]) assert.throws(() => B.ageOn(date, B.TODAY));
+});
+
+test("host and breed applications share a form model but never share approval, dues or rosters", () => {
+  const db = B.buildSeed(), key = db.showClubs[0].id;
+  B.saveHostSettings(db, key, { Individual: 20, Youth: 10, Family: 30, votingUrl: "" });
+  const before = structuredClone({ households: db.households, payments: db.payments, other: db.showClubs[1].members });
+  const breed = B.submitMembership(db, application(db), B.TODAY);
+  const host = B.submitMembership(db, application(db, key), B.TODAY);
+  assert.equal(B.clubApplications(db, key).length, 1);
+  assert.equal(B.clubApplications(db, "breed").length, 1);
+  assert.throws(() => B.submitMembership(db, application(db, key), B.TODAY), /already/);
+  const snapshot = JSON.stringify(db);
+  assert.throws(() => B.reviewMembership(db, "breed", host.id, "Approved", receipt, B.TODAY), /belonging/);
+  assert.throws(() => B.reviewMembership(db, key, host.id, "Approved", { method: "No fee", ref: "none" }, B.TODAY), /full dues/);
+  assert.equal(JSON.stringify(db), snapshot);
+  B.reviewMembership(db, key, host.id, "Approved", receipt, B.TODAY);
+  assert.equal(host.expires, "2027-11-07");
+  assert.equal(breed.status, "Pending review");
+  assert.deepEqual(db.households, before.households);
+  assert.deepEqual(db.payments, before.payments);
+  assert.deepEqual(db.showClubs[1].members, before.other);
+  assert.equal(db.showClubs[0].members.filter((m) => m.householdId === "H1").length, 3);
+  assert.equal(db.clubPayments[0].clubKey, key);
+  assert.deepEqual(B.validateDatabase(JSON.parse(JSON.stringify(db))), db);
+});
+
+test("RRCA uses July-June terms, new-member rates after grace and explicit conduct consent", () => {
+  const db = B.buildSeed(), input = application(db);
+  for (const patch of [{ consent: false }, { people: [{ name: "Too old", division: "Youth", dob: "2000-01-01" }], plan: "Youth" }]) {
+    const before = JSON.stringify(db);
+    assert.throws(() => B.submitMembership(db, { ...input, ...patch }, B.TODAY));
+    assert.equal(JSON.stringify(db), before);
+  }
+  assert.equal(B.membershipExpiry("2026-06-30", 1), "2026-06-30");
+  assert.equal(B.membershipExpiry("2026-07-01", 1), "2027-06-30");
+  assert.equal(B.membershipExpiry(B.TODAY, 3), "2029-06-30");
+  assert.equal(B.membershipExpiry(B.TODAY, 1, "2027-06-30"), "2028-06-30");
+  db.households[0].expires = "2026-06-30";
+  assert.equal(B.applicationAmount(db, { ...input, date: "2026-07-30", action: "renew" }), 25);
+  assert.throws(() => B.applicationAmount(db, { ...input, date: "2026-07-31", action: "renew" }), /grace/);
+  const a = B.submitMembership(db, input, B.TODAY);
+  B.reviewMembership(db, "breed", a.id, "Approved", receipt, B.TODAY);
+  assert.equal(a.expires, "2027-06-30");
+  assert.equal(db.payments.at(-1).applicationId, a.id);
+  assert.equal(db.households[0].people[0].id, "H1-1");
+});
+
+test("approval retains linked exhibitors, and decline changes no memberships or payments", () => {
+  const db = samples.buildSampleSeed();
+  const a = B.submitMembership(db, { ...application(db), plan: "Individual", people: [db.households[0].people[0]] }, B.TODAY);
+  const before = JSON.stringify(db);
+  assert.throws(() => B.reviewMembership(db, "breed", a.id, "Approved", receipt, B.TODAY), /linked/);
+  assert.equal(JSON.stringify(db), before);
+  const households = structuredClone(db.households), payments = structuredClone(db.payments);
+  B.reviewMembership(db, "breed", a.id, "Declined", null, B.TODAY);
+  assert.equal(a.status, "Declined");
+  assert.deepEqual(db.households, households);
+  assert.deepEqual(db.payments, payments);
+});
+
+test("unconfigured host dues fail explicitly instead of using RRCA fees or zero", () => {
+  const db = B.buildSeed(), input = application(db, db.showClubs[0].id);
+  assert.throws(() => B.submitMembership(db, input, B.TODAY), /not set dues/);
+  assert.equal(db.applications.length, 0);
+});
+
+test("points include all four verified categories with private filters and separated running totals", () => {
+  const db = samples.buildSampleSeed();
+  assert.deepEqual(B.POINT_CATEGORIES, ["Sweepstakes", "Quality Points", "Rabbit of the Year", "Herdsman"]);
+  const rows = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", year: 2026 });
+  assert.ok(rows.every((r) => r.householdId === "H1"));
+  assert.deepEqual(rows.filter((r) => r.personId === "H1-1").map((r) => r.runningTotal), [32, 56, 98]);
+  assert.deepEqual(rows.filter((r) => r.personId === "H1-3").map((r) => r.runningTotal), [18, 39]);
+  const blue = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", variety: "Blue" });
+  assert.ok(blue.every((r) => r.variety === "Blue"));
+  assert.equal(blue.find((r) => r.personId === "H1-1").runningTotal, 24);
+  assert.equal(B.pointsLedger(db, { householdId: "H1", eventType: "Convention", category: "Herdsman" }).length, 1);
+  assert.equal(B.pointsLedger(db, { year: 2025 }).length, 0);
+});
+
+test("drafts never count; reviewed points enforce quality thresholds, source, sanction and membership", () => {
+  const db = B.buildSeed();
+  const row = B.savePointEntry(db, points(db, { status: "Draft" }));
+  assert.equal(B.pointsLedger(db).length, 0);
+  assert.equal(B.pointsLedger(db, { includeDrafts: true })[0].runningTotal, 0);
+  B.savePointEntry(db, points(db), row.id);
+  assert.equal(B.pointsLedger(db)[0].runningTotal, 12);
+  assert.throws(() => B.savePointEntry(db, points(db, { ear: "test-1" })), /already/);
+  for (const patch of [
+    { ear: "ANOTHER", category: "Quality Points", rabbitCount: 4 },
+    { ear: "ANOTHER", category: "Quality Points", exhibitorCount: 2 },
+    { ear: "ANOTHER", points: -1 }, { ear: "ANOTHER", source: "" }, { ear: "ANOTHER", sanctionNumber: "missing" },
+  ]) {
+    const before = JSON.stringify(db);
+    assert.throws(() => B.savePointEntry(db, points(db, patch)));
+    assert.equal(JSON.stringify(db), before);
+  }
+  db.households[0].expires = "2026-07-10";
+  assert.throws(() => B.savePointEntry(db, points(db, { ear: "NEW" })), /eligibility/);
+  assert.equal(B.validateDatabase(db).pointEntries.length, 1, "changing current membership must not invalidate historical reviewed records");
+});
+
+test("19-year-olds cannot enter Youth shows even when their old division still says Youth", () => {
+  const db = B.buildSeed(), e = db.showCatalog[0], h = db.households[0], p = h.people[2];
+  p.dob = "2007-12-12";
+  const input = { householdId: h.id, exhibitorId: p.id, email: h.email,
+    rabbits: [{ ear: "AGED", breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [e.shows.find((s) => s.type === "Youth").arba] }] };
+  assert.throws(() => B.submitRegistration(db, e.id, input, B.TODAY), /younger than 19/);
+  input.rabbits[0].shows = [e.shows[0].arba];
+  assert.equal(B.submitRegistration(db, e.id, input, B.TODAY).status, "Pending review");
+});
+
+test("judge contacts, judging dates and voting settings are scoped and survive backup", () => {
+  const db = B.buildSeed(), c = db.showClubs[0], other = db.showClubs[1];
+  const j = B.saveHostContact(db, c.id, "judges", { name: "Demo Judge", email: "judge@example.com", phone: "555-0123", bio: "Short sample bio." });
+  assert.equal(other.judges.length, 0);
+  assert.throws(() => B.saveHostContact(db, other.id, "judges", j, j.id), /does not belong/);
+  B.addJudgingDate(db, c.id, { judgeId: j.id, date: B.TODAY, show: "Demo show" });
+  assert.throws(() => B.addJudgingDate(db, other.id, { judgeId: j.id, date: B.TODAY, show: "Wrong club" }), /this club/);
+  assert.throws(() => B.addJudgingDate(db, c.id, { judgeId: j.id, date: B.TODAY, show: "Demo show" }), /already/);
+  assert.throws(() => B.saveHostSettings(db, c.id, { Individual: 20, Youth: 10, Family: 30, votingUrl: "javascript:alert(1)" }), /HTTPS/);
+  B.saveHostSettings(db, c.id, { Individual: 20, Youth: 10, Family: 30, votingUrl: "https://example.com/ballot" });
+  assert.deepEqual(B.validateDatabase(JSON.parse(JSON.stringify(db))), db);
+  assert.throws(() => B.resetDemoRecords(db), /reset is disabled/);
+});
+
+test("entry receipts are host-scoped, survive backup and do not change sanction payments", () => {
+  const db = samples.buildSampleSeed(), r = db.registrations[0], payments = structuredClone(db.payments);
+  assert.throws(() => B.recordEntryPayment(db, "other", r.id, { amount: 10, ...receipt }, B.TODAY), /belonging/);
+  B.recordEntryPayment(db, r.showClubId, r.id, { amount: 10, ...receipt }, B.TODAY);
+  assert.throws(() => B.recordEntryPayment(db, r.showClubId, r.id, { amount: 10, ...receipt }, B.TODAY), /already/);
+  assert.deepEqual(db.payments, payments);
+  assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).registrations[0].entryPayment.amount, 10);
+  const bad = structuredClone(db);
+  bad.registrations[0].entryPayment.amount = -1;
+  assert.throws(() => B.validateDatabase(bad), /entry payment/);
+});
+
+test("malformed portal records and duplicate points are rejected without changing legacy arrays", () => {
+  const db = samples.buildSampleSeed();
+  for (const patch of [{ clubPayments: {} }, { pointEntries: null }, { applications: [{ id: "J-bad", clubKey: "unknown", people: [], amount: 1, status: "Pending review" }] }]) {
+    assert.throws(() => B.validateDatabase({ ...structuredClone(db), ...patch }));
+  }
+  const duplicate = structuredClone(db);
+  duplicate.pointEntries.push({ ...duplicate.pointEntries[0], id: "DIFFERENT-ID" });
+  assert.throws(() => B.validateDatabase(duplicate), /Duplicate rabbit/);
+  const legacy = B.buildSeed();
+  legacy.applications.push({ id: "OLD", people: [{ name: "Old demo" }], status: "Pending review" });
+  assert.equal(B.validateDatabase(legacy).applications[0].amount, undefined);
+  assert.throws(() => B.reviewMembership(legacy, "breed", "OLD", "Approved", receipt, B.TODAY));
+});
+
+function browser() {
+  const elements = new Map();
+  const element = (selector) => {
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} } });
+    return elements.get(selector);
+  };
+  const context = {
+    BCH: { ...B, ...integrity, ...samples }, URLSearchParams, URL,
+    FormData: class { constructor(form) { return form.values; } },
+    location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, scrollTo() {}, setTimeout() {}, clearTimeout() {},
+  };
+  context.window = context;
+  vm.createContext(context);
+  for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal"]) {
+    vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
+  }
+  return Object.assign(context.App, { testLocation: context.location });
+}
+
+test("member pages do not show other households, and club reviews never include another club's applicant", () => {
+  const App = browser(), db = App.db, c = db.showClubs[0];
+  const host = B.submitMembership(db, { ...application(db, c.id), email: "host-only@example.com" }, B.TODAY);
+  const breed = B.submitMembership(db, { ...application(db), email: "breed-only@example.com" }, B.TODAY);
+  assert.ok(!App.views.reviewapplications().html.includes(host.email));
+  assert.ok(App.views.reviewapplications().html.includes(breed.email));
+  App.ui.showClubId = c.id;
+  assert.ok(App.views.showapplications().html.includes(host.email));
+  assert.ok(!App.views.showapplications().html.includes(breed.email));
+  assert.ok(!App.views.memberships().html.includes("casey@example.com"));
+  assert.ok(!App.views.points().html.includes("Ellis Hartwell"));
+  assert.ok(App.views.clubpoints().html.includes("Ellis Hartwell"));
+  assert.ok(App.views.mysanctions().html.includes("RHYOA0951"));
+  assert.ok(!App.views.home().html.includes("Gideon Marsh"));
+});
+
+test("member overview highlights breed and host membership summaries", () => {
+  const App = browser(), club = App.db.showClubs[0];
+  club.members.push({ householdId: "H1", expires: "2027-11-07" });
+  const html = App.views.me().html;
+  assert.match(html, /class="membership-summary">RRCA/);
+  assert.ok(html.includes(`<p class="membership-summary">${App.esc(club.name)} · 2027-11-07</p>`));
+});
+
+test("all portal routes render, links are wired, and host sanctions omit exhibitor payment status", () => {
+  const App = browser();
+  for (const route of ["welcome", "me", "memberships", "mysanctions", "points", "results", "clubpoints", "pointentry",
+    "sanctionhistory", "showmembers", "hostcontacts", "judgehistory", "hostsettings", "showhistory", "registershows", "showentries"]) {
+    assert.match(App.views[route]().html, /<h1>/, route);
+  }
+  const html = App.views.showadmin().html;
+  assert.equal(App.views.clubpoints().admin, true);
+  assert.equal(App.views.reviewapplications().admin, true);
+  assert.ok(!html.includes("Breed club / payment"));
+  assert.ok(!html.includes("Payment pending"));
+  assert.ok(!html.includes("Paid, issued"));
+  assert.match(App.views.welcome().html, /Join your club here/);
+  const index = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.match(index, /js\/portal\.js/);
+});
+
+test("encoded category links render the requested category through the real router", () => {
+  const App = browser();
+  App.demoSessions.member = true;
+  for (const category of ["Quality Points", "Rabbit of the Year"]) {
+    App.testLocation.hash = "#points/" + encodeURIComponent(category);
+    App.render();
+    assert.equal(App.ui.memberPoints.category, category);
+    assert.match(App.$("#app").innerHTML, new RegExp(`<option value="${category}" selected>`));
+  }
+  App.testLocation.hash = "#points/%ZZ";
+  App.render();
+  assert.match(App.$("#app").innerHTML, /Invalid page address/);
+});
+
+test("demos have separate navigation and service pricing is hidden", () => {
+  const App = browser(), welcome = App.views.welcome().html;
+  for (const role of ["show", "breed", "member"]) assert.match(welcome, new RegExp(`data-go="signin/${role}"`));
+  assert.doesNotMatch(welcome, /data-go="pricing"/);
+  App.demoSessions.show = true;
+  App.testLocation.hash = "#showadmin";
+  App.render();
+  assert.match(App.$("#workspace-switcher").innerHTML, /Landing page \/ choose a demo/);
+  assert.doesNotMatch(App.$("#workspace-switcher").innerHTML, /signin\/|pricing/i);
+  App.testLocation.hash = "#pricing";
+  App.render();
+  assert.equal(App.testLocation.hash, "welcome");
+});
+
+test("score entry saves reviewed points and retains older unreviewed records until reviewed", () => {
+  const App = browser(), db = App.db;
+  const legacy = B.savePointEntry(db, points(db, { ear: "LEGACY-1", status: "Draft" }));
+  assert.match(App.views.clubpoints().html, /Needs review \(not included\)/);
+  assert.doesNotMatch(App.views.points().html, /LEGACY-1/);
+  assert.doesNotMatch(App.views.pointentry(legacy.id).html, /Draft|name="status"/);
+  assert.equal(db.pointEntries.find((r) => r.id === legacy.id).status, "Draft");
+  const form = { dataset: { id: legacy.id }, values: Object.entries(points(db, { ear: "LEGACY-1", status: "Draft" })) };
+  App.actions.savePoints(form);
+  assert.equal(db.pointEntries.find((r) => r.id === legacy.id).status, "Reviewed");
+  assert.ok(B.pointsLedger(db).some((r) => r.id === legacy.id));
+});
+
+test("entry details include compact rabbit summaries as well as the desktop table", () => {
+  const App = browser(), registration = App.db.registrations[0];
+  App.ui.showClubId = registration.showClubId;
+  const html = App.views.showentries().html;
+  assert.match(html, /class="entry-rabbit-cards"/);
+  assert.ok(html.includes(`Ear # ${registration.rabbits[0].ear}`));
+  assert.ok(html.includes(registration.rabbits[0].breed));
+  assert.match(html, /<th>Shows entered<\/th>/);
+  assert.match(html, /Save review/);
+});
+
+test("demo limitations are visible in the shared bar and highlighted on relevant pages", () => {
+  const App = browser();
+  const index = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.match(index, /class="demo-reminder"/);
+  assert.match(index, /Sign-in is not secure; no payments or automatic emails/);
+  for (const route of ["signin", "showadmin", "showentries", "registershows", "memberships", "reviewapplications", "host", "join"]) {
+    assert.match(App.views[route]().html, /class="[^"]*demo-instruction/, route);
+  }
+});
+
+test("each available demo page renders a highlighted, page-specific guide", () => {
+  const App = browser();
+  App.demoSessions = { show: true, breed: true, member: true };
+  const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
+  assert.ok(openShow);
+  for (const name of Object.keys(App.views).filter((route) => route !== "pricing")) {
+    const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
+    App.testLocation.hash = "#" + name + arg;
+    App.render();
+    assert.match(App.$("#app").innerHTML, /class="demo-instruction demo-guide"/, name);
+  }
+  App.testLocation.hash = "#showmembers";
+  App.render();
+  assert.match(App.$("#app").innerHTML, /Choose a host club, search its members, or open Review applications/);
+  App.testLocation.hash = "#pointentry/missing";
+  App.render();
+  assert.doesNotMatch(App.$("#app").innerHTML, /class="demo-instruction demo-guide"/);
+});

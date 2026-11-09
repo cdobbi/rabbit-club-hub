@@ -6,7 +6,15 @@
   const club = () => App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0];
   const eventLabel = (e) => `${e.club} · ${App.fmt(e.date)} · ${e.city}, ${e.state}`;
   const errorView = (message, workspace = "member") => ({ workspace, area: workspace === "show" ? "showentries" : "registershows", title: "Show registration", html: `<div class="err" role="alert">${esc(message)}</div><a href="#registershows" data-go="registershows">Find participating shows</a>` });
-  const details = (r) => `<div class="entry-rabbits">${r.rabbits.map((rabbit) => `<p><b>${esc(rabbit.ear)}</b> · ${esc(rabbit.breed)} · ${esc(rabbit.variety)} · ${esc(rabbit.sex)} · ${esc(rabbit.className)}<br><small>${rabbit.shows.map((number) => { const show = App.db.showCatalog.find((e) => e.id === r.catalogId)?.shows.find((s) => s.arba === number); return `${esc(show?.name || number)} (${esc(number)})`; }).join(" · ")}</small></p>`).join("")}</div>`;
+  const details = (r) => {
+    const showNames = (rabbit) => rabbit.shows.map((number) => {
+      const show = App.db.showCatalog.find((e) => e.id === r.catalogId)?.shows.find((s) => s.arba === number);
+      return `${esc(show?.name || number)} (${esc(number)})`;
+    });
+    return `<div class="entry-rabbits"><table><thead><tr><th>Ear #</th><th>Breed</th><th>Variety</th><th>Sex / class</th><th>Shows entered</th></tr></thead><tbody>${r.rabbits.map((rabbit) => `<tr><td class="mono">${esc(rabbit.ear)}</td><td>${esc(rabbit.breed)}</td><td>${esc(rabbit.variety)}</td><td>${esc(rabbit.sex)} · ${esc(rabbit.className)}</td><td>${showNames(rabbit).join("<br>")}</td></tr>`).join("")}</tbody></table>
+<div class="entry-rabbit-cards">${r.rabbits.map((rabbit) => `<div class="entry-rabbit-card"><strong>Ear # ${esc(rabbit.ear)}</strong><span>${esc(rabbit.breed)} · ${esc(rabbit.variety)} · ${esc(rabbit.sex)} · ${esc(rabbit.className)}</span><small>Shows: ${showNames(rabbit).join(", ")}</small></div>`).join("")}</div></div>`;
+  };
+  const payment = (r) => r.entryPayment ? `${App.money(r.entryPayment.amount)} received · ${esc(r.entryPayment.method)}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded";
 
   App.entryShowList = () => {
     const events = B.openEntryEvents(App.db, App.today());
@@ -23,12 +31,13 @@
     const rows = App.db.registrations.filter((r) => r.householdId === householdId).slice().reverse();
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
 <p class="sub">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit a demo entry.</p>
-<div class="note">Fictional shows and local demo registrations only. No fees collected, entries emailed or real-show acceptance. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
+${App.memberNav("registershows")}
+<div class="demo-instruction">Fictional shows and local demo registrations only. No fees collected, entries emailed or real-show acceptance. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
 <section class="card"><h2>Participating host club shows</h2>${App.entryShowList()}</section>
-<section class="card office-lists"><h2>My household's registrations</h2>${rows.map((r) => {
+<h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
-      return `<details><summary>${esc(r.exhibitor)} · ${esc(e ? eventLabel(e) : r.catalogId)} · ${esc(r.status)}</summary><small>${esc(r.id)} · ${r.status === "Reviewed (demo)" ? "Reviewed locally, not accepted into a real show." : "No payment or real-show confirmation."}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="sub">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details>`;
-    }).join("") || '<p class="sub">No rabbit registrations submitted yet.</p>'}</section>` };
+      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(r.status)}</td><td>${payment(r)}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)} · Reviewed locally, not accepted into a real show.</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="sub">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
+    }).join("") || '<tr><td colspan="6">No rabbit registrations submitted yet.</td></tr>'}</tbody></table></section>` };
   };
   V.registershow = (id) => {
     try {
@@ -37,7 +46,7 @@
       if (!h?.people.length) throw new Error("Your demo household needs an exhibitor before entering a show.");
       const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
       return { workspace: "member", area: "registershows", title: "Rabbit registration", html: `<h1>Enter rabbits</h1><p class="sub">${esc(eventLabel(event))}</p>
-<p class="note">Local submission for secretary review only. Entry fees, deadlines, breed eligibility and official class rules are not configured. Confirm those with the show secretary; no real-show acceptance or payment occurs here.</p>
+<p class="demo-instruction">Local submission for secretary review only. Entry fees, deadlines, breed eligibility and official class rules are not configured. Confirm those with the show secretary; no real-show acceptance or payment occurs here.</p>
 ${draft.error ? `<div class="err" role="alert">${esc(draft.error)}</div>` : ""}
 <form id="rabbit-entry-form" onsubmit="event.preventDefault();App.actions.submitEntry()">
 <div class="card grid g11"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>
@@ -88,9 +97,19 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
     const rows = App.db.registrations.filter((r) => r.showClubId === c.id);
     return { workspace: "show", area: "showentries", title: "Exhibitor entries", html: `<h1>Exhibitor entries</h1>
 <div class="toolbar"><label for="entry-club">Host club</label><select id="entry-club" onchange="App.ui.showClubId=this.value;App.render()">${App.db.showClubs.map((item) => `<option value="${esc(item.id)}" ${item.id === c.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select><a href="#showadmin" data-go="showadmin">Open / close demo entries</a></div>
-<p class="note">Local registrations for this host club only. Reviewing is not real-show acceptance, payment verification or class/eligibility validation. No emails or judging reports are generated.</p>
-<section class="card office-lists">${rows.map((r) => `<details><summary>${esc(r.exhibitor)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.date)} · ${esc(r.status)}</summary><p>${esc(r.id)} · ${esc(r.email)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.city)}</p>${details(r)}<p class="office-text">${esc(r.reviewNote)}</p>
-${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""}>Reviewed (demo)</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</details>`).join("") || '<p class="sub">No exhibitor registrations received for this club yet.</p>'}</section>` };
+<p class="demo-instruction">Local registrations for this host club only. Reviewing is not real-show acceptance or class/eligibility validation. Payment records are manual receipts, not transactions. No emails or judging reports are generated.</p>
+<div class="toolbar"><input type="search" aria-label="Search exhibitor entries" placeholder="Search exhibitor, ear number or status..." oninput="App.filterRows('#host-entry-rows',this.value)"></div>
+<section class="card scroll sheet"><table><thead><tr><th>Exhibitor / contact</th><th>Show date</th><th>Ear #</th><th>Review</th><th>Entry payment</th><th>Rabbits / actions</th></tr></thead><tbody id="host-entry-rows">${rows.map((r) => `<tr><td>${esc(r.exhibitor)}<br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.date)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(r.status)}</td><td>${payment(r)}${!r.entryPayment && r.status !== "Withdrawn" ? `<details><summary>Record received payment</summary><form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.recordEntryPayment(this)"><label>Received amount (USD)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Method<select name="method"><option>Cash</option><option>Check</option><option>PayPal</option></select></label><label>Reference<input name="ref" maxlength="200" required></label><button class="btn sm" type="submit">Record receipt</button></form></details>` : ""}</td><td><details><summary>Rabbits / review</summary><p>${esc(r.id)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.city)}</p>${details(r)}<p class="office-text">${esc(r.reviewNote)}</p>
+${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""}>Reviewed (demo)</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</details></td></tr>`).join("") || '<tr><td colspan="6">No exhibitor registrations received for this club yet.</td></tr>'}</tbody></table></section>` };
+  };
+  App.actions.recordEntryPayment = (form) => {
+    try {
+      const f = Object.fromEntries(new FormData(form));
+      const row = B.recordEntryPayment(App.db, club().id, form.dataset.id, { amount: Number(f.amount), method: f.method, ref: f.ref }, App.today());
+      App.audit("Host entry receipt recorded", `${row.id} · ${App.money(row.entryPayment.amount)}`);
+      App.toast("Receipt recorded for this entry. No transaction processed.");
+      App.render();
+    } catch (error) { App.toast(error.message); }
   };
   App.actions.reviewEntry = (form) => {
     try {

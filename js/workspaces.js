@@ -5,19 +5,19 @@
   const db = () => App.db;
   const showView = (area, html, title) => ({ workspace: "show", admin: false, area, html, title });
   const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
-  const clubPicker = () => `<div class="toolbar"><label for="show-club">Demo host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small>Fictional rosters; not verified ARBA charter records.</small></div>`;
+  const clubPicker = () => `<div class="toolbar"><label for="show-club">Demo host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small class="demo-instruction">Fictional rosters; not verified ARBA charter records.</small></div>`;
 
   V.welcome = () => ({ workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="sub">One place for clubs, shows and memberships.</p>
+${App.clubChooser()}
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
-<p class="sub welcome-hint">You can switch workspaces at any time.</p>
-<div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample demo</a><a href="#pricing" data-go="pricing">Pricing</a></div>
-<details><summary style="font-size:12px;color:var(--muted);cursor:pointer">About this demo</summary><p class="sub" style="font-size:12px">Workspaces are previews, not secure logins. No payments or emails are sent. Product names are provisional.</p></details>` });
+<div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample demo</a></div>
+<details><summary style="font-size:12px;color:var(--muted);cursor:pointer">About this demo</summary><p class="demo-instruction">Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p></details>` });
 
   V.pricing = () => {
     const p = B.SERVICE_PRICING;
@@ -38,21 +38,23 @@
     const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
     const published = db().showCatalog.filter((e) => e.club === c.name);
     return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
-<div class="note">Publish the ARBA numbers once. Members select the show; the breed secretary confirms payment and adds the breed prefix. You see the issued numbers here—no extra copying back through the exhibitor.</div>
+<div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
+<p class="showadmin-links"><a href="mailto:${esc(db().club.secretary.email)}">Email ${esc(db().club.abbr)} breed-club secretary</a> · <a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
-<div class="card scroll sheet"><table><thead><tr><th>Show</th><th>ARBA # → breed #</th><th>Breed club / payment</th><th>Report handoff</th></tr></thead><tbody>
-${events.map((e) => {
+<div class="card scroll sheet" tabindex="0" aria-label="Sanctions"><table><thead><tr><th>Date / location</th><th>Show</th><th>Division</th><th>ARBA #</th><th>Breed sanction #</th><th>Breed club</th><th>Report handoff</th></tr></thead><tbody>
+${events.flatMap((e) => {
       const sanctions = db().sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
-      return `<tr><td><b>${App.fmt(e.date)}</b><br>${esc(e.city)}, ${esc(e.state)}<br><small>Requested by ${esc(e.requestedBy)}</small></td>
-<td>${e.shows.map((s) => { const issued = sanctions.find((n) => n.arba === s.arba); return `<div><small>${esc(s.name)} · ${esc(s.type)}</small><br><span class="mono">${esc(s.arba)} → ${issued ? esc(issued.number) : "Awaiting approval"}</span></div>`; }).join("")}</td>
-<td><b>${esc(db().club.abbr)} · Rhinelander</b><br><span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? "Paid" : "Payment pending"}</span><br><small>${e.status === "sanctioned" ? "Issued by breed club" : "Breed approval pending"}</small></td>
-<td>${e.report === "processed" ? '<span class="chip ok">Processed by breed club</span>' : e.reportDelivery ? `<span class="chip info">Demo handoff recorded</span><br><small>${esc(e.reportDelivery.filename)} · ${App.fmtShort(e.reportDelivery.on)}<br>Awaiting breed-club processing</small>` : eligible ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send report to ${esc(db().club.abbr)} (demo)</button>` : `<small>${e.date > App.today() ? "After the show" : "Paid, issued sanction required"}</small>`}</td></tr>`;
-    }).join("") || '<tr><td colspan="4">No breed-sanction requests for this host club yet.</td></tr>'}
+      return e.shows.map((s, i) => {
+        const issued = sanctions.find((n) => n.arba === s.arba);
+        return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(db().club.abbr)}</td>
+<td>${e.report === "processed" ? "Processed by breed club" : e.reportDelivery ? `Handoff recorded<br><small>${esc(e.reportDelivery.filename)} · ${App.fmtShort(e.reportDelivery.on)}<br>Awaiting review</small>` : eligible ? i === 0 ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send to ${esc(db().club.abbr)} (demo)</button>` : "Send report from first show" : `<small>${e.date > App.today() ? "After the show" : "Awaiting issued sanction"}</small>`}</td></tr>`;
+      });
+    }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
-<p class="sub" style="margin-top:8px;font-size:13px">Only this demo's connected breed club (RRCA) is shown. The send button records a handoff and filename in the shared record; file contents are not uploaded, stored or emailed. It does not calculate points.</p>
+<p class="demo-instruction">Demo handoff records the filename only; report files are not sent or stored.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
-<div class="tile-grid">${published.map((e) => `<article class="card tile"><span class="chip">${App.fmt(e.date)}</span><h2>${esc(e.city)}, ${esc(e.state)}</h2>${e.shows.map((s) => `<p>${esc(s.name)} · <span class="mono">${esc(s.arba)}</span></p>`).join("")}<small>Find this show in MemberClubHub's sanction search.</small><p>Rabbit entries: ${e.entriesOpen && e.date >= App.today() ? "Open (demo)" : "Closed"}</p><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close demo entries" : "Open demo entries"}</button></article>`).join("") || '<p class="sub">No shows published yet.</p>'}</div>`, "My shows");
+<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open (demo)" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
   App.actions.handoffReport = (el) => {
     const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
@@ -64,14 +66,6 @@ ${events.map((e) => {
     } catch (e) {
       App.toast(e.message);
     }
-  };
-  V.showmembers = () => {
-    const c = currentClub();
-    if (!c) return showView("showmembers", "<h1>No host clubs on file</h1>", "Club members");
-    return showView("showmembers", `<h1>${esc(c.name)} members</h1><p class="sub">This host club's roster only—not RRCA's breed-club membership list.</p>${clubPicker()}
-<div class="toolbar"><input aria-label="Search host club members" placeholder="Search name, email or role…" oninput="App.filterRows('#show-member-rows',this.value)"></div>
-<div class="card scroll sheet"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Expires</th></tr></thead><tbody id="show-member-rows">${c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.role)}</td><td>${App.fmt(m.expires)}</td></tr>`).join("") || '<tr><td colspan="4">No members on file for this club.</td></tr>'}</tbody></table></div>
-<p class="sub" style="margin-top:8px">Fictional sample roster. Import, membership editing and real access permissions for host clubs are not implemented.</p>`, "Club members");
   };
 
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>

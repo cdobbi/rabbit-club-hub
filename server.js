@@ -18,7 +18,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "storage"].map((name) =>
+  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");

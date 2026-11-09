@@ -74,7 +74,7 @@ test("hosted previews default to isolated sample data without contacting a data 
 
 test("the entry page loads the hosted-preview scripts using fresh asset URLs", () => {
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
-  assert.match(html, /src="js\/core\.js\?v=host-brand-2"/);
+  assert.match(html, /src="js\/core\.js\?v=demo-login-1"/);
   assert.match(html, /src="js\/storage\.js\?v=hosted-preview-1"/);
 });
 
@@ -104,6 +104,9 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     const preview = App.views.signin(workspace);
     assert.equal(preview.workspace, workspace);
     assert.equal(preview.signin, true);
+    assert.match(preview.html, /Demo login/);
+    assert.match(preview.html, /Example email/);
+    assert.match(preview.html, /id="signin-email" type="email" required value="[^"]+@[^"]+"/);
     assert.match(preview.html, /Continue to demo/);
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
     assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));

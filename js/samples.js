@@ -6,6 +6,43 @@
     { name: "Taylor Example", rabbitry: "Example Meadow Rabbits", city: "Example Town", state: "WY", email: "meadow@example.com", phone: "" },
     { name: "Alex Demo", rabbitry: "Demo Valley Rabbitry", city: "Demo City", state: "OH", email: "valley@example.com", phone: "" },
   ];
+  function populateClubSamples(db) {
+    if (db.portalSampleVersion === 1) return db;
+    for (const c of db.showClubs) {
+      if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
+    }
+    const c = db.showClubs.find((r) => r.id === db.showCatalog[0].showClubId);
+    if (c && !c.judges.length) {
+      const judge = B.saveHostContact(db, c.id, "judges", { name: "Taylor Sample", email: "judge@example.com", phone: "555-0120", bio: "Fictional judge. Full-arch breed experience; enjoys teaching new exhibitors." });
+      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-03-14", show: "Spring sample show" });
+      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-12-12", show: "Winter sample show" });
+      for (const [name, role] of [["Morgan Example", "President"], ["Casey Sample", "Vice President"], ["Riley Example", "Director"]]) {
+        B.saveHostContact(db, c.id, "officers", { name, email: role.toLowerCase().replace(/ /g, "") + "@example.com", phone: "555-0121", bio: role + " (fictional sample)" });
+      }
+    }
+    if (!db.pointEntries.length) {
+      const examples = [
+        ["H1", "H1-1", "RHYOA0951", "AV-21", "Black", 32, "Show"],
+        ["H1", "H1-1", "RHXOA2201", "AV-09", "Blue", 24, "Nationals"],
+        ["H1", "H1-1", "RHZOA0311", "AV-21", "Black", 42, "Convention"],
+        ["H1", "H1-3", "RHYYA0952", "LA-12", "Black", 18, "Show"],
+        ["H1", "H1-3", "RHYYA1031", "LA-15", "Blue", 21, "Nationals"],
+        ["H2", "H2-1", "RHXOA2203", "EH-10", "Black", 36, "Show"],
+      ];
+      for (const [householdId, personId, number, ear, variety, points, eventType] of examples) {
+        const s = db.sanctions.find((r) => r.number === number);
+        const e = s && db.events.find((r) => r.id === s.eventId);
+        if (!e) throw new Error("Sample ledger requires its linked issued sanction.");
+        for (const category of B.POINT_CATEGORIES) {
+          B.savePointEntry(db, { householdId, personId, sanctionNumber: number, date: e.date, division: s.type,
+            ear, variety, category, eventType, points: category === "Sweepstakes" ? points : category === "Quality Points" ? 2 : category === "Rabbit of the Year" ? 12 : 1,
+            award: "BOB", status: "Reviewed", rabbitCount: 8, exhibitorCount: 4, source: "Fictional ledger example; not an official calculation" });
+        }
+      }
+    }
+    db.portalSampleVersion = 1;
+    return db;
+  }
   function buildSampleSeed() {
     const db = B.buildSeed(), h = db.households[0];
     db.applications = [
@@ -17,12 +54,12 @@
       B.submitRegistration(db, e.id, { householdId: h.id, exhibitorId: person.id, email: h.email,
         rabbits: [{ ear: "DEMO-" + e.id, breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [e.shows[0].arba] }] }, B.TODAY);
     }
-    return B.validateDatabase(db);
+    return B.validateDatabase(populateClubSamples(db));
   }
   function sampleUI(App, name, arg) {
     const h = App.db.households[0], event = App.db.showCatalog[0];
     if (!App.ui.showClubId) App.ui.showClubId = event.showClubId;
-    if (name === "join" && !App.ui.join.people[0].name) Object.assign(App.ui.join, {
+    if (name === "join" && App.ui.join.clubKey === "breed" && !App.ui.join.people[0].name) Object.assign(App.ui.join, {
       plan: "Family", people: h.people.map(({ name, division, dob }) => ({ name, division, dob })),
       email: h.email, phone: h.phone, address: h.address, state: h.state, country: "USA", rabbitry: "Demo Rabbitry",
     });
@@ -46,7 +83,7 @@
       App.ui.entryDraft.rabbits = [{ ear: "DEMO-NEW", breed: "Rhinelander", variety: "Blue", sex: "Buck", className: "Senior", shows: [e.shows[0].arba] }];
     }
   }
-  const api = { buildSampleSeed, sampleUI, SAMPLE_BREEDERS: breeders };
+  const api = { buildSampleSeed, populateClubSamples, sampleUI, SAMPLE_BREEDERS: breeders };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
