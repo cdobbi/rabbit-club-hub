@@ -8,10 +8,6 @@
   const clubPicker = () => `<div class="toolbar"><label for="show-club">Host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small class="demo-instruction">Fictional rosters; not verified ARBA charter records.</small></div>`;
 
   V.welcome = () => {
-    const d = db(), t = B.TODAY, rows = B.pointsLedger(d, { year: String(d.club.pointsYear) });
-    const exhibitors = new Set(rows.map((r) => r.personId)).size, shows = new Set(rows.map((r) => r.sanctionNumber)).size;
-    const waiting = d.events.filter((e) => e.status === "sanctioned" && e.date < t && e.report !== "processed").length;
-    const snapshot = exhibitors ? `<a class="snapshot" href="#standings" data-go="standings"><span><b>${exhibitors}</b> exhibitors ranked</span><span><b>${shows}</b> shows reported</span><span><b>${waiting}</b> reports waiting</span><span class="go">See live standings →</span></a>` : "";
     return { workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="sub">Standings, entries, sanctions and payments. Enter it once.</p>
@@ -20,7 +16,6 @@
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
-${snapshot}
 <div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample data</a></div>
 <p class="demo-instruction">Pick the workspace that matches your role. Use sample or fictional details only. Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p>` };
   };

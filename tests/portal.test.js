@@ -294,6 +294,7 @@ test("demos have separate navigation and service pricing is hidden", () => {
   const App = browser(), welcome = App.views.welcome().html;
   for (const role of ["show", "breed", "member"]) assert.match(welcome, new RegExp(`data-go="signin/${role}"`));
   assert.doesNotMatch(welcome, /data-go="pricing"/);
+  assert.doesNotMatch(welcome, /exhibitors ranked|shows reported|reports waiting|See live standings/);
   App.demoSessions.show = true;
   App.testLocation.hash = "#showadmin";
   App.render();

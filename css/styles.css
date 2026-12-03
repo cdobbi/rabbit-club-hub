@@ -327,8 +327,6 @@ body[data-workspace=entry] main h1{color:#fff;font-size:38px}
 body[data-workspace=entry] .sub{color:rgba(237,243,250,.8)}
 body[data-workspace=entry] .help-btn{border-color:var(--gold);background:rgba(255,255,255,.1)}
 body[data-workspace=entry] .welcome-tools a{color:#d5e4f2}
-body[data-workspace=entry] .snapshot{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#edf3fa;backdrop-filter:blur(6px)}
-body[data-workspace=entry] .snapshot b{color:#fff}body[data-workspace=entry] .snapshot .go{color:var(--gold)}
 .card{border-radius:var(--radius);box-shadow:0 10px 30px rgba(18,47,48,.07)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid rgba(217,164,65,.6);outline-offset:2px}
 /* Step-by-step cards */
@@ -393,11 +391,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .result-card{margin-bottom:12px}.result-card h3{margin:0}.result-card small{color:var(--muted)}
 .result-show{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
 .result-show ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
-.snapshot{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin:16px 0 4px;padding:12px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:14px;transition:box-shadow .18s ease}
-.snapshot b{font-size:20px;color:var(--ink);margin-right:4px}.snapshot .go{margin-left:auto;font-weight:700;color:var(--brand)}
-.snapshot:hover{text-decoration:none;box-shadow:0 8px 20px #00000014}
 .optional{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.optional h2{font-size:15px}
 .pay-info{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .pay-btn{white-space:nowrap}
 .pay-line{font-size:13px;margin:10px 0 0;color:var(--muted)}.pay-line a{font-weight:600}
-@media(max-width:760px){.podium{gap:8px}.pod{padding:10px}.pod b{font-size:14px}.pod strong{font-size:22px}.standings-bar .count,.snapshot .go{margin-left:0}}
+@media(max-width:760px){.podium{gap:8px}.pod{padding:10px}.pod b{font-size:14px}.pod strong{font-size:22px}.standings-bar .count{margin-left:0}}
