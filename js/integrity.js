@@ -48,7 +48,8 @@
     add("fees-reconcile", "Sanction fees reconcile with sanction payments", Math.abs(feeTotal - paidTotal) > 0.001 ? "fail" : "ok",
       "Fees " + money(feeTotal) + " · payments " + money(paidTotal) + (pendingTotal ? " · " + money(pendingTotal) + " received for requests not yet approved" : ""));
 
-    const badLinks = db.payments.filter((p) => (p.householdId && !households.has(p.householdId)) || (p.eventId && !events.has(p.eventId)) || (!p.householdId && !p.eventId))
+    const applicationIds = new Set((db.applications || []).map((a) => a.id));
+    const badLinks = db.payments.filter((p) => (p.householdId && !households.has(p.householdId)) || (p.eventId && !events.has(p.eventId)) || (p.applicationId && !applicationIds.has(p.applicationId)) || (!p.householdId && !p.eventId && !p.applicationId))
       .map((p) => p.id + " " + money(p.amount) + " " + (p.ref || ""));
     add("payment-links", "Every payment is linked to a member or a show", badLinks.length ? "fail" : "ok",
       badLinks.length ? badLinks.length + " payment(s) not linked to anything" : db.payments.length + " payments, all linked", badLinks);

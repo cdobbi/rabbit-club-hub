@@ -2,6 +2,8 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const TODAY = "2026-11-07";
+  const PAYMENT_METHODS = ["PayPal", "Venmo", "Zelle", "Check", "Card (demo)"];
+  const DEFAULT_PAY_LINKS = { PayPal: "https://www.paypal.com/", Venmo: "https://venmo.com/", Zelle: "https://www.zellepay.com/" };
   const SERVICE_PRICING = { breedPercent: 12.5, breedStandardPercent: 20, breedIntroYears: 1, showEvent: 49, showStandardEvent: 110, showIntroYears: 3, launchInMonths: 6, member: 0, currency: "USD", status: "Introductory production pricing" };
   function breedServiceFee(amount) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative fee amount.");
@@ -59,6 +61,33 @@
     officeScope(db, key);
     return db.applications.filter((a) => (a.clubKey || "breed") === key && (!householdId || a.householdId === householdId));
   }
+  function findMembershipMatches(db, key, lookup) {
+    officeScope(db, key);
+    const normalize = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+    const name = normalize(lookup.name), email = normalize(lookup.email), number = normalize(lookup.number);
+    const phone = String(lookup.phone || "").replace(/\D/g, "");
+    if (!name || (name.split(" ").length < 2 && !email && !number && phone.length < 7)) return [];
+    if (lookup.phone && phone.length < 7) return [];
+    const fullName = name.includes(" ");
+    const club = key === "breed" ? null : db.showClubs.find((c) => c.id === key);
+    const matches = [];
+    for (const h of db.households) {
+      if (key === "breed" && !h.active && !h.expires) continue;
+      const roster = club ? club.members.filter((m) => m.householdId === h.id) : [];
+      if (club && !roster.length) continue;
+      for (const person of h.people) {
+        const personName = normalize(person.name);
+        if (fullName ? personName !== name : personName.split(" ")[0] !== name) continue;
+        const member = club && roster.find((m) => normalize(m.name) === personName);
+        if (club && !member) continue;
+        if (number && ![h.id, member?.id].some((id) => normalize(id) === number)) continue;
+        if (email && ![member?.email, person.email, key === "breed" ? h.email : ""].some((value) => normalize(value) === email)) continue;
+        if (phone && ![member?.phone, person.phone, key === "breed" ? h.phone : ""].some((value) => String(value || "").replace(/\D/g, "") === phone)) continue;
+        matches.push({ household: h, person, expires: club ? member.expires : h.expires });
+      }
+    }
+    return matches;
+  }
   function membershipExpiry(date, years, existing) {
     officeDate(date);
     const end = Number(date.slice(0, 4)) + (date.slice(5) >= "07-01" ? 1 : 0);
@@ -68,12 +97,12 @@
   function applicationAmount(db, input) {
     officeScope(db, input.clubKey);
     if (input.clubKey === "breed") {
-      const h = db.households.find((r) => r.id === input.householdId);
+      const h = db.households.find((r) => r.id === (input.householdId || input.currentMembershipId));
       if (input.action === "renew" && h?.expires && daysSince(h.expires, input.date) > 30) throw new Error("The RRCA 30-day renewal grace period has ended. Select New membership at the published new-member rate.");
       return membershipFee(input.plan, input.years, input.action, input.region);
     }
     const club = db.showClubs.find((c) => c.id === input.clubKey);
-    if (input.years !== 1 || !["new", "renew"].includes(input.action) || !["Individual", "Youth", "Family"].includes(input.plan)) throw new Error("Host club demo memberships use an annual Individual, Youth or Family plan.");
+    if (input.years !== 1 || !["new", "renew"].includes(input.action) || !["Individual", "Youth", "Family"].includes(input.plan)) throw new Error("Host club memberships use an annual Individual, Youth or Family plan.");
     const fee = club.dues?.[input.plan];
     if (!Number.isFinite(fee) || fee < 0) throw new Error("This host club has not set dues for that plan. Contact its secretary.");
     return fee;
@@ -84,31 +113,45 @@
   function submitMembership(db, input, date) {
     const club = officeScope(db, input.clubKey);
     officeDate(date);
-    if (!db.households.some((h) => h.id === input.householdId)) throw new Error("Select your member account before applying.");
+    const forOther = input.recipientChoice === "other";
+    const requesterId = input.requesterHouseholdId || input.householdId;
+    if (!db.households.some((h) => h.id === requesterId) || (!forOther && !db.households.some((h) => h.id === input.householdId))) throw new Error("Select your member account before applying.");
+    if (forOther && !["yes", "no", "unknown"].includes(input.recipientExisting)) throw new Error("Choose whether the person is already a member.");
+    if (forOther && input.matchEvidence) {
+      const matches = findMembershipMatches(db, input.clubKey, input.matchEvidence);
+      if (matches.length !== 1 || matches[0].household.id !== input.currentMembershipId || matches[0].person.name !== input.recipientName) throw new Error("The member match changed. Start again or ask the secretary for help.");
+    }
+    if (forOther && input.recipientExisting === "no" && input.action === "renew") throw new Error("Choose a new membership for someone who is not already a member.");
     if (!Array.isArray(input.people) || !input.people.length) throw new Error("Add the people covered by this membership.");
     const people = input.people.map((p) => ({
       name: officeText(p.name, "each person's name", 200), division: p.division, dob: p.dob || "",
     }));
-    const err = input.clubKey === "breed" ? membershipPeopleError(input.plan, people) :
+    const recipientName = forOther ? officeText(input.recipientName, "who the membership is for", 200) : "";
+    if (forOther && !people.some((p) => p.name.toLowerCase() === recipientName.toLowerCase())) throw new Error("Include the named recipient among the people covered.");
+    const extension = forOther && input.recipientExisting !== "no" && (input.action === "renew" || !!input.matchEvidence);
+    const err = extension ? "" : input.clubKey === "breed" ? membershipPeopleError(input.plan, people) :
       people.some((p) => !["Adult", "Youth"].includes(p.division)) ? "Choose Adult or Youth." :
-      input.plan === "Family" ? (people.length < 2 || people.length > 10 ? "Host family memberships cover 2 to 10 people sharing an address in this demo." : "") :
+      input.plan === "Family" ? (people.length < 2 || people.length > 10 ? "Host family memberships cover 2 to 10 people sharing an address." : "") :
       people.length !== 1 || people[0].division !== (input.plan === "Youth" ? "Youth" : "Adult") ? "Choose one person in the plan's division." : "";
     if (err) throw new Error(err);
-    const ageError = ageEligibilityError(people, date);
+    const ageError = extension ? "" : ageEligibilityError(people, date);
     if (ageError) throw new Error(ageError);
     if (input.clubKey === "breed" && input.consent !== true) throw new Error("Acknowledge the RRCA rules and Code of Conduct before applying.");
-    if (clubApplications(db, input.clubKey, input.householdId).some((a) => a.status === "Pending review")) throw new Error("You already have an application waiting for this club. View it under Memberships.");
+    if (!forOther && clubApplications(db, input.clubKey, input.householdId).some((a) => a.status === "Pending review")) throw new Error("You already have an application waiting for this club. View it under Memberships.");
     const email = officeText(input.email, "a contact email", 254);
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Error("Enter a valid contact email.");
-    if (!["PayPal", "Check"].includes(input.payment)) throw new Error("Select a payment preference.");
+    if (!PAYMENT_METHODS.includes(input.payment)) throw new Error("Select a payment preference.");
     const row = {
-      clubKey: input.clubKey, householdId: input.householdId, date, people, email,
+      clubKey: input.clubKey, householdId: forOther ? (input.matchEvidence ? input.currentMembershipId : null) : input.householdId, requesterHouseholdId: requesterId, date, people, email,
+      ...(forOther ? { recipientName, recipientExisting: input.recipientExisting, recipientNumber: officeText(input.recipientNumber ?? "", "the membership number", 200, true), currentMembershipId: input.currentMembershipId || "", ...(input.matchEvidence ? { matchEvidence: input.matchEvidence } : {}) } : {}),
       action: input.action, plan: input.plan, years: input.years, region: input.region,
       phone: officeText(input.phone, "a phone number", 100, true),
       address: officeText(input.address, "a shared mailing address", 500),
       state: officeText(input.state, "a state or province", 100),
       country: officeText(input.country, "a country", 100),
       rabbitry: officeText(input.rabbitry, "a rabbitry name", 200, true),
+      committee: input.committee === true, directoryListing: input.directoryListing === true,
+      notes: officeText(input.notes ?? "", "a note", 1000, true),
       payment: input.payment, consent: input.consent === true, status: "Pending review", paymentStatus: "Not recorded",
     };
     if (input.clubKey === "breed" && (input.region === "Domestic") !== /^(usa|us|united states|united states of america)$/i.test(row.country)) throw new Error("Choose Domestic for a U.S. address, or Foreign for another country.");
@@ -124,42 +167,101 @@
     if (!["Approved", "Declined"].includes(decision)) throw new Error("Choose Approved or Declined.");
     officeDate(date);
     if (decision === "Declined") { a.status = decision; a.reviewedOn = date; return a; }
-    const ageError = ageEligibilityError(a.people, date);
+    const extension = !!a.recipientExisting && a.recipientExisting !== "no" && (a.action === "renew" || !!a.matchEvidence);
+    const ageError = extension ? "" : ageEligibilityError(a.people, date);
     if (ageError) throw new Error(ageError);
-    if (!payment || !["PayPal", "Check", "Cash", "No fee"].includes(payment.method)) throw new Error("Record the payment method before approving.");
-    if ((a.amount > 0 && payment.method === "No fee") || !Number.isFinite(a.amount) || a.amount < 0) throw new Error("Record payment for the full dues amount before approving.");
-    const ref = officeText(payment.ref, "a payment reference (or no-fee reason)", 200);
+    const recorded = a.paymentStatus === "Recorded" && db.payments.find((p) => p.applicationId === a.id && p.clubKey === key);
+    if (a.paymentStatus === "Recorded" && !recorded && key === "breed") throw new Error("The recorded payment is missing. Review this application before approving.");
+    if (!recorded && (!payment || !["PayPal", "Venmo", "Zelle", "Check", "Cash", "No fee"].includes(payment.method))) throw new Error("Record the payment method before approving.");
+    if (!Number.isFinite(a.amount) || a.amount < 0 || (!recorded && a.amount > 0 && payment.method === "No fee") || (recorded && recorded.amount !== a.amount)) throw new Error("Record payment for the full dues amount before approving.");
+    const ref = recorded ? recorded.ref : officeText(payment.ref, "a payment reference (or no-fee reason)", 200);
     let h = a.householdId && db.households.find((r) => r.id === a.householdId);
+    if (a.recipientExisting && a.recipientExisting !== "no") {
+      const matches = a.matchEvidence ? findMembershipMatches(db, key, a.matchEvidence) : [];
+      const matchedId = matches.length === 1 && matches[0].person.name === a.recipientName && matches[0].household.id === a.currentMembershipId ? a.currentMembershipId : "";
+      const target = payment?.targetHouseholdId || matchedId;
+      if (!target) throw new Error("Select the correct membership or confirm a new membership before approving.");
+      if (target === "new") {
+        if (a.recipientExisting === "yes" || a.action === "renew") throw new Error("Choose the existing membership for this renewal.");
+      } else {
+        h = db.households.find((row) => row.id === target);
+        if (!h || !h.people.some((p) => p.name.trim().toLowerCase() === a.recipientName.toLowerCase())) throw new Error("The selected membership must include the named recipient. Resolve the match before approving.");
+        if (key !== "breed" && !db.showClubs.find((c) => c.id === key).members.some((m) => m.householdId === h.id)) throw new Error("The selected membership is not in this host club.");
+      }
+    }
+    if (h && a.recipientExisting && applicationAmount(db, Object.assign({}, a, { householdId: h.id })) !== a.amount) throw new Error("The dues need review for this membership before approval.");
     if (key === "breed") {
       if (![1, 3].includes(a.years)) throw new Error("Choose a supported membership term before approval.");
-      const error = membershipPeopleError(a.plan, a.people);
+      if (h?.active && !h.expires) throw new Error("This membership has no expiration date. Review it before accepting a renewal.");
+      if (extension && (!h || h.plan !== a.plan || (h.region || "Domestic") !== a.region || !h.expires)) throw new Error("Confirm the recipient's current membership plan, region and expiration before approving.");
+      if (h?.active && h.expires && h.expires >= date && a.action !== "renew") throw new Error("This membership is current. Use a renewal so its existing time is preserved.");
+      const error = membershipPeopleError(a.plan, extension ? h.people : a.people);
       if (error) throw new Error(error);
-      if (h?.people.some((p) => !a.people.some((next) => next.name === p.name) &&
+      if (!extension && h?.people.some((p) => !a.people.some((next) => next.name === p.name) &&
           (db.registrations.some((r) => r.exhibitorId === p.id) || db.pointEntries.some((r) => r.personId === p.id)))) throw new Error("Keep people with linked show entries or points on this membership; contact details and historical links must be preserved.");
       if (!h) {
         h = { id: nextId(db, "H"), joined: date, notes: "", active: true };
         db.households.push(h);
-        a.householdId = h.id;
       }
+      a.householdId = h.id;
+      if (recorded) recorded.householdId = h.id;
       const existing = a.action === "renew" ? h.expires : null;
       a.expires = membershipExpiry(date, a.years, existing);
-      Object.assign(h, { name: a.people.length > 1 ? a.people[0].name.split(" ").pop() + " household" : a.people[0].name,
+      if (extension) Object.assign(h, { expires: a.expires, active: true });
+      else Object.assign(h, { name: a.people.length > 1 ? a.people[0].name.split(" ").pop() + " household" : a.people[0].name,
         plan: a.plan, region: a.region, email: a.email, phone: a.phone, address: a.address, state: a.state, expires: a.expires, active: true,
         people: a.people.map((p) => Object.assign({}, p, { id: h.people?.find((old) => old.name === p.name)?.id || nextId(db, "PERSON") })) });
-      addPayment(db, { date, kind: "Membership", householdId: h.id, clubKey: key, applicationId: a.id, amount: a.amount, method: payment.method, ref, note: a.plan + " membership" });
+      if (!recorded) addPayment(db, { date, kind: "Membership", householdId: h.id, clubKey: key, applicationId: a.id, amount: a.amount, method: payment.method, ref, note: a.plan + " membership" });
     } else {
       const c = db.showClubs.find((r) => r.id === key);
-      const prior = c.members.find((r) => r.householdId === a.householdId);
+      if (extension && !h) throw new Error("Confirm the existing host club membership before approving.");
+      if (!h) {
+        h = { id: nextId(db, "H"), name: a.people[0].name, plan: "Complimentary", joined: date, notes: "", active: false, people: a.people.map((p) => Object.assign({}, p, { id: nextId(db, "PERSON") })) };
+        db.households.push(h);
+      }
+      const prior = c.members.find((r) => r.householdId === h.id);
+      if (prior?.expires >= date && a.action !== "renew") throw new Error("This membership is current. Use a renewal so its existing time is preserved.");
+      if (extension && !prior) throw new Error("Confirm the existing host club membership before approving.");
+      a.householdId = h.id;
       const base = a.action === "renew" && prior?.expires > date ? prior.expires : date;
       const d = new Date(base + "T12:00:00Z");
       d.setUTCFullYear(d.getUTCFullYear() + 1);
       a.expires = d.toISOString().slice(0, 10);
-      c.members = c.members.filter((r) => r.householdId !== a.householdId);
-      a.people.forEach((p, i) => c.members.push({ id: `${a.id}-${i + 1}`, householdId: a.householdId, name: p.name, division: p.division, dob: p.dob, email: a.email, phone: a.phone, address: a.address, role: "Member", expires: a.expires, applicationId: a.id }));
+      if (extension) c.members.filter((r) => r.householdId === a.householdId).forEach((r) => { r.expires = a.expires; });
+      else {
+        c.members = c.members.filter((r) => r.householdId !== a.householdId);
+        a.people.forEach((p, i) => c.members.push({ id: `${a.id}-${i + 1}`, householdId: a.householdId, name: p.name, division: p.division, dob: p.dob, email: a.email, phone: a.phone, address: a.address, role: "Member", expires: a.expires, applicationId: a.id }));
+      }
       db.clubPayments.push({ id: nextId(db, "CP"), clubKey: key, householdId: a.householdId, applicationId: a.id, date, amount: a.amount, method: payment.method, ref, kind: "Membership" });
     }
     Object.assign(a, { status: "Approved", paymentStatus: "Recorded", reviewedOn: date, paymentRef: ref });
     return a;
+  }
+
+  function simulateCardPayment(db, kind, id, payer, beneficiary, date) {
+    officeDate(date);
+    payer = officeText(payer, "the payer's name", 200);
+    beneficiary = officeText(beneficiary, "who the payment is for", 200);
+    if (kind === "Membership") {
+      const a = clubApplications(db, "breed").find((row) => row.id === id);
+      if (!a || a.status !== "Pending review" || a.payment !== "Card (demo)" || a.paymentStatus === "Recorded" || db.payments.some((p) => p.applicationId === id)) throw new Error("This application cannot receive a simulated card payment.");
+      if (!Number.isFinite(a.amount) || a.amount <= 0) throw new Error("This application has no amount to pay.");
+      if (!a.people.some((p) => p.name.trim().toLowerCase() === beneficiary.toLowerCase())) throw new Error("The person must match someone covered by this application. Choose the correct application or contact the secretary.");
+      const payment = addPayment(db, { date, kind, householdId: a.householdId, clubKey: "breed", applicationId: id, amount: a.amount, method: "Card (demo)", ref: "Demo-" + id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary });
+      Object.assign(a, { paymentStatus: "Recorded", paymentRef: payment.ref });
+      return payment;
+    }
+    if (kind === "Sanction") {
+      const e = db.events.find((row) => row.id === id);
+      if (!e || e.status !== "requested" || e.paid || e.paymentMethod !== "Card (demo)" || db.payments.some((p) => p.eventId === id)) throw new Error("This request cannot receive a simulated card payment.");
+      if (e.beneficiary && e.beneficiary.trim().toLowerCase() !== beneficiary.toLowerCase()) throw new Error("The name must match who this request is for. Choose the correct request or contact the secretary.");
+      const amount = eventTotal(db.club, e);
+      if (!Number.isFinite(amount) || amount <= 0) throw new Error("This request has no amount to pay.");
+      const payment = addPayment(db, { date, kind, eventId: id, amount, method: "Card (demo)", ref: "Demo-" + id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary });
+      e.paid = true;
+      return payment;
+    }
+    throw new Error("Choose a membership or sanction request.");
   }
 
   function pointFields(db, input, checkEligibility = true) {
@@ -219,6 +321,29 @@
       return Object.assign({}, r, { runningTotal: total });
     });
   }
+  function standings(db, { category = "Sweepstakes", year, division = "Open", variety = "" } = {}) {
+    if (!POINT_CATEGORIES.includes(category)) throw new Error("Choose a points category.");
+    const people = new Map(db.households.flatMap((h) => h.people.map((p) => [p.id, { name: p.name, state: h.state || "", householdId: h.id }])));
+    const rows = pointsLedger(db, { category, year: String(year ?? db.club.pointsYear), division, variety });
+    const groups = new Map();
+    for (const r of rows) {
+      const key = category === "Rabbit of the Year" ? r.personId + "|" + r.ear.toUpperCase() : r.personId;
+      const who = people.get(r.personId) || { name: r.personId, state: "", householdId: r.householdId };
+      const g = groups.get(key) || { personId: r.personId, householdId: who.householdId, name: who.name, state: who.state, ear: r.ear, sanctions: new Set(), total: 0, bob: 0, bos: 0, bobPoints: 0, bosPoints: 0, rabbitCounts: new Map() };
+      g.sanctions.add(r.sanctionNumber);
+      g.total += r.points;
+      if (r.award === "BOB") { g.bob += 1; g.bobPoints += r.points; }
+      if (r.award === "BOS") { g.bos += 1; g.bosPoints += r.points; }
+      g.rabbitCounts.set(r.ear, (g.rabbitCounts.get(r.ear) || 0) + 1);
+      groups.set(key, g);
+    }
+    const list = [...groups.values()].map(({ sanctions, rabbitCounts, ...g }) => ({ ...g, shows: sanctions.size,
+      rabbits: [...rabbitCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) }))
+      .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    let place = 0, last;
+    for (const g of list) { if (g.total !== last) { place += 1; last = g.total; } g.place = place; }
+    return list;
+  }
   function saveHostContact(db, key, kind, input, id) {
     const c = db.showClubs.find((r) => r.id === key);
     if (!c || !["judges", "officers"].includes(kind)) throw new Error("Choose a host club and Judges or Officers.");
@@ -251,6 +376,24 @@
     }
     return urlText;
   }
+  function paymentLink(value, label) {
+    const text = officeText(value ?? "", `a ${label} link`, 2000, true);
+    if (text) {
+      let url;
+      try { url = new URL(text); } catch { throw new Error(`Enter a complete HTTPS ${label} link.`); }
+      if (url.protocol !== "https:") throw new Error(`${label} links must use HTTPS.`);
+    }
+    return text;
+  }
+  function savePaymentSettings(db, input) {
+    const payLinks = Object.fromEntries(["PayPal", "Venmo", "Zelle"].map((m) => [m, paymentLink(input[m], m)]));
+    const checkTo = officeText(input.checkTo ?? "", "who checks are payable to", 200);
+    const mail = officeText(input.mail ?? "", "a mailing address for checks", 300);
+    Object.assign(db.club, { payLinks, checkTo });
+    db.club.secretary.mail = mail;
+    return db.club;
+  }
+  function paymentMethods(club) { return PAYMENT_METHODS.filter((m) => m === "Check" || club.payLinks?.[m]); }
   function saveHostSettings(db, key, input) {
     const c = db.showClubs.find((r) => r.id === key);
     if (!c) throw new Error("Choose a host club.");
@@ -277,7 +420,7 @@
     const r = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
     if (!r || r.status === "Withdrawn") throw new Error("Choose an active registration belonging to this host club.");
     if (r.entryPayment) throw new Error("Payment is already recorded for this entry.");
-    if (!Number.isFinite(input.amount) || input.amount <= 0 || !["Cash", "Check", "PayPal"].includes(input.method)) throw new Error("Enter a positive received amount and a payment method.");
+    if (!Number.isFinite(input.amount) || input.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle"].includes(input.method)) throw new Error("Enter a positive received amount and a payment method.");
     const payment = { date: officeDate(date), amount: input.amount, method: input.method, ref: officeText(input.ref, "a payment reference", 200) };
     r.entryPayment = payment;
     return r;
@@ -298,6 +441,7 @@
   }
 
   function issueSanctions(db, event, onDate) {
+    if (event.status !== "requested" || !event.paid) throw new Error("Record the payment before approving this request.");
     event.status = "sanctioned";
     event.issuedOn = onDate;
     for (const s of event.shows) {
@@ -322,6 +466,7 @@
   }
 
   function ensureWorkspaces(db) {
+    if (db.club && !db.club.payLinks) Object.assign(db.club, { payLinks: { ...DEFAULT_PAY_LINKS }, checkTo: db.club.name });
     if (!db.showClubs) {
       const clubs = [...new Map(db.events.map((e) => [e.club, e])).values()];
       db.showClubs = clubs.map((e, i) => ({
@@ -394,6 +539,7 @@
   }
 
   function validatePortalRecords(db) {
+    for (const [method, link] of Object.entries(db.club?.payLinks || {})) paymentLink(link, method);
     for (const key of ["applications", "clubPayments", "pointEntries"]) {
       if (!Array.isArray(db[key]) || db[key].some((r) => !r || typeof r.id !== "string") ||
           new Set(db[key].map((r) => r.id)).size !== db[key].length) throw new Error(`Invalid ${key} records or duplicate IDs.`);
@@ -402,7 +548,8 @@
       officeScope(db, a.clubKey || "breed");
       if (!Array.isArray(a.people) || !a.people.length || a.people.some((p) => !p || typeof p.name !== "string") ||
           ((a.clubKey || a.amount !== undefined) && (!Number.isFinite(a.amount) || a.amount < 0)) || !["Pending review", "Approved", "Declined"].includes(a.status) ||
-          (a.householdId && !db.households.some((h) => h.id === a.householdId))) throw new Error("Invalid club membership application.");
+          (a.householdId && !db.households.some((h) => h.id === a.householdId)) ||
+          (a.requesterHouseholdId && !db.households.some((h) => h.id === a.requesterHouseholdId))) throw new Error("Invalid club membership application.");
     }
     for (const p of db.clubPayments) {
       if (!db.showClubs.some((c) => c.id === p.clubKey) || !Number.isFinite(p.amount) || p.amount < 0 ||
@@ -518,9 +665,9 @@
   }
 
   function resetDemoRecords(db) {
-    if (db.registrations?.length) throw new Error("Demo reset is disabled while show registrations exist. Export a full backup and use a separate demo file to avoid losing linked entries.");
+    if (db.registrations?.length) throw new Error("Data reset is disabled while show registrations exist. Export a full backup and use a separate data file to avoid losing linked entries.");
     if (db.applications?.length || db.pointEntries?.length || db.clubPayments?.length ||
-        db.showClubs?.some((c) => c.judges?.length || c.officers?.length || c.judgingHistory?.length || c.dues || c.votingUrl)) throw new Error("Demo reset is disabled while club applications, points or host duty records exist. Export a backup and use a separate demo file.");
+        db.showClubs?.some((c) => c.judges?.length || c.officers?.length || c.judgingHistory?.length || c.dues || c.votingUrl)) throw new Error("Data reset is disabled while club applications, points or host duty records exist. Export a backup and use a separate demo file.");
     const seed = buildSeed();
     seed.breeders = structuredClone(db.breeders || []);
     if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
@@ -545,7 +692,7 @@
   function setEntriesOpen(db, eventId, clubId, open, date) {
     const event = db.showCatalog.find((e) => e.id === eventId), club = db.showClubs.find((c) => c.id === clubId);
     if (!event || !club || event.club !== club.name) throw new Error("This published show does not belong to the selected host club.");
-    if (typeof open !== "boolean" || (open && event.date < date)) throw new Error("Only current or future shows can open demo entries.");
+    if (typeof open !== "boolean" || (open && event.date < date)) throw new Error("Only current or future shows can open entries.");
     event.showClubId = clubId;
     event.entriesOpen = open;
     return event;
@@ -554,7 +701,7 @@
     if (!input || typeof input !== "object") throw new Error("Enter an exhibitor and rabbits.");
     const household = db.households.find((h) => h.id === input.householdId);
     const person = household?.people.find((p) => p.id === input.exhibitorId);
-    if (!person) throw new Error("Choose an exhibitor from your demo household.");
+    if (!person) throw new Error("Choose an exhibitor from your household.");
     const email = officeText(input.email, "a contact email", 254);
     if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Error("Enter a valid contact email.");
     if (!Array.isArray(input.rabbits) || !input.rabbits.length) throw new Error("Add at least one rabbit.");
@@ -580,7 +727,7 @@
   }
   function submitRegistration(db, eventId, input, date) {
     const event = entryEvent(db, eventId);
-    if (!event.entriesOpen || event.date < date) throw new Error("Demo entries are closed for this show.");
+    if (!event.entriesOpen || event.date < date) throw new Error("Entries are closed for this show.");
     const fields = registrationFields(db, event, input);
     const previous = db.registrations.filter((r) => r.catalogId === eventId && r.exhibitorId === fields.exhibitorId && r.householdId === fields.householdId && r.status !== "Withdrawn");
     if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear.trim().toUpperCase() === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
@@ -629,7 +776,7 @@
       officeText(r.exhibitor, "an exhibitor name", 200);
       if (r.entryPayment !== undefined) {
         const p = r.entryPayment;
-        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
+        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
         officeDate(p.date);
         officeText(p.ref, "a payment reference", 200);
       }
@@ -659,6 +806,8 @@
         fees: { open: 12, youth: 4 },
         pointsYear: 2026,
         adminName: "Jordan Avery",
+        payLinks: { ...DEFAULT_PAY_LINKS },
+        checkTo: "Rhinelander Rabbit Club of America",
         secretary: { name: "Jordan Avery", email: "secretary@rrca.example", paypal: "paypal@rrca.example", mail: "PO Box 100, Logan, UT 84321" },
       },
       households: [],
@@ -675,7 +824,7 @@
       db.households.push({ id, name, plan, joined, expires, email, phone, address, state, notes: notes || "", active: true,
         people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0], division: p[1], dob: p[2] || "" })) });
 
-    H("H1", "Avery household", "Family", "2025-09-30", "2027-06-30", "avery.family@example.com", "555-0101", "12 Juniper Ln, Sample City, UT 84000", "UT",
+    H("H1", "Avery household", "Family", "2025-09-30", "2027-06-30", "avery.family@example.com", "555-0101", "12 Juniper Ln, Logan, UT 84321", "UT",
       [["Jordan Avery", "Adult"], ["Sam Avery", "Adult"], ["Lily Avery", "Youth", "2010-08-02"]], "$10 credit from an overpayment (late check).");
     H("H2", "Hartwell household", "Family", "2017-05-05", "2027-06-30", "hartwell.farm@example.com", "555-0102", "880 County Rd 9, Kenton, OH 43326", "OH",
       [["Ellis Hartwell", "Adult"], ["Mara Hartwell", "Adult"], ["Wren Hartwell", "Youth", "2011-03-14"]]);
@@ -805,7 +954,7 @@
     return db;
   }
 
-  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, membershipExpiry, applicationAmount, submitMembership, reviewMembership, savePointEntry, pointsLedger, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -12,7 +12,7 @@
   const hostPicker = () => `<div class="toolbar"><label for="portal-club">Host club</label><select id="portal-club" onchange="App.ui.showClubId=this.value;App.ui.hostContact=null;App.render()">${options(db().showClubs.map((c) => [c.id, c.name]), host()?.id)}</select></div>`;
   const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
   const breedClubs = () => B.membershipClubs(db()).filter((c) => c.key === "breed");
-  App.clubChooser = (selected = "") => `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
+  App.clubChooser = (selected = "") => breedClubs().length < 2 ? "" : `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
   App.memberNav = memberNav;
   const owedRows = () => {
     const h = App.household(ME), rows = [];
@@ -22,7 +22,7 @@
       const show = db().showCatalog.find((e) => e.id === r.catalogId);
       rows.push([show?.club || r.showClubId, `Show entries · ${show ? App.fmt(show.date) : ""} · ${b.entries} rabbit-show ${b.entries === 1 ? "entry" : "entries"}`, b.due]);
     }
-    for (const a of db().applications.filter((a) => a.householdId === ME && (a.clubKey || "breed") === "breed" && a.status === "Pending review" && a.amount > 0)) {
+    for (const a of db().applications.filter((a) => (a.householdId === ME || a.requesterHouseholdId === ME) && (a.clubKey || "breed") === "breed" && a.status === "Pending review" && a.paymentStatus !== "Recorded" && a.amount > 0)) {
       rows.push([db().club.name, `Membership dues · ${a.plan} · ${a.years} yr`, a.amount]);
     }
     for (const e of db().events.filter((e) => e.status === "requested" && !e.paid && (e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())))) {
@@ -30,6 +30,7 @@
     }
     return rows;
   };
+  const simulateForm = (kind, id, names) => `<form data-kind="${kind}" data-id="${esc(id)}" onsubmit="event.preventDefault();App.actions.simulateCardPayment(this)"><p>Request for: ${esc(names || "Not specified")}</p><label>Who is this payment for?<input name="beneficiary" maxlength="200" required></label><label>Payer's name<input name="payer" maxlength="200" required></label><button class="btn sm" type="submit">Simulate card payment</button><small>No real payment is made.</small></form>`;
 
   V.memberships = () => {
     const h = App.household(ME);
@@ -39,11 +40,11 @@
       const status = h.active ? expires && expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
       return `<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${status}</td><td>${h.active ? expires ? App.fmt(expires) : "Lifetime" : "-"}</td><td>${pending ? "Application pending" : h.active ? `<a data-act="startRenewal" data-club="${esc(c.key)}">Renew</a>` : link("join/" + c.key, "Apply")}</td></tr>`;
     }).join("");
-    const applications = db().applications.filter((a) => a.householdId === ME && (a.clubKey || "breed") === "breed").slice().reverse();
+    const applications = db().applications.filter((a) => (a.householdId === ME || a.requesterHouseholdId === ME) && (a.clubKey || "breed") === "breed").slice().reverse();
     return view("member", "memberships", "My memberships", `<h1>My memberships</h1>${memberNav("memberships")}${App.clubChooser()}
 ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows)}
-<h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td>${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td>${esc(a.plan)}</td><td class="num">${App.money(a.amount)}</td><td>${esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}</td></tr>`).join("") || empty(6, "No applications submitted from this account."))}
-<p class="demo-instruction">Demo applications are not sent, and no payment is collected.</p>`);
+<h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td>${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td>${esc(a.plan)}<br><small>For: ${esc(a.people.map((p) => p.name).join(", "))}</small></td><td class="num">${App.money(a.amount)}</td><td>${a.paymentStatus === "Recorded" ? (db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? "Simulated payment received" : "Received") : a.status === "Pending review" ? a.payment === "Card (demo)" && a.amount > 0 ? simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", ")) : a.payment === "Check" ? `Waiting for check<br><small>Mail to ${esc(db().club.secretary.mail)}; include application ${esc(a.id)} and the names above.</small>` : `Not received yet<br><small>${App.payHow(a.payment)}</small>` : esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}</td></tr>`).join("") || empty(6, "No applications submitted from this account."))}
+<p class="demo-instruction">Applications are saved for the club and are not emailed; no payment is collected here.</p>`);
   };
   V.me = () => {
     const h = App.household(ME);
@@ -56,7 +57,7 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows)}
 <section class="card"><h2>My show entries</h2><p>${entries.length} active registrations</p><p>${link("registershows", "View registered rabbits and entry status")}</p><p>${link("mysanctions", "View my sanctions and approvals")}</p></section></div>
 <h2 class="section-title">My household's points · ${db().club.pointsYear}-${Number(db().club.pointsYear) + 1}</h2>${sheet(["Category", "Reviewed total"], totals)}
 <div class="grid g11"><section class="card"><h2>Account contacts</h2><p>${esc(h.email)}<br>${esc(h.phone)}</p><p>${h.people.map((p) => `${esc(p.name)} · ${p.division === "Youth" && p.dob && B.ageOn(p.dob, App.today()) >= 19 ? "Adult (aged out at 19; contact secretary)" : esc(p.division)}`).join("<br>")}</p></section>
-<section class="card"><h2>What I owe</h2>${owing.length ? `<table><tbody>${owing.map(([to, what, amount]) => `<tr><td>${esc(to)}<br><small>${esc(what)}</small></td><td class="num">${App.money(amount)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="num"><b>${App.money(owingTotal)}</b></td></tr></tbody></table>` : "<p>Nothing owed.</p>"}<p class="demo-instruction">Pay each club directly. This demo collects no money.</p></section></div>`);
+<section class="card"><h2>What I owe</h2>${owing.length ? `<table><tbody>${owing.map(([to, what, amount]) => `<tr><td>${esc(to)}<br><small>${esc(what)}</small></td><td class="num">${App.money(amount)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="num"><b>${App.money(owingTotal)}</b></td></tr></tbody></table>` : "<p>Nothing owed.</p>"}${owing.some((row) => row[0] === db().club.name) ? `<p>${link("memberships", "Membership payments")} · ${link("mysanctions", "Sanction payments")}</p>` : ""}<p class="demo-instruction">No real money is collected here.</p></section></div>`);
   };
   V.mysanctions = () => {
     const h = App.household(ME);
@@ -66,23 +67,43 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows)}
     const events = db().events.filter((e) => e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase()) || e.shows.some((s) => entryNumbers.has(s.arba)));
     return view("member", "mysanctions", "My sanctions", `<h1>My sanctions</h1><p class="demo-instruction">Your requests and sanctions covering your registered shows or reviewed results. A sanction approves a breed at a show, not an individual rabbit.</p>${memberNav("mysanctions")}<p>${link("host", "Request a breed sanction")}</p>${sheet(["Date", "Host club", "Show", "Division", "Breed sanction", "Approval"], events.flatMap((e) => e.shows.map((s) => {
       const issued = db().sanctions.find((r) => r.eventId === e.id && r.arba === s.arba);
-      return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${issued ? esc(issued.number) : "-"}</td><td>${issued ? "Approved" : "Pending breed-club approval"}</td></tr>`;
+      return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${issued ? esc(issued.number) : "-"}</td><td>${issued ? "Approved" : e.status === "declined" ? "Declined" : e.paid ? db().payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? "Simulated payment · waiting for approval" : "Paid · waiting for approval" : e.paymentMethod === "Check" ? "Waiting for check" : "Waiting for payment"}</td></tr>`;
     })).join("") || empty(6, "No requests or approved sanctions linked to your account yet."))}`);
+  };
+  V.mysanctions = ((original) => () => {
+    const page = original();
+    const pending = db().events.filter((e) => e.requesterHouseholdId === ME && e.status === "requested" && !e.paid && e.paymentMethod === "Card (demo)" && App.total(e) > 0);
+    if (pending.length) page.html += `<h2 class="section-title">Pay sanction requests</h2>${pending.map((e) => `<div class="card"><b>${esc(e.club)} · ${App.fmt(e.date)} · ${App.money(App.total(e))}</b>${simulateForm("Sanction", e.id, e.beneficiary)}</div>`).join("")}`;
+    const checks = db().events.filter((e) => e.requesterHouseholdId === ME && e.status === "requested" && !e.paid && e.paymentMethod === "Check");
+    if (checks.length) page.html += `<h2 class="section-title">Checks awaiting receipt</h2>${checks.map((e) => `<div class="card">${esc(e.club)} · ${App.fmt(e.date)} · For: ${esc(e.beneficiary || "Not specified")}<br>Mail to ${esc(db().club.secretary.mail)} and include request ${esc(e.id)} and the name above.</div>`).join("")}`;
+    return page;
+  })(V.mysanctions);
+  App.actions.simulateCardPayment = (form) => {
+    try {
+      const fields = new FormData(form);
+      const payment = B.simulateCardPayment(db(), form.dataset.kind, form.dataset.id, fields.get("payer"), fields.get("beneficiary"), App.today());
+      App.audit("Simulated card payment", `${payment.ref} · ${App.money(payment.amount)} · ${payment.note}`);
+      App.toast("Simulated payment recorded. Waiting for club approval; no money was charged.");
+      App.render();
+    } catch (error) { App.toast(error.message); }
   };
   function applicationReview(key) {
     const scope = B.officeScope(db(), key), isHost = key !== "breed";
     const list = B.clubApplications(db(), key).slice().reverse();
     const rows = list.map((a) => {
+      const matches = a.matchEvidence ? B.findMembershipMatches(db(), key, a.matchEvidence) : [];
+      const matched = matches.length === 1 && matches[0].household.id === a.currentMembershipId && matches[0].person.name === a.recipientName;
       const review = a.status === "Pending review" ? `<details><summary>Review application</summary>
 <form data-id="${esc(a.id)}" data-club="${esc(key)}" onsubmit="event.preventDefault();App.actions.reviewClubApplication(this)">
 <label>Decision<select name="decision"><option>Approved</option><option>Declined</option></select></label>
-<label>Received by<select name="method">${options([["Check", "Check"], ["PayPal", "PayPal"], ["Cash", "Cash"], ["No fee", "No fee"]], a.payment)}</select></label>
-<label>Payment reference<input name="ref" maxlength="200" placeholder="Required for approval"></label><button class="btn sm" type="submit">Save review</button></form></details>` : esc(a.status) + (a.expires ? "<br>Through " + App.fmt(a.expires) : "");
+${a.recipientExisting && a.recipientExisting !== "no" ? matched ? `<p>Matched membership: ${esc(a.currentMembershipId)} · ${esc(a.recipientName)}</p>` : `<label>Match membership for ${esc(a.recipientName)}<select name="targetHouseholdId"><option value="">Choose after reviewing</option>${a.recipientExisting === "unknown" && a.action !== "renew" ? '<option value="new">Confirm new membership</option>' : ""}${options(db().households.map((h) => [h.id, `${h.id} · ${h.name} · ${h.people.map((p) => p.name).join(", ")}`]), "")}</select></label><p>Provided membership number: ${esc(a.recipientNumber || "Unknown")}. Confirm the correct record before approving.</p>` : ""}
+${a.paymentStatus === "Recorded" ? "<p>Payment already recorded; no second receipt will be added.</p>" : `<label>Received by<select name="method">${options([["Check", "Check"], ["PayPal", "PayPal"], ["Venmo", "Venmo"], ["Zelle", "Zelle"], ["Cash", "Cash"], ["No fee", "No fee"]], a.payment)}</select></label>
+<label>Payment reference<input name="ref" maxlength="200" placeholder="Required for approval"></label>`}<button class="btn sm" type="submit">Save review</button></form></details>` : esc(a.status) + (a.expires ? "<br>Through " + App.fmt(a.expires) : "");
       const people = a.people.map((p) => `${esc(p.name)} · ${esc(p.division)}${p.division === "Youth" && p.dob ? " · age " + B.ageOn(p.dob, App.today()) : ""}`).join("<br>");
       const amount = Number.isFinite(a.amount) ? App.money(a.amount) : "Needs dues review";
       return `<tr><td>${App.fmt(a.date)}</td><td>${people}<br><small>${esc(a.action)} · ${esc(a.plan)} · ${esc(a.years)} yr</small></td>
 <td><a href="mailto:${esc(a.email)}">${esc(a.email)}</a><br>${esc(a.phone)}<details><summary>Mailing details</summary>${esc(a.address)}, ${esc(a.state)}<br>${esc(a.country)}</details></td>
-<td class="num">${amount}<br>${esc(a.paymentStatus || "Not recorded")}</td><td>${review}</td></tr>`;
+<td class="num">${amount}<br>${db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? `Simulated payment received<br><small>${esc(db().payments.find((p) => p.applicationId === a.id && p.method === "Card (demo)").note)}</small>` : a.status === "Pending review" && a.payment === "Check" ? "Waiting for check" : esc(a.paymentStatus || "Not recorded")}${a.committee || a.directoryListing || a.notes ? `<details><summary>Their answers</summary>${a.committee ? "Interested in a committee<br>" : ""}${a.directoryListing ? "Wants a directory listing<br>" : ""}${esc(a.notes || "")}</details>` : ""}</td><td>${review}</td></tr>`;
     }).join("");
     return view(isHost ? "show" : "breed", isHost ? "showmembers" : "members", "Membership applications", `<h1>Membership applications</h1><p class="demo-instruction">${esc(scope.name)} · Record dues received before approving. No funds are collected in the demo.</p>${isHost ? hostPicker() : ""}
 <p>${link(isHost ? "showmembers" : "members", "Back to members")}</p>${search("application-rows", "Search this club's applications")}
@@ -93,7 +114,7 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
   App.actions.reviewClubApplication = (form) => {
     try {
       const f = Object.fromEntries(new FormData(form));
-      const a = B.reviewMembership(db(), form.dataset.club, form.dataset.id, f.decision, { method: f.method, ref: f.ref }, App.today());
+      const a = B.reviewMembership(db(), form.dataset.club, form.dataset.id, f.decision, { method: f.method, ref: f.ref, targetHouseholdId: f.targetHouseholdId }, App.today());
       App.audit("Club membership reviewed", `${a.id} · ${form.dataset.club} · ${a.status}`);
       App.toast("Club review saved. No money or email sent.");
       App.render();
@@ -142,7 +163,7 @@ ${sheet(["Date", "Exhibitor", "Show / sanction", "Ear #", "Division / variety", 
     return view("breed", "clubpoints", "Score-sheet points", `<h1>${existing ? "Edit" : "Enter"} score-sheet points</h1><p class="sub">Enter awarded points for one rabbit and show.</p>
 <form class="card points-form" data-id="${esc(id || "")}" onsubmit="event.preventDefault();App.actions.savePoints(this)"><div class="grid g3">
 ${select("personId", "Member / exhibitor", db().households.flatMap((h) => h.people.map((r) => [r.id, r.name + " / " + h.name])))}
-${select("sanctionNumber", "Issued show sanction (date / division)", db().sanctions.map((s) => [s.number, `${db().events.find((e) => e.id === s.eventId).date} / ${s.show} / ${s.number}`]))}
+${select("sanctionNumber", "Show sanction", db().sanctions.map((s) => [s, db().events.find((e) => e.id === s.eventId)]).filter(([, e]) => e.date <= App.today()).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([s, e]) => [s.number, `${App.fmt(e.date)} · ${e.club} · ${s.show} · ${s.number}`]))}
 ${select("category", "Category", B.POINT_CATEGORIES.map((c) => [c, c]))}${select("variety", "Variety", [["Black", "Black"], ["Blue", "Blue"]])}${select("eventType", "Event type", [["Show", "Show"], ["Nationals", "Nationals"], ["Convention", "Convention"]])}
 ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", "Awarded points", "number")}${input("rabbitCount", "Rabbits in breed", "number")}${input("exhibitorCount", "Exhibitors in breed", "number")}${input("source", "Report / score-sheet reference")}
 </div><p class="sub eligibility">Membership must be current on the show date. Youth must be younger than 19.</p><div class="quick-actions"><button class="btn sm" type="submit">Save points</button>${link("clubpoints", "Back to points")}</div></form>`);
@@ -158,6 +179,7 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
         points: Number(f.points), rabbitCount: Number(f.rabbitCount), exhibitorCount: Number(f.exhibitorCount) }), form.dataset.id || undefined, App.today());
       App.audit("Points ledger saved", `${r.id} · ${r.category} · ${r.status}`);
       App.go("clubpoints/" + r.category);
+      App.toast("Points saved");
     } catch (error) { App.toast(error.message); }
   };
 
@@ -210,7 +232,7 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
   V.hostsettings = () => {
     const c = host();
     if (!c) return view("show", "showmembers", "Club settings", "<h1>No host clubs on file</h1>");
-    return view("show", "showmembers", "Dues & voting", `<h1>Membership dues, entry fee &amp; voting</h1><p class="demo-instruction">${esc(c.name)} only. These annual demo dues are not RRCA dues or Beehive's published plans.</p>${hostPicker()}<form class="card" onsubmit="event.preventDefault();App.actions.saveHostSettings(this)"><div class="grid g3">${["Individual", "Youth", "Family"].map((p) => `<label>${p} annual dues (USD)<input name="${p}" type="number" step="0.01" min="0" required value="${esc(c.dues?.[p] ?? "")}"></label>`).join("")}<label>Show entry fee per rabbit per show (USD)<input name="entryFee" type="number" step="0.01" min="0" value="${esc(c.entryFee ?? "")}"></label></div><label>Member ballot link (optional; HTTPS)<input name="votingUrl" type="url" maxlength="2000" value="${esc(c.votingUrl)}"></label><p class="demo-instruction">Use a voting provider that verifies each member's eligibility and protects ballot secrecy. A link is not a voting system.</p><button class="btn sm" type="submit">Save this club's settings</button></form>`);
+    return view("show", "showmembers", "Dues & voting", `<h1>Membership dues, entry fee &amp; voting</h1><p class="demo-instruction">${esc(c.name)} only. These annual dues are examples, not RRCA dues or Beehive's published plans.</p>${hostPicker()}<form class="card" onsubmit="event.preventDefault();App.actions.saveHostSettings(this)"><div class="grid g3">${["Individual", "Youth", "Family"].map((p) => `<label>${p} annual dues (USD)<input name="${p}" type="number" step="0.01" min="0" required value="${esc(c.dues?.[p] ?? "")}"></label>`).join("")}<label>Show entry fee per rabbit per show (USD)<input name="entryFee" type="number" step="0.01" min="0" value="${esc(c.entryFee ?? "")}"></label></div><label>Member ballot link (optional; HTTPS)<input name="votingUrl" type="url" maxlength="2000" value="${esc(c.votingUrl)}"></label><p class="demo-instruction">Use a voting provider that verifies each member's eligibility and protects ballot secrecy. A link is not a voting system.</p><button class="btn sm" type="submit">Save this club's settings</button></form>`);
   };
   App.actions.saveHostSettings = (form) => {
     try {

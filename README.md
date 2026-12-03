@@ -12,11 +12,11 @@ No install or build step. For the local JSON-file version:
 npm start
 ```
 
-Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. The top bar shows when data is saving, saved or not saved.
+Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. The footer shows when data is saving, saved or not saved.
 
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 
-Use **Reset demo** (top bar or Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
+Use **Reset data** (BreedClubHub Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
 
 Reset is disabled if any rabbit show registrations exist (including withdrawn ones), or club applications, points, receipts or host-duty records exist, to protect their linked records.
 
@@ -28,13 +28,13 @@ npm test   # record-integrity tests (Node 18+)
 
 Open [the browser slideshow](presentation/index.html) directly, or visit `http://127.0.0.1:4173/presentation/` while the local service is running. The welcome page also links to it. Use Back/Next, left/right arrows or the page selector; Home/End jump to the first/last slide. Screenshots can be opened full-size, and fullscreen is available where supported.
 
-The 32-slide presentation covers the visible demo pages plus the email chooser, grouped by workspace, with sign-in immediately before each workspace. It is a dated screenshot snapshot, not a live app or clickable workflow. Captures use the isolated populated sample mode, including fictional applications, rabbit registrations, breeder cards and prefilled form examples. Actual public breeder contact data and the ignored local JSON database are not included. Minutes and inquiries are not shown. Related captions identify unfinished features rather than claiming production functionality.
+The 35-slide presentation covers the demo workspaces, including recipient matching, renewals, payment and application review, sanctions, points and the email chooser. It is a dated screenshot snapshot, not a live app or clickable workflow. Captures use fictional sample data, including applications, rabbit registrations, breeder cards and prefilled form examples. Actual public breeder contact data and the ignored local JSON database are not included. Minutes and inquiries are not shown. Captions identify unfinished features rather than claiming production functionality.
 
 ### Sign-in and populated sample mode
 
 Each workspace card opens its own themed sign-in with an example email. Use **Choose a workspace** to return to the landing page and select another workspace. Use **Continue**, not a password. Protected demo views require that workspace's in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**. Public club information and joining remain accessible.
 
-The demo bar stays visible on every page. Each page has a 💡 button beside its title that opens a short help dialog explaining how to use the page and any preview limitations; instructions are not printed on the page itself. Email links can open a draft in the user's email app, but the demo does not send emails automatically.
+There is no banner at the top; limitations are explained in each page's help dialog. Longer forms (join, sanction request, rabbit registration, add member, publish a show) use step-by-step cards: only the current card is open and the next one opens when it is complete. The hubs share a navy theme with warm paper cards, gold accents and serif headings; the three role cards have distinct colors. Each page has a 💡 button beside its title that opens a short help dialog explaining how to use the page and any preview limitations; instructions are not printed on the page itself. Email links can open a draft in the user's email app, but the demo does not send emails automatically.
 
 Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Sample data** on the compact welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
 
@@ -51,6 +51,9 @@ The presentation uses relative local assets with no API, external fonts, trackin
 MemberClubHub's **Memberships** page is for breed-club membership only: it lists the breed club's status, renewal and applications, and the **Join your club here** dropdown there starts a breed application. Host clubs keep their own separate roster, dues and applications in HostClubHub, and each host club shares its own join link (**Memberships** in HostClubHub). The demo member account remains the fictional Avery household (`H1`), not a newly authenticated identity. Host and breed approvals, dues and rosters are independent. Applications without an account link from older demos appear only in the receiving breed club's review queue, not in the exhibitor's personal applications.
 
 - BreedClubHub's **Applications** queue contains only breed applications. HostClubHub's **Memberships > Review applications** contains only the selected host club's applications. Approval records a manual dues receipt; it does not collect money. Host dues go to `clubPayments`, never the breed-club payment ledger.
+- **Paying the breed club:** new membership applications and sanction requests offer a simulated card payment or a mailed check. After saving, the member can simulate a card payment against the specific application or request and enter the payer's name, even if it differs from the requester. The secretary sees the simulated receipt and separately approves the request. Checks remain waiting until the secretary records receipt. The mailing address is a placeholder. No card details or real money are collected; Stripe, secure online accounts and verified payment notifications are not connected. Existing records retain their earlier payment choices and links.
+- **For someone else:** the join and sanction forms first ask whether the request is for the requester or another person. A membership lookup accepts first and last name, or first name plus email, phone or membership number. A single exact match links the application to that person's membership; multiple matches require more details or secretary review. Demo membership numbers are the local record IDs. The payment form asks for both payer and recipient, and checks include the request ID and recipient. The demo has no shareable payment links or real identity verification.
+- **Early renewals:** the recipient card shows the expiration for a matching membership. A paid and approved early renewal extends the existing expiration, preserving the other person's membership details. Memberships without an expiration require secretary review instead of another payment. Name and contact matches are not identity verification; production needs secure access controls and verification before using real records.
 - RRCA uses published new/renewal rates and 1-/3-year terms. Approvals use July-June membership years. Renewals after the 30-day grace period require the new-member rate. No historical payments, memberships, standings or issued sanction numbers are repriced.
 - Youth eligibility is age-based: younger than 19, with adulthood beginning on the 19th birthday. Youth birthdays are required to check this; school grade is not used. Show entry checks age on the show date. Historical point rows are not rewritten when someone ages out, and membership changes cannot remove exhibitors with linked entries or points.
 - RRCA applications require acknowledgement of its rules and 2026 Code of Conduct. Membership rejection/approval remains a club decision. No disciplinary decisions, ballots, reminders or point forfeitures are automated.
@@ -77,7 +80,7 @@ The local service automatically saves the complete editable database to **`priva
 
 The 32 publicly listed RRCA breeders were imported from [the RRCA directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/) on November 7, 2026, including published phone numbers where provided. Each record has an ID, `origin: "actual-public"`, source URL and import date. These records live only in the ignored local JSON database and its backups, **not in tracked source code**. Fictional breeders are never accepted as actual-public database records. A fresh checkout in working-data mode therefore shows an empty directory until you restore/import the actual listings; sample mode separately shows explicitly fictional cards.
 
-The top bar distinguishes actual public breeders from demo records elsewhere. Breeder publication is not proof of paid/current membership, and listings are not automatically turned into member accounts. Real member spreadsheets, actual show reports, payments and approved points rules are still missing, so those areas keep fictional seed records. Restore and JSON export preserve imported breeders; Reset demo preserves them as well. Explicitly replacing the entire database from a backup can replace the directory, so review that backup first.
+Actual public breeders appear only on the Breeders page in working-data mode; sample mode shows fictional ones. Breeder publication is not proof of paid/current membership, and listings are not automatically turned into member accounts. Real member spreadsheets, actual show reports, payments and approved points rules are still missing, so those areas keep fictional seed records. Restore and JSON export preserve imported breeders; Reset demo preserves them as well. Explicitly replacing the entire database from a backup can replace the directory, so review that backup first.
 
 - `private-data/` is ignored by Git, including the primary file, previous-save `.bak` and temporary write file. **Never force-add private data to Git.** Ignoring files is not encryption or authentication.
 - Writes use a temporary file, disk flush and replacement; the previous complete file is retained as `club-data.json.bak`. Make separate backups outside the repository too.
@@ -95,9 +98,9 @@ The top bar distinguishes actual public breeders from demo records elsewhere. Br
 
 The default entry page offers three clearly labeled demo workspaces. Return to the entry page to select another demo; the records are shared.
 
-- **HostClubHub** (forest green): the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
-- **BreedClubHub** (rust): the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
-- **MemberClubHub** (navy-purple): members/exhibitors find account details, renew, request breed sanctions and view public shows/results.
+- **HostClubHub**: the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
+- **BreedClubHub**: the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
+- **MemberClubHub**: members/exhibitors find account details, renew, request breed sanctions and view public shows/results.
 
 HostClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
@@ -230,7 +233,7 @@ The standings in this demo are sample numbers. A real version would need RRCA's 
 ## Project layout
 
 ```
-index.html          page shell and demo bar
+index.html          page shell
 css/styles.css      styles
 js/data.js          fictional seed data and shared fee/sanction rules
 js/integrity.js     records checks (shared with the tests)

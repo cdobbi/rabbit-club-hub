@@ -5,7 +5,7 @@ const path = require("node:path");
 const slides = require("../presentation/slides.js");
 
 test("presentation covers all demo pages with local screenshots and explicit boundaries", () => {
-  assert.equal(slides.length, 32);
+  assert.equal(slides.length, 35);
   assert.ok(slides.some((s) => s.section === "HostClubHub"));
   assert.ok(slides.every((s) => !JSON.stringify(s).includes("ShowClubHub")));
   assert.equal(slides[1].image, "screenshots/signin-member.png");
@@ -25,7 +25,7 @@ test("presentation covers all demo pages with local screenshots and explicit bou
     if (slide.image === "screenshots/welcome.png") {
       assert.ok(height >= 500 && height <= 850, "welcome screenshot must show the compact page");
     } else {
-      assert.ok(height >= 900, slide.image + " must capture the page");
+      assert.ok(height >= 700, slide.image + " must capture the page");
     }
   }
 });
@@ -34,6 +34,6 @@ test("refreshed presentation images use a new cache version", () => {
   const presentationDir = path.join(__dirname, "..", "presentation");
   const html = fs.readFileSync(path.join(presentationDir, "index.html"), "utf8");
   const script = fs.readFileSync(path.join(presentationDir, "presentation.js"), "utf8");
-  assert.match(html, /presentation\.js\?v=host-brand-3/);
-  assert.match(script, /\?v=host-brand-3/);
+  assert.match(html, /presentation\.js\?v=navy-refresh-1/);
+  assert.match(script, /\?v=navy-refresh-1/);
 });

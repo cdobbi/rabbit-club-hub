@@ -76,7 +76,7 @@ test("RRCA uses July-June terms, new-member rates after grace and explicit condu
 
 test("approval retains linked exhibitors, and decline changes no memberships or payments", () => {
   const db = samples.buildSampleSeed();
-  const a = B.submitMembership(db, { ...application(db), plan: "Individual", people: [db.households[0].people[0]] }, B.TODAY);
+  const a = B.submitMembership(db, { ...application(db), action: "renew", plan: "Individual", people: [db.households[0].people[0]] }, B.TODAY);
   const before = JSON.stringify(db);
   assert.throws(() => B.reviewMembership(db, "breed", a.id, "Approved", receipt, B.TODAY), /linked/);
   assert.equal(JSON.stringify(db), before);
@@ -182,7 +182,12 @@ test("malformed portal records and duplicate points are rejected without changin
 function browser() {
   const elements = new Map();
   const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} } });
+    if (!elements.has(selector)) {
+      const el = { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} } };
+      if (selector === "#recipient-form") el.reset = () => {};
+      if (selector === "#recipient-dialog") el.showModal = () => {};
+      elements.set(selector, el);
+    }
     return elements.get(selector);
   };
   const context = {
@@ -214,6 +219,29 @@ test("member pages do not show other households, and club reviews never include 
   assert.ok(App.views.clubpoints().html.includes("Ellis Hartwell"));
   assert.ok(App.views.mysanctions().html.includes("RHYOA0951"));
   assert.ok(!App.views.home().html.includes("Gideon Marsh"));
+});
+
+test("payment settings and demo payment options appear where applicable", () => {
+  const App = browser(), db = App.db;
+  assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Venmo", "Zelle", "Check"]);
+  B.savePaymentSettings(db, { PayPal: "https://paypal.example/rrca", Venmo: "", Zelle: "https://zelle.example/rrca", checkTo: "RRCA", mail: "PO Box 100, Logan, UT 84321" });
+  assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Zelle", "Check"]);
+  assert.throws(() => B.savePaymentSettings(db, { PayPal: "http://insecure.example", checkTo: "RRCA", mail: "PO Box 1" }), /HTTPS/);
+  assert.match(App.payInstructions("Zelle", "x"), /href="https:\/\/zelle\.example\/rrca"/);
+  assert.match(App.payInstructions("Venmo"), /isn't set up/);
+  assert.match(App.payInstructions("Check"), /PO Box 100, Logan/);
+  App.demoSessions.member = true;
+  for (const route of ["#join/breed", "#host"]) {
+    App.testLocation.hash = route;
+    App.render();
+    assert.match(App.$("#app").innerHTML, /Card \(demo\)/, route);
+    assert.match(App.$("#app").innerHTML, /Check/, route);
+    assert.doesNotMatch(App.$("#app").innerHTML, /Pay with PayPal/, route);
+    assert.doesNotMatch(App.$("#app").innerHTML, /Venmo/, route);
+  }
+  const fresh = B.buildSeed();
+  assert.equal(B.submitMembership(fresh, { ...application(fresh), payment: "Zelle" }, B.TODAY).payment, "Zelle");
+  assert.throws(() => B.submitMembership(fresh, { ...application(fresh), payment: "Bitcoin" }, B.TODAY), /payment preference|already/);
 });
 
 test("member account and memberships are breed-club only; what is owed is listed by club", () => {
@@ -300,11 +328,10 @@ test("entry details include compact rabbit summaries as well as the desktop tabl
   assert.match(html, /Save review/);
 });
 
-test("demo limitations are visible in the shared bar and highlighted on relevant pages", () => {
+test("limitations live in each page's help dialog, not in a banner", () => {
   const App = browser();
   const index = fs.readFileSync(require.resolve("../index.html"), "utf8");
-  assert.match(index, /class="demo-reminder"/);
-  assert.match(index, /Sign-in is not secure; no payments or automatic emails/);
+  assert.doesNotMatch(index, /demo-bar|DEMO|demo-reminder/);
   for (const route of ["signin", "showadmin", "showentries", "registershows", "memberships", "reviewapplications", "host", "join"]) {
     assert.match(App.views[route]().html, /class="[^"]*demo-instruction/, route);
   }

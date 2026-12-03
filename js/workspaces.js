@@ -7,16 +7,23 @@
   const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
   const clubPicker = () => `<div class="toolbar"><label for="show-club">Host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small class="demo-instruction">Fictional rosters; not verified ARBA charter records.</small></div>`;
 
-  V.welcome = () => ({ workspace: "entry", title: "Choose your workspace", html: `
+  V.welcome = () => {
+    const d = db(), t = B.TODAY, rows = B.pointsLedger(d, { year: String(d.club.pointsYear) });
+    const exhibitors = new Set(rows.map((r) => r.personId)).size, shows = new Set(rows.map((r) => r.sanctionNumber)).size;
+    const waiting = d.events.filter((e) => e.status === "sanctioned" && e.date < t && e.report !== "processed").length;
+    const snapshot = exhibitors ? `<a class="snapshot" href="#standings" data-go="standings"><span><b>${exhibitors}</b> exhibitors ranked</span><span><b>${shows}</b> shows reported</span><span><b>${waiting}</b> reports waiting</span><span class="go">See live standings →</span></a>` : "";
+    return { workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
-<p class="sub">One place for clubs, shows and memberships.</p>
+<p class="sub">Standings, entries, sanctions and payments. Enter it once.</p>
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
+${snapshot}
 <div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample data</a></div>
-<p class="demo-instruction">Pick the workspace that matches your role. Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p>` });
+<p class="demo-instruction">Pick the workspace that matches your role. Use sample or fictional details only. Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p>` };
+  };
 
   V.pricing = () => {
     const p = B.SERVICE_PRICING;
@@ -28,7 +35,7 @@
  <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>for members and exhibitors</small></div><p>Your memberships, renewals, show registrations, rabbits and results in one place.</p><p>No member app subscription. Club dues, sanction fees and show entry fees are separate.</p></article>
 </div>
 <p class="sub" style="margin-top:16px">Introductory periods begin at production launch. Prices in ${esc(p.currency)}. Club fees and payment-provider charges are separate.</p>
-<p class="sub" style="font-size:13px">Demo preview only. No sign-ups or payments are processed here.</p>` };
+<p class="sub" style="font-size:13px">Preview only. No sign-ups or payments are processed here.</p>` };
   };
 
   V.showadmin = () => {
@@ -51,7 +58,7 @@ ${events.flatMap((e) => {
       });
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
-<p class="demo-instruction">Demo handoff records the filename only; report files are not sent or stored.</p>
+<p class="demo-instruction">The handoff records the filename only; report files are not sent or stored.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
@@ -59,8 +66,8 @@ ${events.flatMap((e) => {
     const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
     try {
       const delivery = B.handoffReport(db(), el.dataset.id, c.id, file ? { name: file.name, size: file.size } : null, App.today());
-      App.audit("Demo show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
-      App.toast("Demo handoff saved. BreedClubHub can now review it; no email sent.");
+      App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
+      App.toast("Handoff saved. BreedClubHub can now review it; no email sent.");
       App.render();
     } catch (e) {
       App.toast(e.message);
@@ -86,14 +93,17 @@ ${events.flatMap((e) => {
     const p = App.ui.publish || (App.ui.publish = { date: "", city: "", state: "", shows: [{ name: "Open A", type: "Open", arba: "" }], err: "" });
     return showView("showpublish", `<h1>Publish a show</h1><p class="sub">Enter the ARBA-assigned numbers; this app does not issue ARBA sanctions.</p>${clubPicker()}
 ${p.err ? `<div class="err" role="alert">${esc(p.err)}</div>` : ""}
-<form id="publish-form" onsubmit="event.preventDefault();App.actions.publishShow()"><div class="card">
+<form id="publish-form" onsubmit="event.preventDefault();App.actions.publishShow()"><div class="stepper" id="publish-steps">
+${App.stepOpen(0, "When and where", p.city ? `${esc(p.city)}, ${esc(p.state)}` : "")}
 <div class="grid renewal-grid"><div><label for="publish-date">Date</label><input id="publish-date" required type="date" min="${App.today()}" value="${esc(p.date)}" oninput="App.ui.publish.date=this.value"></div><div><label for="publish-city">City</label><input id="publish-city" required value="${esc(p.city)}" oninput="App.ui.publish.city=this.value"></div><div><label for="publish-state">State</label><input id="publish-state" required maxlength="2" value="${esc(p.state)}" oninput="App.ui.publish.state=this.value.toUpperCase()"></div></div>
-<h2 style="margin-top:14px">Shows and ARBA numbers</h2>
+${App.stepClose()}
+${App.stepOpen(1, "Shows and ARBA numbers", `${p.shows.length} show${p.shows.length === 1 ? "" : "s"}`)}
 ${p.shows.map((s, i) => `<div class="published-show-row"><input required aria-label="Show ${i + 1} name" value="${esc(s.name)}" oninput="App.ui.publish.shows[${i}].name=this.value"><select aria-label="Show ${i + 1} division" onchange="App.ui.publish.shows[${i}].type=this.value">${["Open", "Youth"].map((t) => `<option ${s.type === t ? "selected" : ""}>${t}</option>`).join("")}</select><input required aria-label="Show ${i + 1} ARBA number" placeholder="ARBA number" value="${esc(s.arba)}" oninput="App.ui.publish.shows[${i}].arba=this.value.toUpperCase().replace(/\\s/g,'')">${p.shows.length > 1 ? `<button type="button" class="remove-person" aria-label="Remove show ${i + 1}" onclick="App.ui.publish.shows.splice(${i},1);App.render()">×</button>` : "<span></span>"}</div>`).join("")}
-<div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" onclick="App.ui.publish.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add show</button><button type="submit" class="btn">Publish show</button></div></div></form>`, "Publish a show");
+<div class="row" style="margin-top:12px"><button type="button" class="btn sm ghost" onclick="App.ui.publish.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add show</button><button type="submit" class="btn">Publish show</button></div>${App.stepClose(true)}</div></form>`, "Publish a show");
   };
   App.actions.publishShow = () => {
     const p = App.ui.publish, c = currentClub();
+    if (!App.guardSteps("publish-steps")) return;
     if (!App.$("#publish-form").reportValidity()) return;
     const numbers = p.shows.map((s) => s.arba.trim().toUpperCase());
     const used = [...db().showCatalog, ...db().events].flatMap((e) => e.shows.map((s) => s.arba));
@@ -107,8 +117,9 @@ ${p.shows.map((s, i) => `<div class="published-show-row"><input required aria-la
     }
     const event = { id: B.nextId(db(), "CAT"), club: c.name, showClubId: c.id, entriesOpen: false, secretary: c.secretary, secEmail: c.email, date: p.date, city: p.city.trim(), state: p.state, shows: p.shows.map((s, i) => ({ name: s.name.trim(), type: s.type, arba: numbers[i] })) };
     db().showCatalog.push(event);
-    App.audit("Demo show published", `${c.name} · ${event.date} · ${numbers.join(", ")}`);
+    App.audit("Show published", `${c.name} · ${event.date} · ${numbers.join(", ")}`);
     App.ui.publish = null;
+    delete App.ui.steps["publish-steps"];
     App.toast("Published locally. Members can now find these ARBA numbers.");
     App.go("showadmin");
   };

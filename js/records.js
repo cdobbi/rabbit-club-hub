@@ -8,7 +8,7 @@
 
   const DATASETS = {
     applications: { label: "Breed membership applications", rows: () => B.clubApplications(db(), "breed"), cols: [
-      ["ID", (r) => r.id], ["Submitted", (r) => r.date], ["Household", (r) => r.householdId], ["People", (r) => r.people.map((p) => p.name).join("; ")],
+      ["ID", (r) => r.id], ["Submitted", (r) => r.date], ["Household", (r) => r.householdId], ["Requested by household", (r) => r.requesterHouseholdId], ["People", (r) => r.people.map((p) => p.name).join("; ")], ["Provided membership number", (r) => r.recipientNumber],
       ["Plan", (r) => r.plan], ["Dues", (r) => r.amount === undefined ? "Needs dues review" : r.amount], ["Payment", (r) => r.paymentStatus || "Not recorded"], ["Status", (r) => r.status], ["Expires", (r) => r.expires]] },
     points: { label: "Breed points ledger", rows: () => B.pointsLedger(db(), { includeDrafts: true }), cols: [
       ["ID", (r) => r.id], ["Member", (r) => hName(r.householdId)], ["Person ID", (r) => r.personId], ["Date", (r) => r.date], ["Show", (r) => r.show],
@@ -29,11 +29,11 @@
       ["ID", (p) => p.id], ["Name", (p) => p.name], ["Division", (p) => p.division], ["Birth date", (p) => p.dob], ["Membership ID", (p) => p.hid], ["Membership", (p) => hName(p.hid)]] },
     payments: { label: "Payments", rows: () => db().payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)), cols: [
       ["ID", (p) => p.id], ["Date", (p) => p.date], ["Kind", (p) => p.kind], ["Amount", (p) => Number(p.amount).toFixed(2)], ["Method", (p) => p.method], ["Reference", (p) => p.ref],
-      ["For", (p) => (p.householdId ? hName(p.householdId) : eClub(p.eventId))], ["Linked record", (p) => p.householdId || p.eventId || ""], ["Note", (p) => p.note]] },
+      ["Payer", (p) => p.payer], ["For", (p) => p.beneficiary || (p.householdId ? hName(p.householdId) : eClub(p.eventId))], ["Linked record", (p) => p.applicationId || p.eventId || p.householdId || ""], ["Note", (p) => p.note]] },
     events: { label: "Shows & requests", rows: () => db().events.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), cols: [
       ["ID", (e) => e.id], ["Show date", (e) => e.date], ["Host club", (e) => e.club], ["City", (e) => e.city], ["State", (e) => e.state], ["Show secretary", (e) => e.secretary], ["Secretary email", (e) => e.secEmail],
-      ["Requested by", (e) => e.requestedBy], ["Came in by", (e) => e.source], ["Received", (e) => e.receivedOn], ["Status", (e) => e.status], ["Paid", (e) => (e.paid ? "Yes" : "No")],
-      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Demo handoff date", (e) => e.reportDelivery?.on || ""], ["Demo report filename", (e) => e.reportDelivery?.filename || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
+      ["Requested by", (e) => e.requestedBy], ["For", (e) => e.beneficiary], ["Came in by", (e) => e.source], ["Received", (e) => e.receivedOn], ["Status", (e) => e.status], ["Paid", (e) => (e.paid ? "Yes" : "No")],
+      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Handoff date", (e) => e.reportDelivery?.on || ""], ["Demo report filename", (e) => e.reportDelivery?.filename || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
     sanctions: { label: "Sanctions", rows: () => db().sanctions, cols: [
       ["Sanction #", (s) => s.number], ["ARBA #", (s) => s.arba], ["Prefix", (s) => s.prefix], ["Show", (s) => s.show], ["Type", (s) => s.type], ["Fee", (s) => s.fee.toFixed(2)],
       ["Host club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
@@ -102,7 +102,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
     App.audit("Records downloaded", "Records check (CSV)");
   };
   App.actions.dlBackup = () => {
-    const data = Object.assign({ _notice: "Breed Club Hub demo backup. A product of HopNcode and Warren Ledger. All rights reserved.", exportedAt: new Date().toISOString() }, App.db);
+    const data = Object.assign({ _notice: "Breed Club Hub backup. A product of HopNcode and Warren Ledger. All rights reserved.", exportedAt: new Date().toISOString() }, App.db);
     App.download(`${stamp()}-backup.json`, JSON.stringify(data, null, 2), "application/json");
     App.audit("Records downloaded", "Full backup (JSON)");
   };
@@ -114,7 +114,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
       try {
         const data = JSON.parse(reader.result);
         B.validateDatabase(data);
-        if (!confirm(`Replace everything in this demo with the backup from ${data.exportedAt ? App.fmt(data.exportedAt.slice(0, 10)) : "that file"}?`)) return;
+        if (!confirm(`Replace everything with the backup from ${data.exportedAt ? App.fmt(data.exportedAt.slice(0, 10)) : "that file"}?`)) return;
         delete data._notice; delete data.exportedAt;
         App.db = B.ensureWorkspaces(data);
         App.audit("Backup restored", file.name);

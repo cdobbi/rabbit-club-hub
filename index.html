@@ -5,24 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="© 2026 HopNcode and Warren Ledger. All rights reserved.">
 <meta name="author" content="HopNcode and Warren Ledger">
-<title>Breed Club Hub (demo)</title>
-<link rel="stylesheet" href="css/styles.css?v=help-dialog-3">
+<title>Breed Club Hub</title>
+<link rel="stylesheet" href="css/styles.css?v=navy-1">
 </head>
 <body>
-<div class="demo-bar"><b>DEMO</b> <span class="demo-reminder">Use fictional details. Sign-in is not secure; no payments or automatic emails.</span> <span id="data-origin">Opening records…</span> · <span id="storage-state" role="status" aria-live="polite">Opening data…</span>
-  <a data-act="resetDemo">Reset demo</a></div>
 <div id="storage-problem" class="err" role="alert" hidden>Keep this page open to preserve unsaved edits.
   <button class="btn sm ghost" data-act="downloadUnsaved">Download unsaved data</button>
   <button class="btn sm ghost" data-act="retryDataSave">Retry / reload data service</button></div>
 <header id="hdr"></header>
 <div id="workspace-switcher"></div>
 <main id="app"></main>
-<footer class="product-credit">A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a>&trade; and <a href="https://www.warren-ledger.com">Warren Ledger</a>&trade;. &copy; 2026. All rights reserved.</footer>
+<footer class="product-credit">A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a>&trade; and <a href="https://www.warren-ledger.com">Warren Ledger</a>&trade;. &copy; 2026. All rights reserved.<span id="storage-state" class="save-status" role="status" aria-live="polite"></span></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="help-dialog" aria-labelledby="help-title">
  <h2 id="help-title"></h2>
  <div id="help-body"></div>
  <form method="dialog"><button class="btn" autofocus>Got it</button></form>
+</dialog>
+<dialog id="recipient-dialog" aria-labelledby="recipient-title">
+ <form id="recipient-form">
+  <h2 id="recipient-title">Who is this for?</h2>
+  <label><input type="radio" name="recipient" value="self" required> Me</label>
+  <label><input type="radio" name="recipient" value="other" required> Another individual</label>
+  <div id="recipient-other" hidden>
+   <label>Name<input name="name" maxlength="200" autocomplete="off"></label>
+   <div id="recipient-membership" hidden>
+    <p>Enter a first and last name, or a first name with an email, phone number, or membership number.</p>
+    <label>Member's email (optional)<input name="memberEmail" type="email" maxlength="254"></label>
+    <label>Member's phone (optional)<input name="memberPhone" type="tel" maxlength="100"></label>
+    <label>Membership number (optional)<input name="number" maxlength="200"></label>
+    <label>Already a member?<select name="existing"><option value="">Choose one</option><option value="no">No</option><option value="yes">Yes</option><option value="unknown">Not sure</option></select></label>
+   </div>
+  </div>
+  <p id="recipient-status" role="status" hidden></p>
+  <p id="recipient-error" class="err" role="alert" hidden></p>
+  <button class="btn" type="submit">Continue</button>
+  <button class="btn ghost" type="button" data-act="cancelRecipient">Cancel</button>
+ </form>
 </dialog>
 <dialog id="email-dialog" aria-labelledby="email-title" aria-describedby="email-explanation">
  <h2 id="email-title">Choose your email app</h2>
@@ -35,18 +54,18 @@
  <p><a id="email-default" data-mail-provider="default">Use my default mail app</a></p>
  <button id="email-cancel" class="btn ghost" type="button" autofocus>Cancel</button>
 </dialog>
-<script src="js/data.js?v=walkthrough-2"></script>
-<script src="js/integrity.js"></script>
-<script src="js/samples.js?v=walkthrough-2"></script>
-<script src="js/core.js?v=help-dialog-1"></script>
+<script src="js/data.js?v=member-match-1"></script>
+<script src="js/integrity.js?v=recipient-1"></script>
+<script src="js/samples.js?v=clean-2"></script>
+<script src="js/core.js?v=design-3"></script>
 <script src="js/email.js"></script>
-<script src="js/admin.js?v=help-dialog-1"></script>
-<script src="js/records.js?v=walkthrough-1"></script>
-<script src="js/public.js?v=walkthrough-1"></script>
-<script src="js/workspaces.js?v=walkthrough-1"></script>
-<script src="js/entries.js?v=walkthrough-1"></script>
-<script src="js/portal.js?v=walkthrough-3"></script>
-<script src="js/storage.js?v=hosted-preview-1"></script>
+<script src="js/admin.js?v=recipient-1"></script>
+<script src="js/records.js?v=recipient-1"></script>
+<script src="js/public.js?v=member-match-1"></script>
+<script src="js/workspaces.js?v=design-3"></script>
+<script src="js/entries.js?v=design-3"></script>
+<script src="js/portal.js?v=member-match-1"></script>
+<script src="js/storage.js?v=clean-2"></script>
 <script>App.start();</script>
 </body>
 </html>

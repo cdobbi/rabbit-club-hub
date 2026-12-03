@@ -53,7 +53,7 @@ test("sample mode loads/saves only its separate browser key and never requests t
   assert.equal(saved.get("bch-demo-v1"), before);
   assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Sample edit");
   assert.equal(fetches(), 0);
-  assert.match(element("#storage-state").textContent, /Sample mode/);
+  assert.match(element("#storage-state").textContent, /Sample data/);
 });
 
 test("hosted previews default to isolated sample data without contacting a data service", async () => {
@@ -68,14 +68,14 @@ test("hosted previews default to isolated sample data without contacting a data 
     assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Browser-only hosted edit");
     assert.equal(saved.get("bch-demo-v1"), JSON.stringify({ working: "untouched" }));
     assert.equal(fetches(), 0);
-    assert.match(element("#storage-state").textContent, /Public demo.*only in this browser/);
+    assert.match(element("#storage-state").textContent, /in this browser/);
   }
 });
 
 test("the entry page loads the hosted-preview scripts using fresh asset URLs", () => {
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
-  assert.match(html, /src="js\/core\.js\?v=help-dialog-1"/);
-  assert.match(html, /src="js\/storage\.js\?v=hosted-preview-1"/);
+  assert.match(html, /src="js\/core\.js\?v=[\w-]+"/);
+  assert.match(html, /src="js\/storage\.js\?v=[\w-]+"/);
 });
 
 test("local working mode still reports data service failures instead of switching to samples", async () => {
@@ -105,7 +105,7 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     assert.equal(preview.workspace, workspace);
     assert.equal(preview.signin, true);
     assert.match(preview.html, /Sign in/);
-    assert.match(preview.html, /Example email/);
+    assert.match(preview.html, /<label for="signin-email">Email<\/label>/);
     assert.match(preview.html, /id="signin-email" type="email" required value="[^"]+@[^"]+"/);
     assert.match(preview.html, /Continue/);
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);

@@ -32,7 +32,9 @@ test("a sanction entered by hand with payment passes every check", () => {
   const db = B.buildSeed();
   const e = { id: "EX", club: "Test Club", date: "2026-12-20", status: "requested", report: "upcoming", shows: [{ name: "Open A", type: "Open", arba: "ZOA9001" }, { name: "Youth A", type: "Youth", arba: "ZYA9002" }] };
   db.events.push(e);
+  assert.throws(() => B.issueSanctions(db, e, "2026-11-07"), /payment/);
   B.addPayment(db, { date: "2026-11-07", kind: "Sanction", eventId: "EX", amount: B.eventTotal(db.club, e), method: "Check", ref: "#1" });
+  e.paid = true;
   B.issueSanctions(db, e, "2026-11-07");
   assert.deepStrictEqual(B.runChecks(db).filter((c) => c.level === "fail"), []);
   assert.ok(db.sanctions.some((s) => s.number === "RHZOA9001" && s.fee === 12));

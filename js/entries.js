@@ -15,6 +15,7 @@
 <div class="entry-rabbit-cards">${r.rabbits.map((rabbit) => `<div class="entry-rabbit-card"><strong>Ear # ${esc(rabbit.ear)}</strong><span>${esc(rabbit.breed)} · ${esc(rabbit.variety)} · ${esc(rabbit.sex)} · ${esc(rabbit.className)}</span><small>Shows: ${showNames(rabbit).join(", ")}</small></div>`).join("")}</div></div>`;
   };
   const shown = (status) => status.replace(" (demo)", "");
+  App.stepChecks["entry-rabbit"] = (card) => (card.querySelector("input[type=checkbox]:checked") ? "" : "Choose at least one show for this rabbit.");
   const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
   const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} received · ${esc(r.entryPayment.method)}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
   const exhibitorTotals = (c, rows) => {
@@ -45,7 +46,7 @@
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
 <p class="demo-instruction">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit an entry.</p>
 ${App.memberNav("registershows")}
-<div class="demo-instruction">Fictional shows and local demo registrations only. No fees collected, entries emailed or real-show acceptance. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
+<div class="demo-instruction">Sample shows and registrations stay in this app. No fees are collected, entries emailed or real-show acceptance given. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
 <section class="card"><h2>Participating host club shows</h2>${App.entryShowList()}</section>
 <h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
@@ -55,21 +56,23 @@ ${App.memberNav("registershows")}
   V.registershow = (id) => {
     try {
       const event = B.entryEvent(App.db, id), h = App.household(householdId);
-      if (!event.entriesOpen || event.date < App.today()) throw new Error("Demo entries are closed for this show.");
+      if (!event.entriesOpen || event.date < App.today()) throw new Error("Entries are closed for this show.");
       if (!h?.people.length) throw new Error("Your household needs an exhibitor before entering a show.");
-      const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
+      const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (delete App.ui.steps["entry-steps"], App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
+      const exhibitorName = esc(h.people.find((p) => p.id === draft.exhibitorId)?.name || "");
       return { workspace: "member", area: "registershows", title: "Rabbit registration", html: `<h1>Enter rabbits</h1><p class="sub">${esc(eventLabel(event))}</p>
 <p class="demo-instruction">Local submission for secretary review only. Entry fees, deadlines, breed eligibility and official class rules are not configured. Confirm those with the show secretary; no real-show acceptance or payment occurs here.</p>
 ${draft.error ? `<div class="err" role="alert">${esc(draft.error)}</div>` : ""}
 <form id="rabbit-entry-form" onsubmit="event.preventDefault();App.actions.submitEntry()">
-<div class="card grid g11"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>
-${draft.rabbits.map((rabbit, i) => `<fieldset class="card entry-rabbit" data-index="${i}"><legend>Rabbit ${i + 1}</legend>
+<div class="stepper" id="entry-steps">
+${App.stepOpen(0, "Who is entering", exhibitorName)}<div class="grid g11"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>${App.stepClose()}
+${draft.rabbits.map((rabbit, i) => `${App.stepOpen(1 + i, "Rabbit " + (i + 1), esc([rabbit.ear, rabbit.breed].filter(Boolean).join(" · ")), "entry-rabbit")}<fieldset class="entry-rabbit" data-index="${i}"><legend class="sr-only">Rabbit ${i + 1}</legend>
 <div class="grid entry-fields">${[["ear", "Ear / tattoo"], ["breed", "Breed"], ["variety", "Variety"]].map(([field, label]) => `<div><label for="rabbit-${i}-${field}">${label}</label><input id="rabbit-${i}-${field}" data-field="${field}" required maxlength="100" value="${esc(rabbit[field])}"></div>`).join("")}
 <div><label for="rabbit-${i}-sex">Sex</label><select id="rabbit-${i}-sex" data-field="sex">${["Buck", "Doe"].map((sex) => `<option ${rabbit.sex === sex ? "selected" : ""}>${sex}</option>`).join("")}</select></div>
 <div><label for="rabbit-${i}-class">Class (per show catalog)</label><input id="rabbit-${i}-class" data-field="className" required maxlength="100" placeholder="e.g. Senior" value="${esc(rabbit.className)}"></div></div>
 <div class="entry-show-options"><b>Enter this rabbit in:</b>${event.shows.map((s) => `<label><input type="checkbox" value="${esc(s.arba)}" ${rabbit.shows.includes(s.arba) ? "checked" : ""}>${esc(s.name)} · ${esc(s.type)} <small>${esc(s.arba)}</small></label>`).join("")}</div>
-${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-act="removeEntryRabbit" data-index="${i}">Remove rabbit ${i + 1}</button>` : ""}</fieldset>`).join("")}
-<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addEntryRabbit">+ Add rabbit</button><button type="submit" class="btn sm">Submit registration</button><a href="#registershows" data-go="registershows">Back to shows</a></div></form>` };
+${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-act="removeEntryRabbit" data-index="${i}">Remove rabbit ${i + 1}</button>` : ""}</fieldset>${App.stepClose()}`).join("")}
+${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.length} rabbit${draft.rabbits.length === 1 ? "" : "s"}`)}<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addEntryRabbit">+ Add another rabbit</button><button type="submit" class="btn sm">Submit registration</button><a href="#registershows" data-go="registershows">Back to shows</a></div>${App.stepClose(true)}</div></form>` };
     } catch (error) { return errorView(error.message); }
   };
   function captureDraft() {
@@ -83,24 +86,38 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
     });
     return draft;
   }
-  App.actions.addEntryRabbit = () => { captureDraft().rabbits.push(newRabbit()); App.render(); };
-  App.actions.removeEntryRabbit = (el) => { captureDraft().rabbits.splice(Number(el.dataset.index), 1); App.render(); };
+  App.actions.addEntryRabbit = () => {
+    const draft = captureDraft();
+    draft.rabbits.push(newRabbit());
+    App.ui.steps["entry-steps"] = { open: draft.rabbits.length, max: draft.rabbits.length };
+    App.ui.stepFocus = true;
+    App.render();
+  };
+  App.actions.removeEntryRabbit = (el) => {
+    const draft = captureDraft(), index = Number(el.dataset.index);
+    draft.rabbits.splice(index, 1);
+    App.ui.steps["entry-steps"] = { open: Math.max(1, index), max: draft.rabbits.length + 1 };
+    App.ui.stepFocus = true;
+    App.render();
+  };
   App.actions.submitEntry = () => {
+    if (!App.guardSteps("entry-steps")) return;
     if (!App.$("#rabbit-entry-form").reportValidity()) return;
     const draft = captureDraft();
     try {
       const row = B.submitRegistration(App.db, draft.catalogId, { ...draft, householdId }, App.today());
-      App.audit("Demo rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits · no payment or email`, row.exhibitor);
+      App.audit("Rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits · no payment or email`, row.exhibitor);
       App.ui.entryDraft = null;
+      delete App.ui.steps["entry-steps"];
       App.toast("Registration saved for show-secretary review. No payment or real-show entry.");
       App.go("registershows");
     } catch (error) { draft.error = error.message; App.render(); }
   };
   App.actions.withdrawEntry = (el) => {
-    if (!confirm("Withdraw this local demo registration? Nothing will be emailed.")) return;
+    if (!confirm("Withdraw this registration? Nothing will be emailed.")) return;
     try {
       const row = B.withdrawRegistration(App.db, householdId, el.dataset.id);
-      App.audit("Demo registration withdrawn", el.dataset.id, row.exhibitor);
+      App.audit("Registration withdrawn", el.dataset.id, row.exhibitor);
       App.render();
     } catch (error) { App.toast(error.message); }
   };
@@ -113,7 +130,7 @@ ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-ac
 <p class="demo-instruction">Local registrations for this host club only. Reviewing is not real-show acceptance or class/eligibility validation. Payment records are manual receipts, not transactions. No emails or judging reports are generated.</p>
 ${exhibitorTotals(c, rows)}
 <div class="toolbar"><input type="search" aria-label="Search exhibitor entries" placeholder="Search exhibitor, ear number or status..." oninput="App.filterRows('#host-entry-rows',this.value)"></div>
-<section class="card scroll sheet"><table><thead><tr><th>Exhibitor / contact</th><th>Show date</th><th>Ear #</th><th>Review</th><th>Entry payment</th><th>Rabbits / actions</th></tr></thead><tbody id="host-entry-rows">${rows.map((r) => `<tr><td>${esc(r.exhibitor)}<br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.date)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${!r.entryPayment && r.status !== "Withdrawn" ? `<details><summary>Record received payment</summary><form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.recordEntryPayment(this)"><label>Received amount (USD)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Method<select name="method"><option>Cash</option><option>Check</option><option>PayPal</option></select></label><label>Reference<input name="ref" maxlength="200" required></label><button class="btn sm" type="submit">Record receipt</button></form></details>` : ""}</td><td><details><summary>Rabbits / review</summary><p>${esc(r.id)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.city)}</p>${details(r)}<p class="office-text">${esc(r.reviewNote)}</p>
+<section class="card scroll sheet"><table><thead><tr><th>Exhibitor / contact</th><th>Show date</th><th>Ear #</th><th>Review</th><th>Entry payment</th><th>Rabbits / actions</th></tr></thead><tbody id="host-entry-rows">${rows.map((r) => `<tr><td>${esc(r.exhibitor)}<br><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.date)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${!r.entryPayment && r.status !== "Withdrawn" ? `<details><summary>Record received payment</summary><form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.recordEntryPayment(this)"><label>Received amount (USD)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Method<select name="method"><option>Cash</option><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option></select></label><label>Reference<input name="ref" maxlength="200" required></label><button class="btn sm" type="submit">Record receipt</button></form></details>` : ""}</td><td><details><summary>Rabbits / review</summary><p>${esc(r.id)} · ${esc(App.db.showCatalog.find((e) => e.id === r.catalogId)?.city)}</p>${details(r)}<p class="office-text">${esc(r.reviewNote)}</p>
 ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""} value="Reviewed (demo)">Reviewed</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</details></td></tr>`).join("") || '<tr><td colspan="6">No exhibitor registrations received for this club yet.</td></tr>'}</tbody></table></section>` };
   };
   App.actions.recordEntryPayment = (form) => {
@@ -129,7 +146,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
     try {
       const fields = Object.fromEntries(new FormData(form));
       const row = B.reviewRegistration(App.db, club().id, form.dataset.id, fields.status, fields.note);
-      App.audit("Demo registration reviewed", `${row.id} · ${row.status}`);
+      App.audit("Registration reviewed", `${row.id} · ${row.status}`);
       App.toast("Review saved. MemberClubHub can see it; no email sent.");
       App.render();
     } catch (error) { App.toast(error.message); }
@@ -139,7 +156,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       const c = club(), e = App.db.showCatalog.find((item) => item.id === el.dataset.id);
       if (!e) throw new Error("Published show not found.");
       B.setEntriesOpen(App.db, e.id, c.id, !e.entriesOpen, App.today());
-      App.audit(e.entriesOpen ? "Demo show entries opened" : "Demo show entries closed", `${c.name} · ${e.id}`);
+      App.audit(e.entriesOpen ? "Show entries opened" : "Show entries closed", `${c.name} · ${e.id}`);
       App.render();
     } catch (error) { App.toast(error.message); }
   };

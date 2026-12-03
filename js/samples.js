@@ -61,6 +61,7 @@
       const e = s && db.events.find((r) => r.id === s.eventId);
       if (!e) throw new Error("Sample ledger requires its linked issued sanction.");
       for (const category of B.POINT_CATEGORIES) {
+        if (category !== "Sweepstakes" && !["BOB", "BOS"].includes(award)) continue;
         if (db.pointEntries.some((r) => r.personId === personId && r.ear === ear && r.sanctionNumber === number && r.category === category)) continue;
         B.savePointEntry(db, { householdId, personId, sanctionNumber: number, date: e.date, division: s.type,
           ear, variety, category, eventType, points: categoryPoints[category](points), award, status: "Reviewed", rabbitCount: 8, exhibitorCount: 4,
@@ -94,7 +95,7 @@
     if (!App.ui.showClubId) App.ui.showClubId = event.showClubId;
     if (name === "join" && App.ui.join.clubKey === "breed" && !App.ui.join.people[0].name) Object.assign(App.ui.join, {
       plan: "Family", people: h.people.map(({ name, division, dob }) => ({ name, division, dob })),
-      email: h.email, phone: h.phone, address: h.address, state: h.state, country: "USA", rabbitry: "Demo Rabbitry",
+      email: h.email, phone: h.phone, address: h.address, state: h.state, country: "USA", rabbitry: "Morgan Rabbitry",
     });
     if (name === "addmember" && !App.ui.nm.people[0][0]) Object.assign(App.ui.nm, {
       people: [["Casey Morgan", "Adult"]], email: "casey@example.com", phone: "555-0100", address: "100 Maple Lane", state: "UT", ref: "CHK-1004",

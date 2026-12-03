@@ -40,6 +40,55 @@
 
   App.esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   App.money = (n) => "$" + Number(n || 0).toFixed(2);
+  /* Step-by-step cards: only the current card is open; the next opens once this one is complete. */
+  App.ui.steps = {};
+  App.stepChecks = {};
+  App.stepOpen = (i, title, summary = "", check = "") => `<section class="step-card" data-check="${check}"><button type="button" class="step-head" data-act="stepGo" data-index="${i}" aria-expanded="false"><span class="step-num">${i + 1}</span><span class="step-title">${App.esc(title)}</span><span class="step-sum">${summary}</span></button><div class="step-body">`;
+  App.stepClose = (last = false) => `${last ? "" : '<button type="button" class="btn step-next" data-act="stepNext">Continue</button>'}</div></section>`;
+  const stepState = (id) => App.ui.steps[id] || (App.ui.steps[id] = { open: 0, max: 0 });
+  const stepCards = (stepper) => [...stepper.querySelectorAll(":scope > .step-card")];
+  App.stepError = (card) => {
+    const field = [...card.querySelectorAll("input,select,textarea")].find((f) => !f.disabled && !f.checkValidity());
+    if (field) return { field, message: field.validationMessage || "Complete this section first." };
+    const message = App.stepChecks[card.dataset.check]?.(card);
+    return message ? { message } : null;
+  };
+  App.guardSteps = (id) => {
+    const stepper = App.$("#" + id);
+    if (!stepper?.querySelectorAll) return true;
+    const cards = stepCards(stepper);
+    for (let i = 0; i < cards.length; i++) {
+      const error = App.stepError(cards[i]);
+      if (!error) continue;
+      const s = stepState(id);
+      s.open = i; s.max = Math.max(s.max, i);
+      App.ui.stepFocus = true;
+      App.render();
+      App.toast(error.message);
+      return false;
+    }
+    return true;
+  };
+  App.initSteppers = () => {
+    const root = App.$("#app");
+    root.querySelectorAll?.(".stepper").forEach((stepper) => {
+      const cards = stepCards(stepper), s = stepState(stepper.id);
+      s.open = Math.min(s.open, cards.length - 1);
+      s.max = Math.min(Math.max(s.max, s.open), cards.length - 1);
+      cards.forEach((card, i) => {
+        const state = i === s.open ? "open" : i <= s.max ? "done" : "locked", head = card.querySelector(".step-head");
+        card.classList.remove("open", "done", "locked");
+        card.classList.add(state);
+        head.setAttribute("aria-expanded", String(state === "open"));
+        head.disabled = state === "locked";
+        card.querySelector(".step-num").textContent = state === "done" ? "✓" : String(i + 1);
+      });
+    });
+    if (App.ui.stepFocus) {
+      App.ui.stepFocus = false;
+      root.querySelector?.(".step-card.open")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  };
   App.fmt = (iso) => (iso ? new Date(iso.length > 10 ? iso : iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
   App.fmtShort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   App.today = () => B.TODAY;
@@ -99,7 +148,7 @@ ${navigation(ADMIN_NAV, on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["points", "Points"], ["breeders", "Breeders"]];
+    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
@@ -111,11 +160,12 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
   }
 
   const demoGuides = {
-    signin: "Use the example email and select Continue to demo.",
+    signin: "Use the prefilled email and select Continue.",
     home: "Choose a section to explore shows, memberships, sanctions or points.",
-    events: "Choose Upcoming or Report status to explore show records.",
+    events: "Choose Upcoming, Results or Report status, and filter by state.",
+    standings: "Choose a category, then Open or Youth, to see the ranked standings.",
     breeders: "Search the directory by name, rabbitry, city or state.",
-    host: "Find a show, enter the requested details and submit a demo sanction request.",
+    host: "Find a show, enter the requested details and submit a sanction request.",
     join: "Choose a club and membership plan, then complete and save the application.",
     applications: "Choose a club to apply or review the household's membership applications.",
     memberships: "Choose a club to apply, or review the household's memberships and applications.",
@@ -138,10 +188,10 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     admin: "Use the dashboard links to explore applications, members, sanctions and points.",
     members: "Search or filter memberships, then select a row to open its details.",
     m: "Review the membership details and use the available actions to edit or renew.",
-    addmember: "Complete the membership and contact fields to add a demo member.",
+    addmember: "Complete the membership and contact fields to add a member.",
     match: "Choose a member for an unmatched exhibitor, or mark them as a non-member.",
     sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions.",
-    requests: "Open a request and record a demo payment before approving or declining it.",
+    requests: "Open a request and record the payment before approving or declining it.",
     newsanction: "Enter the request, show and sanction details, then save the record.",
     comms: "Explore the communication examples; sending and editing are not available.",
     settings: "Review club settings and use the Save button to update sanction settings.",
@@ -174,7 +224,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     const result = view(arg);
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
-    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "results", "registershows", "registershow", "host"].includes(name);
+    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "registershows", "registershow", "host"].includes(name);
     if (name !== "signin" && protectedView && !App.demoSessions[workspace]) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
@@ -189,10 +239,9 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     document.body.dataset.workspace = workspace;
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
-    App.$("#data-origin").textContent = App.sampleMode ? "Fictional samples · separate from your working data" : App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
     const guide = demoGuides[name];
     const notes = [];
     const page = result.html.replace(/<(p|div|small|aside)\b[^>]*\bclass="[^"]*\bdemo-instruction\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g, (match, tag, inner) => { notes.push(inner.trim()); return ""; });
@@ -214,7 +263,9 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     });
     document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name;
     if (result.after) result.after();
-    if (!result.keepScroll) window.scrollTo(0, 0);
+    const keepScroll = result.keepScroll || App.ui.stepFocus;
+    App.initSteppers();
+    if (!keepScroll) window.scrollTo(0, 0);
   };
 
   document.addEventListener("click", (e) => {
@@ -235,6 +286,23 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       App.$("#help-body").innerHTML = "<ul>" + App.ui.help.notes.map((note) => `<li>${note}</li>`).join("") + "</ul>";
       App.$("#help-dialog").showModal();
     },
+    stepGo(el) {
+      const stepper = el.closest(".stepper"), s = stepState(stepper.id), i = Number(el.dataset.index);
+      if (i > s.max) return;
+      s.open = i;
+      App.ui.stepFocus = true;
+      App.render();
+    },
+    stepNext(el) {
+      const stepper = el.closest(".stepper"), card = el.closest(".step-card"), i = stepCards(stepper).indexOf(card);
+      const error = App.stepError(card);
+      if (error) { if (error.field) error.field.reportValidity(); else App.toast(error.message); return; }
+      const s = stepState(stepper.id);
+      s.open = i + 1;
+      s.max = Math.max(s.max, s.open);
+      App.ui.stepFocus = true;
+      App.render();
+    },
     demoSignOut(el) {
       delete App.demoSessions[el.dataset.workspace];
       App.ui.signinNext = null;
@@ -245,15 +313,15 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       el.setAttribute("aria-expanded", String(open));
     },
     resetDemo() {
-      if (App.db.registrations.length) { App.toast("Reset disabled while show registrations exist. Export a backup and use a separate demo file."); return; }
-      if (!confirm("Reset demo member/show/payment records to fictional seed data? Imported breeders and saved office records are kept, including their referenced club settings and rosters. Other added records will be erased; download a backup first.")) return;
+      if (App.db.registrations.length) { App.toast("Reset disabled while show registrations exist. Export a backup and use a separate data file."); return; }
+      if (!confirm("Reset member, show and payment records to the starting sample data? Imported breeders and saved office records are kept, including their referenced club settings and rosters. Other added records will be erased; download a backup first.")) return;
       try {
         App.reset();
-        App.toast("Demo data reset");
+        App.toast("Data reset");
         App.render();
       } catch (error) { App.toast(error.message); }
     },
-    placeholder() { App.toast("Not built in this demo yet"); },
+    placeholder() { App.toast("Not available yet"); },
   };
 
   App.start = () => {
