@@ -10,14 +10,12 @@
   V.welcome = () => ({ workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="sub">One place for clubs, shows and memberships.</p>
-${App.clubChooser()}
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
 </div>
-<div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample demo</a></div>
-<details><summary style="font-size:12px;color:var(--muted);cursor:pointer">About this demo</summary><p class="demo-instruction">Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p></details>` });
+<div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample demo</a><details><summary style="color:var(--muted);cursor:pointer">About this demo</summary><p class="demo-instruction">Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p></details></div>` });
 
   V.pricing = () => {
     const p = B.SERVICE_PRICING;

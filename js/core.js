@@ -111,7 +111,6 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
   }
 
   const demoGuides = {
-    welcome: "Choose a workspace to explore, or select a club to try the membership form.",
     signin: "Use the example email and select Continue to demo.",
     home: "Choose a section to explore shows, memberships, sanctions or points.",
     events: "Choose Upcoming or Report status to explore show records.",

@@ -236,7 +236,7 @@ test("all portal routes render, links are wired, and host sanctions omit exhibit
   assert.ok(!html.includes("Breed club / payment"));
   assert.ok(!html.includes("Payment pending"));
   assert.ok(!html.includes("Paid, issued"));
-  assert.match(App.views.welcome().html, /Join your club here/);
+  assert.doesNotMatch(App.views.welcome().html, /Join your club here/);
   const index = fs.readFileSync(require.resolve("../index.html"), "utf8");
   assert.match(index, /js\/portal\.js/);
 });

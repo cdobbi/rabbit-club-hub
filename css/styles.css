@@ -45,7 +45,7 @@ header{background:var(--brand);color:#fff;padding:0 24px;display:flex;align-item
 .welcome-page .workspace-card b{font-size:13px}
 .welcome-page .workspace-role{font-size:10px}
 .welcome-page .welcome-hint{margin:12px 0 8px}
-.welcome-tools{display:flex;gap:18px;font-size:12px;margin-bottom:8px}
+.welcome-tools{display:flex;gap:18px;font-size:12px;margin:12px 0 8px;flex-wrap:wrap;align-items:baseline}
 @media(max-width:760px){.welcome-page .workspace-card{padding:10px 12px!important}.welcome-page .workspace-card p{margin:4px 0 6px}.welcome-page .workspace-cards{gap:8px}}
 .price{font-size:34px;font-weight:700;color:var(--workspace-color);line-height:1.2;margin:10px 0}
 .price small{display:block;font-size:13px;font-weight:500;margin-top:6px}

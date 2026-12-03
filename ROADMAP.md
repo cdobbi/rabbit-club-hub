@@ -51,3 +51,12 @@ Do not implement this until the user resumes the work. This takes precedence ove
 The app already has connected workspaces, local JSON storage, membership/sanction records, club inquiry/minute desks, and local rabbit registration with area-secretary review. Registration review is not real-show acceptance. Payments, secure permissions, report-content delivery and actual points calculations remain future work.
 
 When the user resumes, start with all memberships in MemberClubHub, then revisit reusable profiles, entry corrections and report upload/review. Do not treat this roadmap as authorization to implement every item at once.
+
+## Working rules
+
+- Keep it simple. Reuse existing pages and records; don't rebuild what already works.
+- Keep the current design and colors.
+- The landing page does one thing: choose a workspace. Joining or choosing clubs happens inside MemberClubHub.
+- "All memberships" is mostly built in **Memberships** (every club with its status, good-through date and Renew/Apply). The next step is a small **My clubs** selector there, using existing records.
+- Don't add features, UI or scope without asking first.
+- Don't commit, push or run tests unless asked.
