@@ -317,3 +317,21 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
  body[data-workspace=breed] header nav a{color:var(--ink);padding:10px 14px;border:0;border-left:3px solid transparent;white-space:normal;line-height:1.3}
  body[data-workspace=breed] header nav a.on,body[data-workspace=breed] header nav a:hover,body[data-workspace=breed] header nav a:focus-visible{color:var(--brand);border-left-color:var(--brand);background:var(--chip)}
 }
+
+/* Visual polish: background, hover and entrance motion. Presentation only. */
+body{background-attachment:fixed;background-image:radial-gradient(circle at 12% 8%,color-mix(in srgb,var(--brand) 10%,transparent),transparent 42%),radial-gradient(circle at 92% 28%,color-mix(in srgb,var(--brand2) 9%,transparent),transparent 38%),radial-gradient(color-mix(in srgb,var(--brand) 9%,transparent) 1px,transparent 1.5px);background-size:auto,auto,22px 22px}
+body[data-workspace=entry]{background-image:radial-gradient(circle at 8% 10%,#24543c1f,transparent 40%),radial-gradient(circle at 50% 95%,#7a2e1f1a,transparent 42%),radial-gradient(circle at 94% 12%,#30355f1f,transparent 40%),radial-gradient(#6b635c14 1px,transparent 1.5px);background-size:auto,auto,auto,22px 22px}
+.workspace-card,.card{transition:transform .18s ease,box-shadow .18s ease}
+.workspace-card:hover,.workspace-card:focus-visible{transform:translateY(-3px);box-shadow:0 10px 24px #00000018}
+.welcome-page h1{font-size:32px;letter-spacing:-.01em}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.welcome-page .workspace-card{animation:rise .45s ease both}
+.welcome-page .workspace-card.breed{animation-delay:.08s}
+.welcome-page .workspace-card.member{animation-delay:.16s}
+@media(prefers-reduced-motion:reduce){.workspace-card,.card{transition:none}.welcome-page .workspace-card{animation:none}.workspace-card:hover{transform:none}}
+.help-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;margin-left:8px;border:2px solid var(--brand);border-radius:50%;background:#fff;font-size:15px;line-height:1;vertical-align:middle;cursor:pointer;transition:background .15s}
+.help-btn:hover,.help-btn:focus-visible{background:var(--chip)}
+#help-dialog{width:min(520px,calc(100% - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink)}
+#help-dialog::backdrop{background:#00000070}
+#help-dialog h2{margin:0 0 10px}#help-dialog ul{margin:0 0 16px;padding-left:20px;font-size:14px;line-height:1.5}#help-dialog li{margin-bottom:8px}
+.hint{color:var(--muted);font-size:13px;margin:8px 0}

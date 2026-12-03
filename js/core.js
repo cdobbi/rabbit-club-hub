@@ -87,7 +87,7 @@
     entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
   };
   function workspaceLinks(workspace) {
-    return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Landing page / choose a demo</a></div>';
+    return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Choose a workspace</a></div>';
   }
   function navigation(items, on) {
     return `<button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" data-act="toggleNav">☰ <span>Menu</span></button>
@@ -190,13 +190,17 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "me", "join", "results", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
-    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub · demo"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     App.$("#data-origin").textContent = App.sampleMode ? "Fictional samples · separate from your working data" : App.db.breeders.length ? `Actual public breeders (${App.db.breeders.length}) · demo records elsewhere` : "Demo records · no breeders imported";
     const guide = demoGuides[name];
-    const guideHtml = guide ? `<aside class="demo-instruction demo-guide" aria-label="Demo guide"><strong>Demo guide:</strong> ${App.esc(guide)}</aside>` : "";
-    App.$("#app").innerHTML = result.html.replace(/<h1(?:\s[^>]*)?>[\s\S]*?<\/h1>/i, (heading) =>
-      /not found|no host clubs/i.test(heading) ? heading : heading + guideHtml);
+    const notes = [];
+    const page = result.html.replace(/<(p|div|small|aside)\b[^>]*\bclass="[^"]*\bdemo-instruction\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g, (match, tag, inner) => { notes.push(inner.trim()); return ""; });
+    if (guide) notes.unshift(App.esc(guide));
+    const heading = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/i.exec(page);
+    const helpable = notes.length && heading && !/not found|no host clubs/i.test(heading[1]);
+    App.ui.help = helpable ? { title: heading[1].replace(/<[^>]+>/g, "").trim(), notes } : null;
+    App.$("#app").innerHTML = helpable ? page.replace(heading[0], heading[0].replace(/<\/h1>$/i, ' <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h1>')) : page;
     App.$("#app").querySelectorAll?.("table").forEach((table) => {
       const headings = [...table.querySelectorAll(":scope > thead > tr > th")];
       if (!headings.length) return;
@@ -208,7 +212,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
         });
       });
     });
-    document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name + " (demo)";
+    document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name;
     if (result.after) result.after();
     if (!result.keepScroll) window.scrollTo(0, 0);
   };
@@ -225,6 +229,12 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
   });
 
   App.actions = {
+    showHelp() {
+      if (!App.ui.help) return;
+      App.$("#help-title").innerHTML = App.ui.help.title;
+      App.$("#help-body").innerHTML = "<ul>" + App.ui.help.notes.map((note) => `<li>${note}</li>`).join("") + "</ul>";
+      App.$("#help-dialog").showModal();
+    },
     demoSignOut(el) {
       delete App.demoSessions[el.dataset.workspace];
       App.ui.signinNext = null;

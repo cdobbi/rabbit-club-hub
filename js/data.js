@@ -260,8 +260,18 @@
       return [p, amount];
     }));
     const votingUrl = votingLink(input.votingUrl);
+    const entryFee = input.entryFee === undefined ? c.entryFee : input.entryFee;
+    if (entryFee !== undefined && (!Number.isFinite(entryFee) || entryFee < 0)) throw new Error("Enter a nonnegative entry fee per rabbit per show.");
     Object.assign(c, { dues, votingUrl });
+    if (entryFee !== undefined) c.entryFee = entryFee;
     return c;
+  }
+  function entryBalance(db, registration) {
+    const club = db.showClubs.find((c) => c.id === registration.showClubId);
+    if (!club || !Number.isFinite(club.entryFee) || registration.status === "Withdrawn") return null;
+    const entries = registration.rabbits.reduce((n, rabbit) => n + rabbit.shows.length, 0);
+    const owed = Math.round(club.entryFee * entries * 100) / 100, paid = registration.entryPayment?.amount || 0;
+    return { entries, owed, paid, due: Math.max(0, Math.round((owed - paid) * 100) / 100) };
   }
   function recordEntryPayment(db, clubId, id, input, date) {
     const r = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
@@ -422,6 +432,7 @@
         officeText(r.show, "a show name", 200);
       }
       if (c.dues !== undefined && (!c.dues || ["Individual", "Youth", "Family"].some((p) => !Number.isFinite(c.dues[p]) || c.dues[p] < 0))) throw new Error("Host dues need a nonnegative amount for every plan.");
+      if (c.entryFee !== undefined && (!Number.isFinite(c.entryFee) || c.entryFee < 0)) throw new Error("Host entry fee must be a nonnegative amount.");
       votingLink(c.votingUrl);
     }
   }
@@ -794,7 +805,7 @@
     return db;
   }
 
-  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, membershipExpiry, applicationAmount, submitMembership, reviewMembership, savePointEntry, pointsLedger, saveHostContact, addJudgingDate, saveHostSettings, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, membershipExpiry, applicationAmount, submitMembership, reviewMembership, savePointEntry, pointsLedger, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

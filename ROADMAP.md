@@ -8,9 +8,16 @@ Enter information once and let the show secretary, breed-club secretary and exhi
 
 ## Recommended next priorities
 
-### Next session: all memberships in MemberClubHub
+### Decisions recorded December 3, 2026
 
-The user requested this direction and deferred implementation until next time:
+- Memberships in MemberClubHub are for **breed clubs only**. Host clubs keep their own separate roster, dues, applications and voting link in HostClubHub, and share their own join link. A **My clubs** selector is only needed if more than one breed club connects.
+- Youth status stays by **birthday (age 19)**, matching the RRCA by-laws checked; school grade is not used.
+- Payments stay **inside each club**: entry fees to the host club, dues and sanction fees to the breed club. MemberClubHub's **What I owe** only lists amounts by club; it collects no money.
+- Report flow: the host club sends the show report to the breed club, the breed club posts the points (ear number, points, date, Open/Youth) and opens an **Email exhibitor** draft, and the exhibitor checks **Points** in their account.
+- Host entry fees are one amount per rabbit per show per host club, as other show software and club show pages do.
+- Left for later: check-in, automatic dues reminders, merch e-commerce, real email sending and real report upload. A RingMaster Show Sweepstakes Report was shared as a sample format (exhibitor, class points, BOB/BOS points, total); it has no ear numbers and contains a real exhibitor's name and address, so redact it before adding it to the repository.
+
+Earlier notes from the previous session, kept for context:
 
 - MemberClubHub is the single place members sign in to see information and memberships across participating breed clubs and area clubs.
 - Add a small **My clubs** selector while preserving the current design and three workspaces.
@@ -20,7 +27,7 @@ The user requested this direction and deferred implementation until next time:
 - Each secretary manages only their own club's roster.
 - Start with explicitly fictional linked memberships. Real authentication and club permissions remain prerequisites for live use.
 
-Do not implement this until the user resumes the work. This takes precedence over the suggested priorities below.
+Do not implement the rest of these earlier notes until the user resumes the work. This takes precedence over the suggested priorities below.
 
 1. **Reusable exhibitor and rabbit profiles** — reuse contact details and rabbit records across shows instead of typing them again. The current registration form captures rabbit details per submission; reusable profiles are still future work.
 2. **Self-service entry corrections** — allow exhibitors to correct tattoos, classes and show selections before a club-defined deadline. Keep a change history and notify the secretary of relevant changes. The current demo requires withdrawal and replacement.

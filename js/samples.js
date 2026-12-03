@@ -7,9 +7,10 @@
     { name: "Alex Demo", rabbitry: "Demo Valley Rabbitry", city: "Demo City", state: "OH", email: "valley@example.com", phone: "" },
   ];
   function populateClubSamples(db) {
-    if (db.portalSampleVersion === 1) return db;
+    if (db.portalSampleVersion === 2) return db;
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
+      if (!Number.isFinite(c.entryFee)) c.entryFee = 4;
     }
     const c = db.showClubs.find((r) => r.id === db.showCatalog[0].showClubId);
     if (c && !c.judges.length) {
@@ -40,7 +41,7 @@
         }
       }
     }
-    db.portalSampleVersion = 1;
+    db.portalSampleVersion = 2;
     return db;
   }
   function buildSampleSeed() {

@@ -33,7 +33,7 @@
 ${tab === "upcoming" ? `<div class="tile-grid">${up.map(showTile).join("") || `<p class="sub">No upcoming shows.</p>`}</div>`
     : `<p class="sub" style="margin-top:-8px">A show report is the results. The host club's show secretary sends it within 30 days, then points post.</p>
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>Shows</th><th>Report</th></tr></thead><tbody>
-${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${e.shows.length}</td><td>${e.report === "processed" ? `<span class="chip ok">In · ${App.fmtShort(e.reportOn)}</span>` : e.reportDelivery ? '<span class="chip info">Demo handoff · awaiting review</span>' : `<span class="chip warn">Waiting ${App.days(e.date, t)} days</span>`}</td></tr>`).join("")}
+${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${e.shows.length}</td><td>${e.report === "processed" ? `<span class="chip ok">In · ${App.fmtShort(e.reportOn)}</span>` : e.reportDelivery ? '<span class="chip info">Handoff · awaiting review</span>' : `<span class="chip warn">Waiting ${App.days(e.date, t)} days</span>`}</td></tr>`).join("")}
 </tbody></table></div>`}`, "Shows");
   };
 
@@ -56,8 +56,8 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
  <div class="step" tabindex="0"><span class="chip">1</span> You request<div class="tip">List each show at the host club's event and the ARBA sanction number it was given.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">2</span> You pay ${esc(c.abbr)}<div class="tip">Check or PayPal. Open $${c.fees.open} · Youth $${c.fees.youth}, or free with an Open.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">3</span> We confirm payment<div class="tip">The ${esc(c.abbr)} secretary checks your payment came in and approves the request.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">The ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601) appear in HostClubHub after approval. No copying them back through you. Demo only: no email sent.</div></div><span>→</span>
- <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The host club's show secretary hands off the report to the breed club for review. Nothing for you to send. In this demo only handoff metadata is recorded; results are not imported or scored.</div></div>
+ <div class="step" tabindex="0"><span class="chip">4</span> Show secretary is told<div class="tip">The ${esc(c.abbr)} sanction numbers (like ${esc(c.prefix)}ZOA0601) appear in HostClubHub after approval. No copying them back through you.</div></div><span>→</span>
+ <div class="step" tabindex="0"><span class="chip">5</span> After the show<div class="tip">The host club's show secretary hands off the report to the breed club for review. Nothing for you to send. Only handoff details are recorded; results are not imported or scored.</div></div>
 </div>
 <div class="rq-grid">
  <div class="card">
@@ -127,10 +127,10 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const sampleEmail = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
     const email = App.sampleMode ? sampleEmail : "demo@example.com";
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
-<h1>Demo login</h1><p class="sub">${names[workspace]}</p>
+<h1>Sign in</h1><p class="sub">${names[workspace]}</p>
 <label for="signin-email">Example email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
 <p class="demo-instruction">This is a preview, not a secure login. No password or sign-in link is sent.</p>
-<button class="btn block" type="submit">Continue to demo</button>
+<button class="btn block" type="submit">Continue</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
   App.actions.demoSignIn = () => {
@@ -166,7 +166,7 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const input = (key, label, type = "text", required = true) => `<div><label for="join-${key}">${label}</label><input id="join-${key}" type="${type}" ${required ? "required" : ""} value="${esc(j[key])}" oninput="App.ui.join.${key}=this.value"></div>`;
     const descriptions = { Individual: "One adult, age 19 or older.", Youth: "One youth, younger than 19.", "Husband/Wife": "Two adults in the same household.", Family: breed ? "Two adults and up to three children." : "2 to 10 people sharing an address (demo policy)." };
     return pub("join", `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
-${App.clubChooser(key)}
+${breed ? App.clubChooser(key) : ""}
 <p class="demo-instruction">Demo only: use fictional contact information. Youth age out on their 19th birthday, not by school grade. No payment is collected.</p>
 ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
 <form id="join-form" onsubmit="event.preventDefault();App.actions.submitJoin()">
@@ -197,7 +197,7 @@ ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
       App.audit("Demo membership application saved", `${application.id} · ${application.clubName} · ${j.plan} · ${App.money(application.amount)}`);
       App.ui.join = null;
       App.toast("Application saved for this club. No payment or email sent.");
-      App.go("memberships");
+      App.go(j.clubKey === "breed" ? "memberships" : "welcome");
     } catch (error) { j.err = error.message; App.render(); }
   };
   V.applications = () => V.memberships();

@@ -36,6 +36,20 @@ test("rabbit registration preserves fees, sanctions and memberships and survives
   assert.deepEqual(B.validateDatabase(JSON.parse(JSON.stringify(db))).registrations, db.registrations);
 });
 
+test("host entry fee drives owed, received and due per registration and rejects bad values", () => {
+  const { db, e, c, input } = setup();
+  const row = B.submitRegistration(db, e.id, input, B.TODAY);
+  assert.equal(B.entryBalance(db, row), null);
+  assert.throws(() => B.saveHostSettings(db, c.id, { Individual: 20, Youth: 10, Family: 30, votingUrl: "", entryFee: -1 }), /entry fee/);
+  B.saveHostSettings(db, c.id, { Individual: 20, Youth: 10, Family: 30, votingUrl: "", entryFee: 4.5 });
+  assert.deepEqual(B.entryBalance(db, row), { entries: 1, owed: 4.5, paid: 0, due: 4.5 });
+  B.recordEntryPayment(db, c.id, row.id, { amount: 10, method: "Cash", ref: "R1" }, B.TODAY);
+  assert.equal(B.entryBalance(db, row).due, 0);
+  B.withdrawRegistration(db, row.householdId, row.id);
+  assert.equal(B.entryBalance(db, row), null);
+  assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).showClubs.find((r) => r.id === c.id).entryFee, 4.5);
+});
+
 test("missing rabbit fields, duplicate shows, invalid contact and adult Youth entries fail without mutation", () => {
   const { db, e, input } = setup();
   const youth = e.shows.find((s) => s.type === "Youth");

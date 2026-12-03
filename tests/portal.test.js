@@ -216,12 +216,19 @@ test("member pages do not show other households, and club reviews never include 
   assert.ok(!App.views.home().html.includes("Gideon Marsh"));
 });
 
-test("member overview highlights breed and host membership summaries", () => {
+test("member account and memberships are breed-club only; what is owed is listed by club", () => {
   const App = browser(), club = App.db.showClubs[0];
   club.members.push({ householdId: "H1", expires: "2027-11-07" });
   const html = App.views.me().html;
   assert.match(html, /class="membership-summary">RRCA/);
-  assert.ok(html.includes(`<p class="membership-summary">${App.esc(club.name)} · 2027-11-07</p>`));
+  assert.ok(!html.includes(`class="membership-summary">${App.esc(club.name)}`));
+  assert.doesNotMatch(App.views.memberships().html, /Host club/);
+
+  const e = App.db.showCatalog[0];
+  assert.match(html, new RegExp(`What I owe[\\s\\S]*${App.esc(e.club)}[\\s\\S]*Show entries`));
+  assert.match(App.views.showentries().html, /Totals by exhibitor/);
+  delete club.entryFee;
+  assert.match(App.views.showentries().html, /Set an entry fee/);
 });
 
 test("all portal routes render, links are wired, and host sanctions omit exhibitor payment status", () => {
@@ -262,7 +269,7 @@ test("demos have separate navigation and service pricing is hidden", () => {
   App.demoSessions.show = true;
   App.testLocation.hash = "#showadmin";
   App.render();
-  assert.match(App.$("#workspace-switcher").innerHTML, /Landing page \/ choose a demo/);
+  assert.match(App.$("#workspace-switcher").innerHTML, /Choose a workspace/);
   assert.doesNotMatch(App.$("#workspace-switcher").innerHTML, /signin\/|pricing/i);
   App.testLocation.hash = "#pricing";
   App.render();
@@ -303,7 +310,7 @@ test("demo limitations are visible in the shared bar and highlighted on relevant
   }
 });
 
-test("each available demo page renders a highlighted, page-specific guide", () => {
+test("each available page keeps instructions in a help dialog, not on the page", () => {
   const App = browser();
   App.demoSessions = { show: true, breed: true, member: true };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
@@ -312,12 +319,15 @@ test("each available demo page renders a highlighted, page-specific guide", () =
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;
     App.render();
-    assert.match(App.$("#app").innerHTML, /class="demo-instruction demo-guide"/, name);
+    const page = App.$("#app").innerHTML;
+    assert.match(page, /class="help-btn"/, name);
+    assert.doesNotMatch(page, /demo-instruction|demo-guide/, name);
+    assert.ok(App.ui.help.title && App.ui.help.notes.length, name);
   }
   App.testLocation.hash = "#showmembers";
   App.render();
-  assert.match(App.$("#app").innerHTML, /Choose a host club, search its members, or open Review applications/);
+  assert.match(App.ui.help.notes.join(" "), /Choose a host club, search its members, or open Review applications/);
   App.testLocation.hash = "#pointentry/missing";
   App.render();
-  assert.doesNotMatch(App.$("#app").innerHTML, /class="demo-instruction demo-guide"/);
+  assert.doesNotMatch(App.$("#app").innerHTML, /class="help-btn"/);
 });
