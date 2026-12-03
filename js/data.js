@@ -328,7 +328,7 @@
         id: "SC" + (i + 1), name: e.club, secretary: e.secretary, email: e.secEmail,
         members: [
           { id: "SC" + (i + 1) + "-1", name: e.secretary, email: e.secEmail, role: "Secretary", expires: "2027-12-31" },
-          { id: "SC" + (i + 1) + "-2", name: "Morgan Sample", email: "morgan.sc" + (i + 1) + "@example.com", role: "Member", expires: "2027-12-31" },
+          { id: "SC" + (i + 1) + "-2", name: "Morgan Hale", email: "morgan.sc" + (i + 1) + "@example.com", role: "Member", expires: "2027-12-31" },
         ],
       }));
     }
@@ -659,7 +659,7 @@
         fees: { open: 12, youth: 4 },
         pointsYear: 2026,
         adminName: "Jordan Avery",
-        secretary: { name: "Jordan Avery", email: "secretary@rrca-demo.example", paypal: "paypal@rrca-demo.example", mail: "PO Box 100, Sample City, UT 84000" },
+        secretary: { name: "Jordan Avery", email: "secretary@rrca.example", paypal: "paypal@rrca.example", mail: "PO Box 100, Logan, UT 84321" },
       },
       households: [],
       payments: [],

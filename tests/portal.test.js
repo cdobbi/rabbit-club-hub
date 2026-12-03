@@ -98,8 +98,8 @@ test("points include all four verified categories with private filters and separ
   assert.deepEqual(B.POINT_CATEGORIES, ["Sweepstakes", "Quality Points", "Rabbit of the Year", "Herdsman"]);
   const rows = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", year: 2026 });
   assert.ok(rows.every((r) => r.householdId === "H1"));
-  assert.deepEqual(rows.filter((r) => r.personId === "H1-1").map((r) => r.runningTotal), [32, 56, 98]);
-  assert.deepEqual(rows.filter((r) => r.personId === "H1-3").map((r) => r.runningTotal), [18, 39]);
+  assert.deepEqual(rows.filter((r) => r.personId === "H1-1").map((r) => r.runningTotal), [32, 56, 74, 116, 144, 180]);
+  assert.deepEqual(rows.filter((r) => r.personId === "H1-3").map((r) => r.runningTotal), [18, 39, 54, 80, 102]);
   const blue = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", variety: "Blue" });
   assert.ok(blue.every((r) => r.variety === "Blue"));
   assert.equal(blue.find((r) => r.personId === "H1-1").runningTotal, 24);

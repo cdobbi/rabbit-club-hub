@@ -16,7 +16,7 @@
 <div class="grid g3" style="margin-bottom:24px">
  <a class="big" data-go="results"><div class="ic">🏆</div><h2>Results &amp; Standings</h2><p>Sweepstakes, quality points, Rabbit of the Year, nationals and convention.</p></a>
  <a class="big" data-go="events"><div class="ic">📅</div><h2>Upcoming shows</h2><p>${next.length} sanctioned shows coming up.${next[0] ? ` Next: ${esc(next[0].club)}, ${esc(next[0].city)} ${next[0].state} · ${App.fmtShort(next[0].date)}.` : ""}</p></a>
- <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at an host club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
+ <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at a host club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
 </div>
 <div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating host club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
@@ -51,7 +51,7 @@ ${past.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><
 <div class="rq">
 <p class="demo-instruction">Demo requests are saved locally, not sent to clubs. No payment is collected or email sent.</p>
 <div style="margin-bottom:8px"><h1 style="font-size:24px">Request a Rhinelander sanction</h1>
-<p class="sub" style="margin:0;font-size:14px">So your Rhinelander wins at an host club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p></div>
+<p class="sub" style="margin:0;font-size:14px">So your Rhinelander wins at a host club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p></div>
 <div class="steps5">
  <div class="step" tabindex="0"><span class="chip">1</span> You request<div class="tip">List each show at the host club's event and the ARBA sanction number it was given.</div></div><span>→</span>
  <div class="step" tabindex="0"><span class="chip">2</span> You pay ${esc(c.abbr)}<div class="tip">Check or PayPal. Open $${c.fees.open} · Youth $${c.fees.youth}, or free with an Open.</div></div><span>→</span>
@@ -184,7 +184,7 @@ ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
  ${select("payment", "Payment preference", [["PayPal", "PayPal"], ["Check", "Check"]])}
  <p class="payment-info demo-instruction">This demo does not take payments. ${breed ? 'For real payment instructions, use <a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA\'s official Join page</a>.' : "Ask this host club's secretary for real payment instructions."}</p>
  ${breed ? `<p class="sub eligibility">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
- <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save demo application</button>
+ <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save application</button>
  <p class="demo-instruction">Saved locally for this club's secretary. No payment or email is sent. Approval is separate.</p>
  </div>
 </div></form>`, "Join / Renew");

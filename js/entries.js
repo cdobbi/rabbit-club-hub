@@ -31,7 +31,7 @@
 
   App.entryShowList = () => {
     const events = B.openEntryEvents(App.db, App.today());
-    return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find an host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
+    return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
 <div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small></div><a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits</a></div>`).join("") || '<p class="sub">No participating shows have opened demo entries yet. Host clubs open entries from HostClubHub.</p>'}</div>
 <p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>`;
   };

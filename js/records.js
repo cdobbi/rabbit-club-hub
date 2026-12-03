@@ -19,7 +19,7 @@
       ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Host club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
       ["Review note", (r) => r.reviewNote], ["Rabbits / selected shows", (r) => JSON.stringify(r.rabbits)]] },
-    breeders: { label: App.sampleMode ? "Fictional breeder examples" : "Actual public breeders", rows: () => App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders, cols: [
+    breeders: { label: App.sampleMode ? "Sample breeders" : "Actual public breeders", rows: () => App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders, cols: [
       ["ID", (b) => b.id], ["Name", (b) => b.name], ["Rabbitry", (b) => b.rabbitry], ["City", (b) => b.city], ["State", (b) => b.state],
       ["Email", (b) => b.email], ["Phone", (b) => b.phone], ["Data origin", (b) => b.origin], ["Source", (b) => b.source], ["Imported", (b) => b.importedOn]] },
     households: { label: "Memberships", rows: () => db().households, cols: [

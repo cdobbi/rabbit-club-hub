@@ -2,58 +2,90 @@
 (function (root) {
   const B = root.BCH || require("./data.js");
   const breeders = [
-    { name: "Morgan Sample", rabbitry: "Sample Ridge Rabbitry", city: "Sample City", state: "UT", email: "ridge@example.com", phone: "" },
-    { name: "Taylor Example", rabbitry: "Example Meadow Rabbits", city: "Example Town", state: "WY", email: "meadow@example.com", phone: "" },
-    { name: "Alex Demo", rabbitry: "Demo Valley Rabbitry", city: "Demo City", state: "OH", email: "valley@example.com", phone: "" },
+    { name: "Morgan Ellis", rabbitry: "Ridgeline Rabbitry", city: "Logan", state: "UT", email: "ridge@example.com", phone: "" },
+    { name: "Taylor Brooks", rabbitry: "Meadow Run Rabbits", city: "Casper", state: "WY", email: "meadow@example.com", phone: "" },
+    { name: "Alex Rowan", rabbitry: "Rowan Valley Rabbitry", city: "Zanesville", state: "OH", email: "valley@example.com", phone: "" },
   ];
   function populateClubSamples(db) {
-    if (db.portalSampleVersion === 2) return db;
+    if (db.portalSampleVersion === 3) return db;
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
       if (!Number.isFinite(c.entryFee)) c.entryFee = 4;
     }
+    const sampleClub = db.showClubs.find((r) => r.id === db.showCatalog[0].showClubId);
+    if (sampleClub && sampleClub.members.length < 6) {
+      for (const [name, role, expires] of [["Hannah Brooks", "Member", "2027-06-30"], ["Dale Whitaker", "Member", "2027-06-30"], ["Priya Nair", "Youth", "2027-06-30"],
+        ["Eli Thornton", "Member", "2026-10-31"], ["Marcy Lowell", "Member", "2027-06-30"], ["Owen Pratt", "Family", "2027-06-30"]]) {
+        sampleClub.members.push({ id: `${sampleClub.id}-${sampleClub.members.length + 1}`, name, email: name.toLowerCase().replace(/ /g, ".") + "@example.com", phone: "555-0130", role, expires });
+      }
+    }
     const c = db.showClubs.find((r) => r.id === db.showCatalog[0].showClubId);
     if (c && !c.judges.length) {
-      const judge = B.saveHostContact(db, c.id, "judges", { name: "Taylor Sample", email: "judge@example.com", phone: "555-0120", bio: "Fictional judge. Full-arch breed experience; enjoys teaching new exhibitors." });
-      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-03-14", show: "Spring sample show" });
-      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-12-12", show: "Winter sample show" });
-      for (const [name, role] of [["Morgan Example", "President"], ["Casey Sample", "Vice President"], ["Riley Example", "Director"]]) {
-        B.saveHostContact(db, c.id, "officers", { name, email: role.toLowerCase().replace(/ /g, "") + "@example.com", phone: "555-0121", bio: role + " (fictional sample)" });
+      const judge = B.saveHostContact(db, c.id, "judges", { name: "Taylor Whitfield", email: "judge@example.com", phone: "555-0120", bio: "Full-arch breed experience; enjoys teaching new exhibitors." });
+      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-03-14", show: "Spring Classic" });
+      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2025-11-08", show: "Fall Show" });
+      B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-12-12", show: "Winter Show" });
+      const second = B.saveHostContact(db, c.id, "judges", { name: "Renee Alvarado", email: "renee.alvarado@example.com", phone: "555-0122", bio: "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds." });
+      B.addJudgingDate(db, c.id, { judgeId: second.id, date: "2026-09-19", show: "Late Summer Show" });
+      B.addJudgingDate(db, c.id, { judgeId: second.id, date: "2025-12-06", show: "Winter Show" });
+      const third = B.saveHostContact(db, c.id, "judges", { name: "Marcus Tolliver", email: "marcus.tolliver@example.com", phone: "555-0123", bio: "Longtime breeder and judge; mentors youth exhibitors." });
+      B.addJudgingDate(db, c.id, { judgeId: third.id, date: "2026-06-13", show: "Spring Classic" });
+      for (const [name, role] of [["Morgan Hale", "President"], ["Casey Lindgren", "Vice President"], ["Riley Chen", "Director"]]) {
+        B.saveHostContact(db, c.id, "officers", { name, email: role.toLowerCase().replace(/ /g, "") + "@example.com", phone: "555-0121", bio: role });
       }
     }
-    if (!db.pointEntries.length) {
-      const examples = [
-        ["H1", "H1-1", "RHYOA0951", "AV-21", "Black", 32, "Show"],
-        ["H1", "H1-1", "RHXOA2201", "AV-09", "Blue", 24, "Nationals"],
-        ["H1", "H1-1", "RHZOA0311", "AV-21", "Black", 42, "Convention"],
-        ["H1", "H1-3", "RHYYA0952", "LA-12", "Black", 18, "Show"],
-        ["H1", "H1-3", "RHYYA1031", "LA-15", "Blue", 21, "Nationals"],
-        ["H2", "H2-1", "RHXOA2203", "EH-10", "Black", 36, "Show"],
-      ];
-      for (const [householdId, personId, number, ear, variety, points, eventType] of examples) {
-        const s = db.sanctions.find((r) => r.number === number);
-        const e = s && db.events.find((r) => r.id === s.eventId);
-        if (!e) throw new Error("Sample ledger requires its linked issued sanction.");
-        for (const category of B.POINT_CATEGORIES) {
-          B.savePointEntry(db, { householdId, personId, sanctionNumber: number, date: e.date, division: s.type,
-            ear, variety, category, eventType, points: category === "Sweepstakes" ? points : category === "Quality Points" ? 2 : category === "Rabbit of the Year" ? 12 : 1,
-            award: "BOB", status: "Reviewed", rabbitCount: 8, exhibitorCount: 4, source: "Fictional ledger example; not an official calculation" });
-        }
+    const examples = [
+      ["H1", "H1-1", "RHYOA0951", "AV-21", "Black", 32, "Show", "BOB"], ["H1", "H1-1", "RHXOA2201", "AV-09", "Blue", 24, "Nationals", "BOB"],
+      ["H1", "H1-1", "RHZOA0311", "AV-21", "Black", 42, "Convention", "BOB"], ["H1", "H1-1", "RHXOA2817", "AV-21", "Black", 28, "Show", "BOS"],
+      ["H1", "H1-1", "RHYOA4862", "AV-09", "Blue", 36, "Show", "BOB"], ["H1", "H1-1", "RHXOA2203", "AV-14", "Blue", 18, "Show", "2nd place"],
+      ["H1", "H1-3", "RHYYA0952", "LA-12", "Black", 18, "Show", "BOB"], ["H1", "H1-3", "RHYYA1031", "LA-15", "Blue", 21, "Nationals", "BOS"],
+      ["H1", "H1-3", "RHXYA2818", "LA-12", "Black", 26, "Show", "BOB"], ["H1", "H1-3", "RHYYA4863", "LA-15", "Blue", 22, "Show", "BOS"], ["H1", "H1-3", "RHZYA0409", "LA-12", "Black", 15, "Show", "2nd place"],
+      ["H2", "H2-1", "RHXOA2203", "EH-10", "Black", 36, "Show", "BOB"], ["H2", "H2-1", "RHYOA0951", "EH-10", "Black", 20, "Show", "BOS"],
+      ["H2", "H2-1", "RHZOA0311", "EH-11", "Blue", 30, "Convention", "BOB"], ["H2", "H2-1", "RHXOA2817", "EH-10", "Black", 34, "Show", "BOB"], ["H2", "H2-1", "RHYOA4864", "EH-11", "Blue", 25, "Show", "BOS"],
+      ["H2", "H2-3", "RHYYA0952", "WH-03", "Blue", 22, "Show", "BOS"], ["H2", "H2-3", "RHYYA1031", "WH-03", "Blue", 28, "Nationals", "BOB"],
+      ["H2", "H2-3", "RHXYA2818", "WH-04", "Black", 17, "Show", "2nd place"], ["H2", "H2-3", "RHYYA4863", "WH-03", "Blue", 19, "Show", "BOS"],
+      ["H3", "H3-1", "RHYOA0951", "TC-07", "Black", 26, "Show", "BOB"], ["H3", "H3-1", "RHXOA2201", "TC-07", "Black", 31, "Nationals", "BOB"],
+      ["H3", "H3-1", "RHZOS0312", "TC-08", "Blue", 22, "Convention", "BOS"], ["H3", "H3-1", "RHYOA4862", "TC-07", "Black", 27, "Show", "BOS"],
+      ["H3", "H3-3", "RHYYA0952", "BC-02", "Black", 14, "Show", "2nd place"], ["H3", "H3-3", "RHZYA0409", "BC-02", "Black", 20, "Show", "BOS"], ["H3", "H3-3", "RHXYA2818", "BC-05", "Blue", 23, "Show", "BOS"],
+      ["H3", "H3-4", "RHYYA1031", "FC-01", "Blue", 16, "Nationals", "2nd place"], ["H3", "H3-4", "RHYYA4863", "FC-01", "Blue", 21, "Show", "BOB"],
+      ["H5", "H5-1", "RHXOA2201", "NQ-12", "Blue", 19, "Nationals", "BOS"], ["H5", "H5-1", "RHZOA0311", "NQ-12", "Blue", 24, "Convention", "BOS"], ["H5", "H5-1", "RHXOA2819", "NQ-13", "Black", 27, "Show", "BOB"],
+      ["H6", "H6-1", "RHYOA0951", "GM-04", "Black", 17, "Show", "2nd place"], ["H6", "H6-1", "RHXOA2203", "GM-04", "Black", 23, "Show", "BOS"], ["H6", "H6-1", "RHYOA4864", "GM-06", "Black", 30, "Show", "BOB"],
+      ["H7", "H7-1", "RHYYA0952", "IB-01", "Blue", 12, "Show", "2nd place"], ["H7", "H7-1", "RHZYA0409", "IB-01", "Blue", 18, "Show", "BOS"], ["H7", "H7-1", "RHYYA4863", "IB-02", "Black", 15, "Show", "2nd place"],
+      ["H8", "H8-1", "RHZOA0311", "DW-05", "Black", 21, "Convention", "2nd place"], ["H8", "H8-1", "RHXOA2819", "DW-05", "Black", 25, "Show", "BOS"],
+      ["H10", "H10-1", "RHXOA2201", "CV-02", "Black", 16, "Nationals", "2nd place"], ["H10", "H10-1", "RHZOS0527", "CV-03", "Blue", 20, "Show", "BOB"],
+      ["H12", "H12-1", "RHYYA1031", "MF-01", "Black", 14, "Nationals", "2nd place"], ["H12", "H12-1", "RHXYA2818", "MF-01", "Black", 19, "Show", "BOS"],
+    ];
+    const categoryPoints = { "Sweepstakes": (p) => p, "Quality Points": (p) => (p >= 30 ? 3 : 2), "Rabbit of the Year": (p) => Math.max(2, Math.round(p / 3)), "Herdsman": (p) => (p >= 25 ? 2 : 1) };
+    for (const [householdId, personId, number, ear, variety, points, eventType, award] of examples) {
+      const s = db.sanctions.find((r) => r.number === number);
+      const e = s && db.events.find((r) => r.id === s.eventId);
+      if (!e) throw new Error("Sample ledger requires its linked issued sanction.");
+      for (const category of B.POINT_CATEGORIES) {
+        if (db.pointEntries.some((r) => r.personId === personId && r.ear === ear && r.sanctionNumber === number && r.category === category)) continue;
+        B.savePointEntry(db, { householdId, personId, sanctionNumber: number, date: e.date, division: s.type,
+          ear, variety, category, eventType, points: categoryPoints[category](points), award, status: "Reviewed", rabbitCount: 8, exhibitorCount: 4,
+          source: `Show report ${number}` });
       }
     }
-    db.portalSampleVersion = 2;
+    const pending = db.sanctions.find((r) => r.number === "RHXOA2819"), pendingEvent = pending && db.events.find((r) => r.id === pending.eventId);
+    if (pendingEvent && !db.pointEntries.some((r) => r.status === "Draft")) {
+      B.savePointEntry(db, { householdId: "H6", personId: "H6-1", sanctionNumber: pending.number, date: pendingEvent.date, division: pending.type, ear: "GM-07",
+        variety: "Black", category: "Sweepstakes", eventType: "Show", points: 14, award: "2nd place", status: "Draft", rabbitCount: 8, exhibitorCount: 4,
+        source: "Report line awaiting club review" });
+    }
+    db.portalSampleVersion = 3;
     return db;
   }
   function buildSampleSeed() {
     const db = B.buildSeed(), h = db.households[0];
     db.applications = [
-      { id: "J-SAMPLE", date: B.TODAY, action: "new", plan: "Individual", years: 1, region: "Domestic", payment: "Check", amount: B.membershipFee("Individual", 1, "new", "Domestic"), people: [{ name: "Casey Example", division: "Adult", dob: "" }], email: "casey@example.com", phone: "555-0100", address: "100 Sample Lane", state: "UT", country: "USA", rabbitry: "Example Rabbitry", status: "Pending review" },
-      { id: "J-SAMPLE2", date: B.TODAY, action: "renew", plan: "Youth", years: 1, region: "Domestic", payment: "PayPal", amount: B.membershipFee("Youth", 1, "renew", "Domestic"), people: [{ name: "Robin Example", division: "Youth", dob: "2013-05-10" }], email: "robin@example.com", phone: "555-0101", address: "200 Sample Lane", state: "WY", country: "USA", rabbitry: "", status: "Pending review" },
+      { id: "J-SAMPLE", date: B.TODAY, action: "new", plan: "Individual", years: 1, region: "Domestic", payment: "Check", amount: B.membershipFee("Individual", 1, "new", "Domestic"), people: [{ name: "Casey Morgan", division: "Adult", dob: "" }], email: "casey@example.com", phone: "555-0100", address: "100 Maple Lane", state: "UT", country: "USA", rabbitry: "Morgan Rabbitry", status: "Pending review" },
+      { id: "J-SAMPLE2", date: B.TODAY, action: "renew", plan: "Youth", years: 1, region: "Domestic", payment: "PayPal", amount: B.membershipFee("Youth", 1, "renew", "Domestic"), people: [{ name: "Robin Keller", division: "Youth", dob: "2013-05-10" }], email: "robin@example.com", phone: "555-0101", address: "200 Cedar Lane", state: "WY", country: "USA", rabbitry: "", status: "Pending review" },
     ];
     for (const e of db.showCatalog) {
       const person = h.people[0];
       B.submitRegistration(db, e.id, { householdId: h.id, exhibitorId: person.id, email: h.email,
-        rabbits: [{ ear: "DEMO-" + e.id, breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [e.shows[0].arba] }] }, B.TODAY);
+        rabbits: [{ ear: "AV-3" + e.id.slice(3), breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [e.shows[0].arba] }] }, B.TODAY);
     }
     return B.validateDatabase(populateClubSamples(db));
   }
@@ -65,23 +97,23 @@
       email: h.email, phone: h.phone, address: h.address, state: h.state, country: "USA", rabbitry: "Demo Rabbitry",
     });
     if (name === "addmember" && !App.ui.nm.people[0][0]) Object.assign(App.ui.nm, {
-      people: [["Casey Example", "Adult"]], email: "casey@example.com", phone: "555-0100", address: "100 Sample Lane", state: "UT", ref: "DEMO-100",
+      people: [["Casey Morgan", "Adult"]], email: "casey@example.com", phone: "555-0100", address: "100 Maple Lane", state: "UT", ref: "CHK-1004",
     });
     if (name === "showpublish" && !App.ui.publish.city) Object.assign(App.ui.publish, {
-      date: "2027-02-20", city: "Sample City", state: "WY", shows: [{ name: "Open A", type: "Open", arba: "YOA9001" }, { name: "Youth A", type: "Youth", arba: "YYA9002" }],
+      date: "2027-02-20", city: "Logan", state: "WY", shows: [{ name: "Open A", type: "Open", arba: "YOA9001" }, { name: "Youth A", type: "Youth", arba: "YYA9002" }],
     });
     if (name === "host" && !App.ui.rq.club) Object.assign(App.ui.rq, {
       q: event.club, eventPick: event.id, club: event.club, city: event.city, state: event.state, date: event.date,
       secretary: event.secretary, secEmail: event.secEmail, shows: structuredClone(event.shows),
     });
     if (name === "newsanction" && !arg && !App.ui.ms.club) Object.assign(App.ui.ms, {
-      club: "Sample Valley Rabbit Club", city: "Sample City", state: "UT", date: "2027-02-27",
-      secretary: "Taylor Example", secEmail: "taylor@example.com", requestedBy: "Casey Example", requesterEmail: "casey@example.com",
-      shows: [{ name: "Open A", type: "Open", arba: "YOA9010" }, { name: "Youth A", type: "Youth", arba: "YYA9011" }], ref: "DEMO-CHECK-104", note: "Fictional mailed request.",
+      club: "Aspen Valley Rabbit Club", city: "Logan", state: "UT", date: "2027-02-27",
+      secretary: "Taylor Brooks", secEmail: "taylor@example.com", requestedBy: "Casey Morgan", requesterEmail: "casey@example.com",
+      shows: [{ name: "Open A", type: "Open", arba: "YOA9010" }, { name: "Youth A", type: "Youth", arba: "YYA9011" }], ref: "CHK-104", note: "Mailed request.",
     });
     if (name === "registershow" && App.ui.entryDraft && !App.ui.entryDraft.rabbits[0].ear) {
       const e = B.entryEvent(App.db, arg);
-      App.ui.entryDraft.rabbits = [{ ear: "DEMO-NEW", breed: "Rhinelander", variety: "Blue", sex: "Buck", className: "Senior", shows: [e.shows[0].arba] }];
+      App.ui.entryDraft.rabbits = [{ ear: "AV-40", breed: "Rhinelander", variety: "Blue", sex: "Buck", className: "Senior", shows: [e.shows[0].arba] }];
     }
   }
   const api = { buildSampleSeed, populateClubSamples, sampleUI, SAMPLE_BREEDERS: breeders };

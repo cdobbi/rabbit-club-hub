@@ -335,3 +335,5 @@ body[data-workspace=entry]{background-image:radial-gradient(circle at 8% 10%,#24
 #help-dialog::backdrop{background:#00000070}
 #help-dialog h2{margin:0 0 10px}#help-dialog ul{margin:0 0 16px;padding-left:20px;font-size:14px;line-height:1.5}#help-dialog li{margin-bottom:8px}
 .hint{color:var(--muted);font-size:13px;margin:8px 0}
+.sheet+.toolbar,.sheet+.grid{margin-top:16px}
+.clubpoints-page,.points-page{max-width:1240px}
