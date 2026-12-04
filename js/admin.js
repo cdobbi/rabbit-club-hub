@@ -281,11 +281,11 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
         const r = e.reminders || [];
         if (!r.length) return `<small style="color:var(--muted)">None yet</small>`;
         const last = r[r.length - 1];
-        return `${r.length} sent<br><small style="color:var(--muted)">last ${App.fmtShort(last.on)} · ${esc(last.by)}</small>`;
+        return `${r.length} recorded<br><small style="color:var(--muted)">last ${App.fmtShort(last.on)} · ${esc(last.by)}</small>`;
       };
       const sample = overdue[0] || waiting[0];
-      body = `<p class="demo-instruction">A show report is the results (who won and placed). The host club's show secretary hands it off from HostClubHub. Review received reports before marking processed; points are not calculated here. Reminders and report handoffs are simulated, not emailed.</p>
-${overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Sends one reminder to each show secretary more than 30 days late.</span></div>` : ""}
+      body = `<p class="demo-instruction">A show report is the results (who won and placed). The host club's show secretary hands it off from HostClubHub. Review received reports before marking processed; points are not calculated here. Reminder drafts open in your email app; report handoffs are simulated.</p>
+${App.ui.reportReminderQueue?.length ? `<div class="toolbar"><button class="btn" data-act="nextReportReminder">Open next reminder (${App.ui.reportReminderQueue.length} remaining)</button><button class="btn ghost" data-act="cancelReportReminders">Cancel remaining</button></div>` : overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Opens a separate draft for each show secretary, one at a time.</span></div>` : ""}
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
 ${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td>${e.reportHandoffOverride ? manualDetails(e) : e.reportDelivery ? `<span class="chip info">Report handed off</span><br><small>${esc(e.reportDelivery.filename || (e.reportDelivery.kind === "csv" ? "CSV selected" : e.reportDelivery.kind === "ocr" ? "OCR selected" : ""))}<br>${App.fmt(e.reportDelivery.on)} · awaiting review<br>Metadata only; no file uploaded</small>` : `<span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span>`}</td><td>${remSummary(e)}</td>
 <td>${!B.reportReceived(e) ? `<a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> ` : ""}<a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Mark processed</a>${confirmationForm(e)}</td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
@@ -317,23 +317,43 @@ ${hostFilter}
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
 ${body}`, { title: "Shows & Sanctions" });
   };
-  const remind = (e) => {
-    (e.reminders = e.reminders || []).push({ on: App.today(), by: App.db.club.adminName });
-    App.audit("Show report reminder simulated", `${e.secretary} <${e.secEmail}> · ${e.club} ${e.date} · reminder #${e.reminders.length}`);
-  };
+  const reminderDraft = (e) => App.prepareEmailDraft({
+    to: [e.secEmail],
+    subject: `Show report needed: ${e.club}, ${App.fmt(e.date)}`,
+    body: `Hi ${e.secretary.split(" ")[0]},\n\nThank you for hosting Rhinelanders at your ${App.fmt(e.date)} show. ${db().club.abbr} hasn't received the show report yet for these sanctions:\n${numbersFor(e).join(", ")}\n\nShow reports are due within 30 days of the show, and our members' sweepstakes points can't be posted until it arrives. Please email it to ${db().club.secretary.email} or reply to this message with it attached.\n\nThank you,\n${db().club.secretary.name}, ${db().club.abbr} Secretary`,
+  });
   App.actions.nudge = (el) => {
     const e = App.event(el.dataset.id);
+    if (!e) return App.toast("Show not found.");
     if (B.reportReceived(e) || e.report === "processed") return App.toast("This report is already handed off or processed.");
-    remind(e);
-    App.toast("Reminder recorded for " + e.secretary + "; no email sent.");
-    App.render();
+    let href;
+    try { href = reminderDraft(e); }
+    catch (error) { return App.toast(error.message); }
+    App.openEmailDraft(href);
   };
   App.actions.nudgeAll = () => {
     const t = App.today();
     const late = App.db.events.filter((e) => App.matchesBreedHost(e) && e.status === "sanctioned" && e.report === "pending" && !B.reportReceived(e) && App.days(e.date, t) > 30);
-    if (!confirm(`Record a simulated reminder for ${late.length} show secretar${late.length > 1 ? "ies" : "y"}? No email will be sent.`)) return;
-    late.forEach(remind);
-    App.toast(`${late.length} reminders recorded; no email sent.`);
+    if (!late.length) return App.toast("No overdue reports need reminders.");
+    try { late.forEach(reminderDraft); }
+    catch (error) { return App.toast(error.message); }
+    App.ui.reportReminderQueue = late.map((e) => e.id);
+    App.actions.nextReportReminder();
+  };
+  App.actions.nextReportReminder = () => {
+    const queue = App.ui.reportReminderQueue;
+    if (!queue?.length) return App.toast("No reminders remain.");
+    const e = App.event(queue[0]);
+    if (!e || B.reportReceived(e) || e.report === "processed") return App.toast("The next show is no longer awaiting a report. Cancel the remaining reminders and start again.");
+    let href;
+    try { href = reminderDraft(e); }
+    catch (error) { return App.toast(error.message); }
+    queue.shift();
+    App.render();
+    App.openEmailDraft(href);
+  };
+  App.actions.cancelReportReminders = () => {
+    App.ui.reportReminderQueue = [];
     App.render();
   };
   App.actions.reportIn = (el) => {
@@ -351,7 +371,7 @@ ${body}`, { title: "Shows & Sanctions" });
     const reqs = d.events.filter((e) => e.status === "requested").sort(byDate);
     return admin("sanctions", `
 <a data-go="sanctions">← Shows &amp; Sanctions</a><h1 style="margin-top:12px">Sanction requests</h1>
-<p class="sub">When the payment is in, approve the request. Each ${esc(d.club.abbr)} number is your prefix plus the ARBA number, and the show secretary gets them by email.</p>
+<p class="sub">When the payment is in, approve the request. Each ${esc(d.club.abbr)} number is your prefix plus the ARBA number. Approval opens an email draft to the show secretary.</p>
 ${reqs.map((e) => `
 <div class="card" style="margin-bottom:12px"><div class="row" style="flex-wrap:wrap"><div><h2 style="margin:0">${esc(e.club)}</h2><p class="sub" style="margin:2px 0 0">${App.fmt(e.date)} · ${esc(e.city)}, ${e.state} · requested by ${esc(e.requestedBy)} · received ${App.fmt(e.receivedOn)} ${App.sourceChip(e.source)}</p></div>
 <span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? (d.payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? "Simulated payment received · waiting for approval" : "Paid · waiting for approval") : e.paymentMethod === "Check" ? "Waiting for check" : "Payment not received yet"}</span></div>
@@ -359,7 +379,7 @@ ${reqs.map((e) => `
 ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
 </tbody></table></div>
 <div class="kv" style="margin-bottom:12px"><div>Request</div><div>${esc(e.id)}</div><div>For</div><div>${esc(e.beneficiary || "Not specified")}</div><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div>${d.payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? `<div>Payment</div><div>${esc(d.payments.find((p) => p.eventId === e.id && p.method === "Card (demo)").note)}</div>` : ""}${e.note ? `<div>Payment note</div><div>${esc(e.note)}</div>` : ""}</div>
-${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers to HostClubHub on the same show record. Future email preview to <b>${esc(e.secretary)}</b> (copy to ${esc(e.requestedBy)}): “Payment received. Rhinelander is sanctioned at your show under the ${esc(d.club.abbr)} numbers above. Please send the show report within 30 days.” No email is sent in this demo.</div>
+${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers to HostClubHub and opens a confirmation draft for <b>${esc(e.secretary)}</b>${e.requesterEmail ? `, with a copy to ${esc(e.requestedBy)}` : ""}. Send it from your email app.</div>
 <a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
     : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
@@ -380,15 +400,23 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
     e.report = e.date < App.today() ? "pending" : "upcoming";
     return App.db.sanctions.slice(before);
   };
+  const sanctionConfirmationDraft = (e) => App.prepareEmailDraft({
+    to: [(e.secEmail || "").trim()], cc: e.requesterEmail?.trim() ? [e.requesterEmail.trim()] : [],
+    subject: `Sanction numbers: ${e.club.trim()}, ${App.fmt(e.date)}`,
+    body: `Hello ${e.secretary.trim()},\n\nPayment received. ${db().club.abbr} is sanctioned at your show on ${App.fmt(e.date)} under these numbers:\n${e.shows.map((s) => `${s.name.trim()}: ${db().club.prefix}${s.arba}`).join("\n")}\n\nPlease send the show report within 30 days.\n\nThank you,\n${db().club.secretary.name}, ${db().club.abbr} Secretary`,
+  });
   App.actions.approve = (el) => {
     const e = App.event(el.dataset.id);
+    let href, emailError;
+    try { href = sanctionConfirmationDraft(e); }
+    catch (error) { emailError = error.message; }
     const issued = App.issue(e);
     App.audit("Sanctions issued", `${e.club} · ${issued.map((s) => s.number).join(", ")}`);
-    App.audit("Sanction confirmation simulated", `${e.secretary} <${e.secEmail}>, copy to ${e.requestedBy} · visible in HostClubHub`);
     App.ui.highlight = issued.map((s) => s.id);
     App.ui.sTab = "all";
-    App.toast(`Approved. ${issued.length} numbers available in HostClubHub; no email sent.`);
+    App.toast(emailError ? `Approved, but the confirmation draft could not open: ${emailError}` : `Approved. ${issued.length} numbers available in HostClubHub; send the confirmation from your email app.`);
     App.go("sanctions");
+    if (href) App.openEmailDraft(href);
   };
   App.actions.decline = (el) => {
     const e = App.event(el.dataset.id);
@@ -450,7 +478,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
    <div class="grid g11"><div class="field"><label>Payment</label>${sel("payStatus", ["received", "not received yet"], true)}</div>
    ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"])}</div>` : `<div></div>`}</div>
    ${m.payStatus === "received" ? `<div class="grid g11"><div class="field"><label>Check # / reference</label><input ${b("ref")}></div><div class="field"><label>Date paid</label><input type="date" ${b("paidOn")}></div></div>
-   <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" style="width:auto" ${m.sendEmail ? "checked" : ""} onchange="App.ui.ms.sendEmail=this.checked"> Email the sanction numbers to the show secretary now</label>`
+   <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" style="width:auto" ${m.sendEmail ? "checked" : ""} onchange="App.ui.ms.sendEmail=this.checked"> Open an email draft with the sanction numbers</label>`
    : `<p class="sub" style="font-size:13px;margin:0">It'll be saved as a request and wait in <b>Requests</b> until you record the payment.</p>`}
    <div class="field" style="margin-top:10px"><label>Note (optional)</label><input placeholder="e.g. letter dated Oct 2, check enclosed" ${b("note")}></div>
    <div class="rq-total"><b>Total ${App.money(total)}</b><a class="btn" data-act="saveManual">${m.payStatus === "received" ? "Save & issue sanctions" : "Save request"}</a></div>
@@ -485,6 +513,12 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
       seen.add(n);
     });
     if (m.payStatus === "received" && m.method === "Check" && !m.ref.trim()) errors.push("Enter the check number.");
+    let confirmationDraft;
+    if (m.payStatus === "received" && m.sendEmail) {
+      try {
+        confirmationDraft = sanctionConfirmationDraft(m);
+      } catch (error) { errors.push(error.message); }
+    }
     m.errors = errors;
     if (errors.length) { if (!m.shows.length) m.shows.push({ name: "", type: "Open", arba: "" }); return App.render(); }
 
@@ -499,7 +533,6 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
       e.paid = true;
       const issued = App.issue(e);
       App.audit(`Sanction entered manually (${m.source})`, `${e.club} · ${issued.map((s) => s.number).join(", ")} · ${m.method} ${m.ref} · ${App.money(App.total(e))}`);
-      if (m.sendEmail) App.audit("Confirmation emailed", `${e.secretary}${e.secEmail ? " <" + e.secEmail + ">" : ""}${e.requesterEmail ? ", copy to " + e.requestedBy : ""}`);
       if (report) {
         report.resolved = true;
         e.report = "processed";
@@ -518,16 +551,17 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
       App.go("requests");
     }
     App.save();
+    if (confirmationDraft) App.openEmailDraft(confirmationDraft);
   };
 
   /* ---------- Communications & Settings ---------- */
   V.comms = () => admin("comms", `
-<h1>Communications</h1><p class="sub">Every email the club sends, in one place. Most clubs never need to edit these.</p>
+<h1>Communications</h1><p class="sub">Email templates are examples; automatic sending is not enabled.</p>
 <div class="grid g2"><div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Email</th><th>When</th><th>On</th><th></th></tr></thead><tbody>
 ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show, then every 30 days until it arrives"], ["Survey or election open", "A poll opens"]]
   .map(([n, w]) => `<tr><td><b>${n}</b></td><td>${w}</td><td><input type="checkbox" checked style="width:auto"></td><td><a class="btn sm ghost" data-act="placeholder">Edit</a></td></tr>`).join("")}
 </tbody></table></div>
-<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="placeholder">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
+<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="openMembershipReminder" data-scope="breed" data-email-kind="message">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
 
   V.settings = () => {
     const c = db().club;

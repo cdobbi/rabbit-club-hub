@@ -298,20 +298,31 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     if (a && App.actions[a.dataset.act]) { e.preventDefault(); App.actions[a.dataset.act](a, e); }
   });
 
-  const validEmail = (email) => typeof email === "string" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email);
+  const validEmail = (email) => typeof email === "string" && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email);
+  App.prepareEmailDraft = ({ to, cc = [], bcc = [], subject, body }) => {
+    if (!to.length || [...to, ...cc, ...bcc].some((email) => !validEmail(email))) throw new Error("A recipient has a missing or invalid email address. Update the contact before continuing.");
+    if (/[\r\n]/.test(subject)) throw new Error("An email subject cannot contain line breaks.");
+    const fields = { ...(cc.length ? { cc: cc.join(",") } : {}), ...(bcc.length ? { bcc: bcc.join(",") } : {}), subject, body };
+    const query = Object.entries(fields).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+    return `mailto:${to.map(encodeURIComponent).join(",")}?${query}`;
+  };
+  App.openEmailDraft = (href) => {
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
   const openGroupDraft = (dialog, addresses, subject, body) => {
     if (!addresses.length) { App.toast("No recipients are on file."); return; }
     if (addresses.some((email) => !validEmail(email))) { App.toast("A recipient has a missing or invalid email address. Update the contact before continuing."); return; }
     if (!subject.trim() || !body.trim()) { App.toast("Enter a subject and message."); return; }
     const [to, ...bcc] = [...new Set(addresses.map((email) => email.trim()))];
-    const params = new URLSearchParams({ subject: subject.trim(), body: body.trim() });
-    if (bcc.length) params.set("bcc", bcc.join(","));
-    const anchor = document.createElement("a");
-    anchor.href = `mailto:${encodeURIComponent(to)}?${params}`;
-    document.body.appendChild(anchor);
+    let href;
+    try { href = App.prepareEmailDraft({ to: [to], bcc, subject: subject.trim(), body: body.trim() }); }
+    catch (error) { App.toast(error.message); return; }
     App.$(dialog).close();
-    anchor.click();
-    anchor.remove();
+    App.openEmailDraft(href);
   };
   App.actions = {
     openMembershipReminder(el) {
@@ -324,11 +335,13 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       const clubName = scope === "host" ? host.name : App.db.club.name;
       const due = members.filter((m) => m.expires && (m.expires <= App.today() || App.days(App.today(), m.expires) <= 60));
       App.ui.membershipEmail = { scope, clubName, members, due };
+      const generalMessage = el.dataset.emailKind === "message";
+      App.$("#membership-email-title").textContent = generalMessage ? "Email members" : "Membership renewal email";
       const select = App.$("#membership-email-member");
       select.innerHTML = members.map((m) => `<option value="${App.esc(m.id)}">${App.esc(m.name)}${due.includes(m) ? " (renewal due)" : ""} — ${App.esc(m.email)}</option>`).join("");
       if (due.length) select.value = due[0].id;
-      App.$("#membership-email-subject").value = `${clubName} membership renewal reminder`;
-      App.$("#membership-email-body").value = `Hello,\n\nThis is a reminder that your ${clubName} membership dues may be due for renewal. Please renew or contact the club secretary for current payment and renewal instructions.\n\nThank you,\n${clubName}`;
+      App.$("#membership-email-subject").value = generalMessage ? `Message from ${clubName}` : `${clubName} membership renewal reminder`;
+      App.$("#membership-email-body").value = generalMessage ? `Hello,\n\n\n\nThank you,\n${clubName}` : `Hello,\n\nThis is a reminder that your ${clubName} membership dues may be due for renewal. Please renew or contact the club secretary for current payment and renewal instructions.\n\nThank you,\n${clubName}`;
       App.$("#membership-email-dialog").showModal();
     },
     closeMembershipEmail() {

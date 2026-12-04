@@ -358,14 +358,76 @@ test("breed host filter scopes reports, sanction history and bulk reminders", ()
   assert.match(history, /Great Lakes Rabbit &amp; Cavy Club/);
   assert.doesNotMatch(history, /Golden Bear Rabbit Fanciers/);
   const selectedBefore = selected.reminders.length, otherBefore = other.reminders.length;
+  selected.secEmail = "secretary@example.com";
+  const drafts = [];
+  App.openEmailDraft = (href) => drafts.push(require("../js/email.js").emailDraft(href));
   App.render = () => {};
   App.actions.nudgeAll();
-  assert.equal(selected.reminders.length, selectedBefore + 1);
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].to, selected.secEmail);
+  assert.match(drafts[0].subject, /Great Lakes Rabbit & Cavy Club/);
+  assert.equal(selected.reminders.length, selectedBefore);
   assert.equal(other.reminders.length, otherBefore);
   App.ui.breedHostClub = "";
   const all = App.views.sanctionhistory().html.split("<tbody")[1].split("</tbody>")[0];
   assert.match(all, /Great Lakes Rabbit &amp; Cavy Club/);
   assert.match(all, /Golden Bear Rabbit Fanciers/);
+});
+
+test("bulk report reminders open personalized drafts one at a time", () => {
+  const App = browser(), first = App.db.events.find((e) => e.status === "sanctioned" && e.report === "pending" && !B.reportReceived(e) && App.days(e.date, App.today()) > 30);
+  first.secEmail = "first@example.com";
+  const second = { ...structuredClone(first), id: "REMINDER-SECOND", secEmail: "second@example.com", secretary: "Second Secretary" };
+  App.db.events = [first, second];
+  const drafts = [];
+  App.openEmailDraft = (href) => drafts.push(require("../js/email.js").emailDraft(href));
+  App.render = () => {};
+  App.actions.nudgeAll();
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].to, "first@example.com");
+  assert.equal(App.ui.reportReminderQueue.length, 1);
+  App.actions.nextReportReminder();
+  assert.equal(drafts[1].to, "second@example.com");
+  assert.match(drafts[1].body, /Hi Second/);
+  assert.equal(App.ui.reportReminderQueue.length, 0);
+});
+
+test("manual paid sanction opens a confirmation draft and rejects missing recipients", () => {
+  const App = browser(), drafts = [];
+  App.openEmailDraft = (href) => drafts.push(require("../js/email.js").emailDraft(href));
+  App.render = () => {};
+  App.go = () => {};
+  App.save = () => {};
+  App.ui.ms = { reportId: null, source: "Mail", receivedOn: App.today(), requestedBy: "Requester", requesterEmail: "copy@example.com",
+    club: "Test Club", city: "Test", state: "OH", date: "2027-05-01", secretary: "Test Secretary", secEmail: "",
+    shows: [{ name: "Open A", type: "Open", arba: "ZZZ7777" }], payStatus: "received", method: "Cash", ref: "", paidOn: App.today(), sendEmail: true, note: "", errors: [] };
+  const count = App.db.events.length;
+  App.actions.saveManual();
+  assert.equal(App.db.events.length, count);
+  assert.match(App.ui.ms.errors.join(" "), /invalid email/);
+  App.ui.ms.secEmail = "secretary@example.com";
+  App.actions.saveManual();
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].to, "secretary@example.com");
+  assert.equal(drafts[0].cc, "copy@example.com");
+  assert.match(drafts[0].body, /ZZZ7777/);
+  assert.ok(!App.db.audit.some((entry) => entry.action === "Confirmation emailed"));
+});
+
+test("sanction approval opens a confirmation draft without recording it as sent", () => {
+  const App = browser(), drafts = [];
+  const event = { id: "REQUEST-1", club: "Test Club", date: "2027-05-01", secretary: "Test Secretary",
+    secEmail: "secretary@example.com", requesterEmail: "copy@example.com",
+    shows: [{ name: "Open A", arba: "ZZZ7777" }] };
+  App.db.events.push(event);
+  App.issue = () => [{ id: "SANCTION-1", number: App.db.club.prefix + "ZZZ7777" }];
+  App.go = () => {};
+  App.openEmailDraft = (href) => drafts.push(require("../js/email.js").emailDraft(href));
+  App.actions.approve({ dataset: { id: event.id } });
+  assert.equal(drafts[0].to, event.secEmail);
+  assert.equal(drafts[0].cc, event.requesterEmail);
+  assert.match(drafts[0].body, /ZZZ7777/);
+  assert.ok(!App.db.audit.some((entry) => /confirmation.*(?:emailed|simulated)/i.test(entry.action)));
 });
 
 test("host corrections and breed delivery confirmations appear in both workspaces and audit", async () => {

@@ -7,7 +7,7 @@
 <meta name="author" content="HopNcode and Warren Ledger">
 <title>Breed Club Hub</title>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=17">
-<link rel="stylesheet" href="css/styles.css?v=host-review-2">
+<link rel="stylesheet" href="css/styles.css?v=direct-email-1">
 </head>
 <body>
 <div id="app-error" class="app-error" role="alert" hidden>
@@ -49,17 +49,6 @@
   <button class="btn ghost" type="button" data-act="cancelRecipient">Cancel</button>
  </form>
 </dialog>
-<dialog id="email-dialog" aria-labelledby="email-title" aria-describedby="email-explanation">
- <h2 id="email-title">Choose your email app</h2>
- <p id="email-explanation">Open a draft in your account. Nothing is sent until you send it there. Signing in may be required.</p>
- <div class="email-summary"><b>To:</b> <span id="email-recipient"></span><br><b>Subject:</b> <span id="email-subject"></span></div>
- <div class="email-options">
-  <a id="email-gmail" class="btn" target="_blank" rel="noopener noreferrer" data-mail-provider="gmail">Open Gmail draft</a>
-  <div><label for="outlook-account">Outlook account</label><select id="outlook-account"><option value="personal">Personal (Outlook.com / Hotmail)</option><option value="work">Work / school (Microsoft 365)</option></select><a id="email-outlook" class="btn" target="_blank" rel="noopener noreferrer" data-mail-provider="outlook">Open Outlook draft</a></div>
- </div>
- <p><a id="email-default" data-mail-provider="default">Use my default mail app</a></p>
- <button id="email-cancel" class="btn ghost" type="button" autofocus>Cancel</button>
-</dialog>
 <dialog id="membership-email-dialog" aria-labelledby="membership-email-title">
  <h2 id="membership-email-title">Membership renewal email</h2>
  <p>Opens a draft in your email app; it is not sent automatically. Group recipients after the first are BCC'd.</p>
@@ -84,9 +73,9 @@
 <script src="js/data.js?v=host-show-history-1"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
 <script src="js/samples.js?v=host-review-2"></script>
-<script src="js/core.js?v=host-review-2"></script>
-<script src="js/email.js?v=host-review-2"></script>
-<script src="js/admin.js?v=membership-reminders-1"></script>
+<script src="js/core.js?v=direct-email-1"></script>
+<script src="js/email.js?v=direct-email-1"></script>
+<script src="js/admin.js?v=direct-email-1"></script>
 <script src="js/records.js?v=bunnies-1"></script>
 <script src="js/public.js?v=choose-breed-club-1"></script>
 <script src="js/workspaces.js?v=host-review-2"></script>

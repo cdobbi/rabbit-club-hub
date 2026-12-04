@@ -107,7 +107,7 @@ The default entry page offers three clearly labeled demo workspaces. Return to t
 
 HostClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
-In BreedClubHub, the host-club dropdown filters the reports, upcoming shows, processed reports and sanctions on **Sanctions**, as well as **Sanction history**. Choose **All host clubs** to clear the filter. Bulk report reminders apply only to the selected club; the sanctions download remains an all-club export.
+In BreedClubHub, the host-club dropdown filters the reports, upcoming shows, processed reports and sanctions on **Sanctions**, as well as **Sanction history**. Choose **All host clubs** to clear the filter. Bulk report reminders apply only to the selected club and open personalized drafts one at a time; the sanctions download remains an all-club export. Approving a request opens a confirmation draft, and manually entered paid sanctions can also open one. These drafts are not recorded as sent.
 
 HostClubHub's breed-club selector starts with **Choose a BreedClub** and shows the selected club's secretary and president contacts, sanctions and report handoffs for the host's shows. It offers RRCA and one fictional breed club; Great Lakes has two RRCA show examples and five fictional-club show examples. Multiple shows on the same date appear together, with their individual ARBA and breed-sanction numbers. The example officer contacts are fictional, and the extra club is a host-side example rather than a connected BreedClubHub workspace. Existing example records from the previously offered second fictional club remain in saved data.
 
@@ -151,9 +151,9 @@ Pricing copy is customer-facing, without conversational comparisons, wage estima
 
 ### Email links
 
-Clicking an email link anywhere in the app opens a keyboard-accessible chooser for **Gmail**, **Outlook personal (Outlook.com/Hotmail)**, **Outlook work/school (Microsoft 365)**, or the operating system's default mail app. Web-provider choices open a new tab with a draft carrying the recipient and any supplied CC/BCC, subject and body; Cancel/Escape closes the chooser without opening a provider. Account sign-in and a configured default-mail handler may be required.
+Clicking an email link opens the system's configured default mail app with the recipient and any supplied CC/BCC, subject and body. A configured mail handler is required.
 
-Provider compose links are not email delivery APIs. Nothing is sent automatically; the user reviews and sends from their own account. Demo `.example.com` contacts are fictional and are not deliverable. Actual public breeder contacts remain in the ignored JSON file, not source code. Provider login/account policies may affect opening drafts. No Gmail/Outlook credentials or access tokens are stored by this app.
+Nothing is sent automatically; the user reviews and sends from their own account. The breed-club Communications page can also prepare a message to members. Demo `.example.com` contacts are fictional and are not deliverable. Actual public breeder contacts remain in the ignored JSON file, not source code. No email credentials or access tokens are stored by this app.
 
 ### Scope clarified by the supplied club-duty excerpts
 
@@ -249,7 +249,7 @@ css/styles.css      styles
 js/data.js          fictional seed data and shared fee/sanction rules
 js/integrity.js     records checks (shared with the tests)
 js/core.js          state, helpers, routing
-js/email.js         shared Gmail/Outlook/default-mail draft chooser
+js/email.js         email-link validation
 js/admin.js         admin pages
 js/records.js       Records & Audit, CSV/JSON export and restore
 js/public.js        public and member pages
