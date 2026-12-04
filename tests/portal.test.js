@@ -213,7 +213,7 @@ test("host show history displays five past example summaries and prioritizes rec
     const html = App.views.showhistory().html;
     assert.equal((html.match(/<tr><td>/g) || []).length, 5);
     assert.doesNotMatch(html, /Not recorded/);
-    assert.doesNotMatch(html, /2027|Dec 2026/);
+    assert.doesNotMatch(html, /2027|Dec \d+, 2026/);
   }
   const club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = club.id;
