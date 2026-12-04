@@ -40,7 +40,7 @@
     const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
     const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
-    return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
+    return showView("showadmin", `<h1>${esc(c.name)}</h1>
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
