@@ -218,7 +218,7 @@
     if (name === "newsanction" && !arg && !App.ui.ms.club) Object.assign(App.ui.ms, {
       club: "Aspen Valley Rabbit Club", city: "Logan", state: "UT", date: "2027-02-27",
       secretary: "Taylor Brooks", secEmail: "taylor@example.com", requestedBy: "Casey Morgan", requesterEmail: "casey@example.com",
-      shows: [{ name: "Open A", type: "Open", arba: "YOA9010" }, { name: "Youth A", type: "Youth", arba: "YYA9011" }], ref: "CHK-104", note: "Mailed request.",
+      shows: [{ name: "A", type: "Open", arba: "YOA9010" }, { name: "A", type: "Youth", arba: "YYA9011" }], ref: "CHK-104", note: "Mailed request.",
     });
     if (name === "registershow" && App.ui.entryDraft && !App.ui.entryDraft.rabbits[0].ear) {
       const e = B.entryEvent(App.db, arg);

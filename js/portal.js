@@ -35,7 +35,7 @@
     }
     return rows;
   };
-  const simulateForm = (kind, id, names) => `<form data-kind="${kind}" data-id="${esc(id)}" onsubmit="event.preventDefault();App.actions.simulateCardPayment(this)"><p>Request for: ${esc(names || "Not specified")}</p><label>Who is this payment for?<input name="beneficiary" maxlength="200" required></label><label>Payer's name<input name="payer" maxlength="200" required></label><button class="btn sm" type="submit">Simulate card payment</button><small>No real payment is made.</small></form>`;
+  const simulateForm = App.simulatePaymentForm = (kind, id, names) => `<form data-kind="${kind}" data-id="${esc(id)}" onsubmit="event.preventDefault();App.actions.simulateCardPayment(this)"><p>Request for: ${esc(names || "Not specified")}</p><label>Who is this payment for?<input name="beneficiary" maxlength="200" required></label><label>Payer's name<input name="payer" maxlength="200" required></label><button class="btn sm" type="submit">Pay by credit card (Stripe demo)</button><small>Stripe is not connected; no real payment is made.</small></form>`;
 
   V.memberships = () => {
     const h = App.household(ME);
@@ -77,7 +77,8 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows, "", ["te
   };
   V.mysanctions = ((original) => () => {
     const page = original();
-    const pending = db().events.filter((e) => e.requesterHouseholdId === ME && e.status === "requested" && !e.paid && e.paymentMethod === "Card (demo)" && App.total(e) > 0);
+    const h = App.household(ME);
+    const pending = db().events.filter((e) => (e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())) && e.status === "requested" && !e.paid && e.paymentMethod === "Card (demo)" && App.total(e) > 0);
     if (pending.length) page.html += `<h2 class="section-title">Pay sanction requests</h2>${pending.map((e) => `<div class="card"><b>${esc(e.club)} · ${App.fmt(e.date)} · ${App.money(App.total(e))}</b>${simulateForm("Sanction", e.id, e.beneficiary)}</div>`).join("")}`;
     const checks = db().events.filter((e) => e.requesterHouseholdId === ME && e.status === "requested" && !e.paid && e.paymentMethod === "Check");
     if (checks.length) page.html += `<h2 class="section-title">Checks awaiting receipt</h2>${checks.map((e) => `<div class="card">${esc(e.club)} · ${App.fmt(e.date)} · For: ${esc(e.beneficiary || "Not specified")}<br>Mail to ${esc(db().club.secretary.mail)} and include request ${esc(e.id)} and the name above.</div>`).join("")}`;
@@ -108,7 +109,7 @@ ${a.paymentStatus === "Recorded" ? "<p>Payment already recorded; no second recei
       const amount = Number.isFinite(a.amount) ? App.money(a.amount) : "Needs dues review";
       return `<tr><td data-sort-value="${esc(a.date)}">${App.fmt(a.date)}</td><td data-sort-value="${esc(a.people.map((p) => p.name).join(", "))}">${people}<br><small>${esc(a.action)} · ${esc(a.plan)} · ${esc(a.years)} yr</small></td>
 <td data-sort-value="${esc(a.email)}"><a href="mailto:${esc(a.email)}">${esc(a.email)}</a><br>${esc(a.phone)}<details><summary>Mailing details</summary>${esc(a.address)}, ${esc(a.state)}<br>${esc(a.country)}</details></td>
-<td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${amount}<br>${db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? `Simulated payment received<br><small>${esc(db().payments.find((p) => p.applicationId === a.id && p.method === "Card (demo)").note)}</small>` : a.status === "Pending review" && a.payment === "Check" ? "Waiting for check" : esc(a.paymentStatus || "Not recorded")}${a.committee || a.directoryListing || a.notes ? `<details><summary>Their answers</summary>${a.committee ? "Interested in a committee<br>" : ""}${a.directoryListing ? "Wants a directory listing<br>" : ""}${esc(a.notes || "")}</details>` : ""}</td><td data-sort-value="${esc(a.status)}">${review}</td></tr>`;
+<td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${amount}<br>${db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? `Simulated payment received<br><small>${esc(db().payments.find((p) => p.applicationId === a.id && p.method === "Card (demo)").note)}</small>` : a.status === "Pending review" && a.payment === "Check" ? "Waiting for check" : esc(a.paymentStatus || "Not recorded")}${!isHost && a.status === "Pending review" && a.payment === "Card (demo)" && a.paymentStatus !== "Recorded" && a.amount > 0 ? `<details><summary>Simulate card payment</summary>${simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", "))}</details>` : ""}${a.committee || a.directoryListing || a.notes ? `<details><summary>Their answers</summary>${a.committee ? "Interested in a committee<br>" : ""}${a.directoryListing ? "Wants a directory listing<br>" : ""}${esc(a.notes || "")}</details>` : ""}</td><td data-sort-value="${esc(a.status)}">${review}</td></tr>`;
     }).join("");
     return view(isHost ? "show" : "breed", isHost ? "showmembers" : "members", "Membership applications", `<h1>Membership applications</h1><p class="demo-instruction">${esc(scope.name)} · Record dues received before approving. No funds are collected in the demo.</p>${isHost ? hostPicker() : ""}
 <p>${link(isHost ? "showmembers" : "members", "Back to members")}</p>${search("application-rows", "Search this club's applications")}

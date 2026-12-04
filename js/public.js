@@ -111,7 +111,7 @@
   App.payInstructions = (method, note = "") => {
     const c = db().club;
     if (method === "Check") return `<div class="pay-info"><span>Mail a check payable to <b>${esc(c.checkTo || c.name)}</b> to <b>${esc(c.secretary.mail)}</b>. ${esc(note)}</span></div>`;
-    if (method === "Card (demo)") return `<div class="pay-info">Save the request first, then simulate a card payment from your account. No real payment is made.</div>`;
+    if (method === "Card (demo)") return `<div class="pay-info">Save the request first, then use the Stripe demo button from your account. Stripe is not connected and no real payment is made.</div>`;
     return B.paymentMethods(c).includes(method) ? `<div class="pay-info">${payBtn(method)}<span>${esc(note)}</span></div>` : `<div class="pay-info"><span>${esc(method)} isn't set up yet. Choose another way to pay.</span></div>`;
   };
   App.payLine = () => {
@@ -234,7 +234,7 @@ ${App.stepOpen(1, "About you", esc(r.name))}
   <p class="sub">Enter the exhibitor or exhibitors, even when someone else requests or pays for the sanction.</p>
 ${App.stepClose()}
 ${App.stepOpen(2, "How will you pay?", esc(r.pay))}
-  <div class="paypick">${["Card (demo)", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p}</label>`).join("")}</div>
+  <div class="paypick">${["Card (demo)", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p === "Card (demo)" ? "Credit card (Stripe demo)" : p}</label>`).join("")}</div>
   ${payInfo}
   <input placeholder="Paying from another account or name? (optional)" value="${esc(r.from)}" oninput="App.ui.rq.from=this.value">
   <div class="rq-total"><b id="tot"></b><a class="btn" data-act="sendRequest">Send request</a></div>
@@ -242,14 +242,17 @@ ${App.stepClose(true)}
 </div>
 </div>`, "Request a sanction", () => { App.drawShowFill(); App.promptRecipient("host"); });
   };
-  const matches = (s, q) => (s.club + " " + s.city + " " + s.state + " " + App.fmt(s.date) + " " + s.date).toLowerCase().includes(q);
+  const matches = (s, q) => (s.club + " " + s.city + " " + s.state + " " + App.fmt(s.date) + " " + s.date + " " + s.shows.map((show) => show.name).join(" ")).toLowerCase().includes(q);
   App.showFill = (v) => {
-    const r = App.ui.rq, q = v.toLowerCase().trim();
-    r.q = v;
-    const hit = q.length >= 3 ? db().showCatalog.find((s) => matches(s, q)) : null;
-    if (!hit) Object.assign(r, { club: "", shows: [] });
-    else if (hit.club !== r.club || hit.date !== r.date)
-      Object.assign(r, { eventPick: hit.id, club: hit.club, city: hit.city, state: hit.state, date: hit.date, secretary: hit.secretary, secEmail: hit.secEmail, shows: hit.shows.map((s) => ({ name: s.name, type: s.type, arba: s.arba })) });
+    Object.assign(App.ui.rq, { q: v, eventPick: null, club: "", shows: [] });
+    App.drawShowFill();
+  };
+  App.actions.chooseSanctionShow = (el) => {
+    const hit = db().showCatalog.find((show) => show.id === el.dataset.id && show.date >= App.today());
+    if (!hit) return App.toast("Choose an upcoming published event.");
+    Object.assign(App.ui.rq, { q: hit.club, eventPick: hit.id, club: hit.club, city: hit.city, state: hit.state, date: hit.date,
+      secretary: hit.secretary, secEmail: hit.secEmail, shows: hit.shows.map((s) => ({ name: s.name, type: s.type, arba: s.arba })) });
+    App.$("#show").value = hit.club;
     App.drawShowFill();
   };
   App.drawShowFill = () => {
@@ -259,11 +262,11 @@ ${App.stepClose(true)}
     const fee = (s) => B.feeFor(c, fake, s);
     if (r.club) {
       el.innerHTML = `<div class="note" style="margin-bottom:8px;padding:8px 12px">✓ <b>${esc(r.club)}</b> · ${App.fmt(r.date)} · ${esc(r.city)}, ${esc(r.state)} · Show secretary ${esc(r.secretary)}</div>
-<div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name <span title="Use the names from the host club's catalog. Clubs name shows anything: Open B, Battle of the Blues, Full Arch Frenzy…" style="cursor:help">ⓘ</span></span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
-${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" value="${esc(s.name)}" oninput="App.ui.rq.shows[${i}].name=this.value"><select onchange="App.ui.rq.shows[${i}].type=this.value;App.drawShowFill()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.rq.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.rq.shows.splice(${i},1);App.drawShowFill()">✕</a></div>`).join("")}
-<a style="font-size:14px" onclick="App.ui.rq.shows.push({name:'',type:'Open',arba:''});App.drawShowFill()">+ Add another show</a>`;
+<div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name</span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
+${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${esc(s.type)}</span><span class="mono">${esc(s.arba)}</span><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span>${r.shows.length > 1 ? `<a title="Remove" style="color:var(--muted)" onclick="App.ui.rq.shows.splice(${i},1);App.drawShowFill()">✕</a>` : "<span></span>"}</div>`).join("")}`;
     } else {
-      el.innerHTML = `<p class="sub" style="font-size:13px;margin:0">${r.q.trim().length >= 3 ? "No show found. Try the host club's name or city, or email the secretary." : "Find the show, then list each show that day you want Rhinelander sanctioned at, with its ARBA number."}</p>`;
+      const events = db().showCatalog.filter((event) => event.date >= App.today() && matches(event, r.q.toLowerCase().trim()));
+      el.innerHTML = events.map((event) => `<div class="row"><span>${esc(event.club)} · ${App.fmt(event.date)} · ${esc(event.city)}, ${esc(event.state)}</span><button type="button" class="btn sm ghost" data-act="chooseSanctionShow" data-id="${esc(event.id)}">Choose event</button></div>`).join("") || '<p class="sub">No upcoming published events match. Try another host club, city or date.</p>';
     }
     const total = r.shows.reduce((t, s) => t + fee(s), 0);
     App.$("#tot").textContent = `Total ${App.money(total)}${r.shows.length ? " · " + r.shows.length + " show" + (r.shows.length > 1 ? "s" : "") : ""}`;
@@ -273,6 +276,10 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const r = App.ui.rq, d = App.db;
     const shows = r.shows.filter((s) => s.name.trim() && s.arba.trim());
     if (!r.club || !shows.length) return App.toast("Choose a show and list at least one sanction with its ARBA #");
+    const catalog = d.showCatalog.find((event) => event.id === r.eventPick);
+    if (!catalog || catalog.club !== r.club || catalog.date !== r.date || catalog.city !== r.city || catalog.state !== r.state ||
+      catalog.secretary !== r.secretary || catalog.secEmail !== r.secEmail || shows.some((show) => !catalog.shows.some((published) =>
+      published.arba === show.arba && published.name === show.name && published.type === show.type))) return App.toast("The published event changed. Choose it again.");
     try {
       B.personName(r.name);
       B.contactEmail(r.email);
@@ -402,7 +409,7 @@ ${App.stepOpen(2, "Contact details", esc(j.email))}<div class="grid contact-grid
 ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money(amount))}<div class="join-payment"><p><b>Payable to ${esc(club.name)}</b></p><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${amount === undefined ? "Not available" : App.money(amount)}</strong></div>
  ${feeError ? `<p class="err" role="alert">${esc(feeError)}</p>` : ""}
  <p class="sub eligibility">${j.region} · USD · ${esc(j.plan)}</p>
- ${select("payment", "How will you pay?", (breed ? ["Card (demo)", "Check"] : B.paymentMethods(db().club)).map((m) => [m, m]))}
+ ${select("payment", "How will you pay?", (breed ? ["Card (demo)", "Check"] : B.paymentMethods(db().club)).map((m) => [m, m === "Card (demo)" ? "Credit card (Stripe demo)" : m]))}
  ${breed ? App.payInstructions(j.payment, "Include who the membership is for.") : `<p class="pay-info">Ask this host club's secretary how to pay.</p>`}
  <p class="demo-instruction">${breed ? "Card payment is simulated after saving. No real payment is collected." : "Contact the host club to arrange payment."}</p>
  ${breed ? `<p class="sub eligibility">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}

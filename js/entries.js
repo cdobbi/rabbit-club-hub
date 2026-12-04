@@ -19,9 +19,9 @@
   const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
   const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe (demo)" ? "simulated" : "received"} · ${esc(r.entryPayment.method)}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
   App.entryShowList = () => {
-    const events = B.openEntryEvents(App.db, App.today());
+    const events = B.publishedHostEvents(App.db, App.today());
     return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
-<div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small></div><a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits</a></div>`).join("") || '<p class="sub">No participating shows have opened demo entries yet. Host clubs open entries from HostClubHub.</p>'}</div>
+<div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small><small>${e.shows.map((s) => `${esc(s.name)} · ${esc(s.type)} · ${esc(s.arba)}`).join("<br>")}</small><small>Show secretary: ${esc(e.secretary)} · ${esc(e.secEmail)}</small></div>${e.entriesOpen ? `<a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits</a>` : "<span>Entries not open</span>"}</div>`).join("") || '<p class="sub">No upcoming published host events.</p>'}</div>
 <p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>`;
   };
   App.filterEntryShows = (query) => {

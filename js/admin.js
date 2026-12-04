@@ -267,6 +267,7 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
     const upcoming = sanc.filter((e) => e.date >= t).sort(byDate);
     const processed = sanc.filter((e) => e.report === "processed").sort(byDate).reverse();
     const requests = d.events.filter((e) => e.status === "requested");
+    const published = B.publishedHostEvents(d, t).filter((e) => App.matchesBreedHost(e));
     const fees = sanctions.reduce((s, x) => s + x.fee, 0);
     const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${sanctions.length})`]];
     const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
@@ -318,6 +319,7 @@ ${sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {};
 <div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${sanctions.length} sanctions · ${App.money(fees)}</p></div>
 <div style="display:flex;gap:8px"><a class="btn ghost" data-go="requests">Requests (${requests.length})</a><a class="btn" data-go="newsanction">+ Enter a mailed-in sanction</a></div></div>
 ${hostFilter}
+<details class="card" style="margin-bottom:12px"><summary>Published host events</summary><p class="sub">Choose an event to prefill a sanction request from its published shows.</p>${published.map((e) => `<div class="row"><span>${esc(e.club)} · ${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)}</span><button type="button" class="btn sm ghost" data-act="manualForPublishedShow" data-id="${esc(e.id)}">Enter sanction</button></div>`).join("") || '<p class="sub">No upcoming published events for this selection.</p>'}</details>
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
 ${body}`, { title: "Shows & Sanctions" });
   };
@@ -385,7 +387,7 @@ ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mo
 <div class="kv" style="margin-bottom:12px"><div>Request</div><div>${esc(e.id)}</div><div>For</div><div>${esc(e.beneficiary || "Not specified")}</div><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div>${d.payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? `<div>Payment</div><div>${esc(d.payments.find((p) => p.eventId === e.id && p.method === "Card (demo)").note)}</div>` : ""}${e.note ? `<div>Payment note</div><div>${esc(e.note)}</div>` : ""}</div>
 ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers to HostClubHub and opens a confirmation draft for <b>${esc(e.secretary)}</b>${e.requesterEmail ? `, with a copy to ${esc(e.requestedBy)}` : ""}. Send it from your email app.</div>
 <a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
-    : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>`}
+    : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>${e.paymentMethod === "Card (demo)" && App.total(e) > 0 ? `<details><summary>Simulate card payment</summary>${App.simulatePaymentForm("Sanction", e.id, e.beneficiary)}</details>` : ""}`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
   };
   App.actions.markPaid = (el) => {
@@ -433,14 +435,23 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
   /* ---------- Enter a sanction by hand (mail, email, phone) ---------- */
   function blankDraft(fromReport) {
     const r = fromReport ? db().orphanReports.find((x) => x.id === fromReport) : null;
-    const draft = { reportId: r ? r.id : null, source: "Mail", receivedOn: App.today(), requestedBy: "", requesterEmail: "", club: r ? r.club : "", city: r ? r.city : "", state: r ? r.state : "",
-      date: r ? r.date : "", secretary: "", secEmail: "", shows: [{ name: "Open A", type: "Open", arba: "" }], payStatus: "received", method: "Check", ref: "", paidOn: App.today(), sendEmail: true, note: "", errors: [] };
+    const draft = { reportId: r ? r.id : null, catalogId: null, source: "Mail", receivedOn: App.today(), requestedBy: "", requesterEmail: "", club: r ? r.club : "", city: r ? r.city : "", state: r ? r.state : "",
+      date: r ? r.date : "", secretary: "", secEmail: "", shows: [{ name: "A", type: "Open", arba: "" }], payStatus: "received", method: "Check", ref: "", paidOn: App.today(), sendEmail: true, note: "", errors: [] };
     if (r) {
       const parsed = [...r.shows.matchAll(/([^,(]+)\(([A-Z0-9]+)\)/g)].map((m) => ({ name: m[1].trim(), type: /Youth/i.test(m[1]) ? "Youth" : "Open", arba: m[2] }));
       if (parsed.length) draft.shows = parsed;
     }
     return draft;
   }
+  App.actions.manualForPublishedShow = (el) => {
+    const event = db().showCatalog.find((show) => show.id === el.dataset.id);
+    if (!event || event.date < App.today()) return App.toast("Choose an upcoming published event.");
+    App.ui.ms = Object.assign(blankDraft(), {
+      catalogId: event.id, club: event.club, city: event.city, state: event.state, date: event.date,
+      secretary: event.secretary, secEmail: event.secEmail, shows: event.shows.map((show) => ({ ...show })),
+    });
+    App.go("newsanction");
+  };
   V.newsanction = (reportId) => {
     if (!App.ui.ms || App.ui.ms.reportId !== (reportId || null)) App.ui.ms = blankDraft(reportId);
     const m = App.ui.ms, d = db();
@@ -449,7 +460,7 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
     const fee = (s) => B.feeFor(d.club, fake, s);
     const total = m.shows.reduce((t, s) => t + fee(s), 0);
     const b = (k, extra) => `value="${esc(m[k])}" oninput="App.ui.ms.${k}=this.value" ${extra || ""}`;
-    const sel = (k, opts, rerender) => `<select onchange="App.ui.ms.${k}=this.value${rerender ? ";App.render()" : ""}">${opts.map((o) => `<option ${m[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    const sel = (k, opts, rerender) => `<select onchange="App.ui.ms.${k}=this.value${k === "payStatus" ? ";if(this.value==='not received yet'&&!['Check','Card (demo)'].includes(App.ui.ms.method)||this.value==='received'&&App.ui.ms.method==='Card (demo)')App.ui.ms.method='Check'" : ""}${rerender ? ";App.render()" : ""}">${opts.map((o) => `<option ${m[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
     return admin("sanctions", `
 <a data-go="sanctions">← Shows &amp; Sanctions</a>
 <h1 style="margin-top:12px">Enter a sanction by hand</h1>
@@ -465,23 +476,23 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
    <div class="field"><label>Their email (for the confirmation)</label><input placeholder="optional" ${b("requesterEmail")}></div></div>
   </div>
   <div class="card"><h2>2. The show</h2>
-   <div class="field"><label>Host club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)"><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
-   <div class="grid" style="grid-template-columns:1fr 1fr 80px;gap:8px"><div class="field"><label>Show date</label><input type="date" ${b("date")}></div><div class="field"><label>City</label><input ${b("city")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(m.state)}" oninput="App.ui.ms.state=this.value.toUpperCase()"></div></div>
-   <div class="grid g11"><div class="field"><label>Show secretary</label><input ${b("secretary")}></div><div class="field"><label>Show secretary email</label><input ${b("secEmail")}></div></div>
+   <div class="field"><label>Host club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)" ${m.catalogId ? "readonly" : ""}><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
+   <div class="grid" style="grid-template-columns:1fr 1fr 80px;gap:8px"><div class="field"><label>Show date</label><input type="date" ${b("date", m.catalogId ? "readonly" : "")}></div><div class="field"><label>City</label><input ${b("city", m.catalogId ? "readonly" : "")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(m.state)}" oninput="App.ui.ms.state=this.value.toUpperCase()" ${m.catalogId ? "readonly" : ""}></div></div>
+   <div class="grid g11"><div class="field"><label>Show secretary</label><input ${b("secretary", m.catalogId ? "readonly" : "")}></div><div class="field"><label>Show secretary email</label><input ${b("secEmail", m.catalogId ? "readonly" : "")}></div></div>
   </div>
  </div>
  <div class="grid" style="align-content:start">
   <div class="card manual-rows"><h2>3. Sanctions</h2>
-   <p class="sub" style="font-size:13px;margin:-4px 0 10px">One row for each show that day, with the ARBA number the host club gave it. Clubs name shows anything (Open B, Battle of the Blues, Full Arch Frenzy…).</p>
+   <p class="sub" style="font-size:13px;margin:-4px 0 10px">One row for each show, with its ARBA number. Use A, B or C for a show name, or the name provided by the host.</p>
    <div class="srow" style="font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600"><span>Show name</span><span>Type</span><span>ARBA #</span><span>Fee</span><span></span></div>
-   ${m.shows.map((s, i) => `<div class="srow"><input value="${esc(s.name)}" oninput="App.ui.ms.shows[${i}].name=this.value"><select onchange="App.ui.ms.shows[${i}].type=this.value;App.render()"><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.ms.shows[${i}].arba=this.value"><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span><a title="Remove" style="color:var(--muted)" onclick="App.ui.ms.shows.splice(${i},1);App.render()">✕</a></div>`).join("")}
-   <a onclick="App.ui.ms.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add another show</a>
+   ${m.shows.map((s, i) => `<div class="srow"><input placeholder="A, B or C" value="${esc(s.name)}" oninput="App.ui.ms.shows[${i}].name=this.value" ${m.catalogId ? "readonly" : ""}><select onchange="App.ui.ms.shows[${i}].type=this.value;App.render()" ${m.catalogId ? "disabled" : ""}><option ${s.type === "Open" ? "selected" : ""}>Open</option><option ${s.type === "Youth" ? "selected" : ""}>Youth</option></select><input class="mono" placeholder="ZOA0601" value="${esc(s.arba)}" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,'');App.ui.ms.shows[${i}].arba=this.value" ${m.catalogId ? "readonly" : ""}><span class="chip">${fee(s) ? "$" + fee(s) : "free"}</span>${!m.catalogId || m.shows.length > 1 ? `<a title="Remove" style="color:var(--muted)" onclick="App.ui.ms.shows.splice(${i},1);App.render()">✕</a>` : "<span></span>"}</div>`).join("")}
+   ${m.catalogId ? "" : `<a onclick="App.ui.ms.shows.push({name:'',type:'Open',arba:''});App.render()">+ Add another show</a>`}
    <p style="font-size:13px;margin:10px 0 0">${esc(d.club.abbr)} numbers will be <b class="mono">${esc(d.club.prefix)}</b> + ARBA # (e.g. <span class="mono">${esc(d.club.prefix)}${esc(m.shows[0] && m.shows[0].arba ? m.shows[0].arba : "ZOA0601")}</span>).</p>
   </div>
   <div class="card"><h2>4. Payment</h2>
    <div class="grid g11"><div class="field"><label>Payment</label>${sel("payStatus", ["received", "not received yet"], true)}</div>
-   ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"])}</div>` : `<div></div>`}</div>
-   ${m.payStatus === "received" ? `<div class="grid g11"><div class="field"><label>Check # / reference</label><input ${b("ref")}></div><div class="field"><label>Date paid</label><input type="date" ${b("paidOn")}></div></div>
+   ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"])}</div>` : `<div class="field"><label>Payment method</label>${sel("method", ["Check", "Card (demo)"])}</div>`}</div>
+   ${m.payStatus === "received" ? `<div class="grid g11"><div class="field"><label>Check # / reference</label><input ${b("ref")}></div><div class="field"><label>Date Paid / Mailed</label><input type="date" ${b("paidOn")}></div></div>
    <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" style="width:auto" ${m.sendEmail ? "checked" : ""} onchange="App.ui.ms.sendEmail=this.checked"> Open an email draft with the sanction numbers</label>`
    : `<p class="sub" style="font-size:13px;margin:0">It'll be saved as a request and wait in <b>Requests</b> until you record the payment.</p>`}
    <div class="field" style="margin-top:10px"><label>Note (optional)</label><input placeholder="e.g. letter dated Oct 2, check enclosed" ${b("note")}></div>
@@ -508,6 +519,10 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
     try { B.personName(m.requestedBy, true); } catch (error) { errors.push(error.message); }
     try { B.contactEmail(m.secEmail, true); B.contactEmail(m.requesterEmail, true); } catch (error) { errors.push(error.message); }
     if (!m.shows.length) errors.push("Add at least one sanction.");
+    const catalog = m.catalogId && d.showCatalog.find((event) => event.id === m.catalogId);
+    if (m.catalogId && (!catalog || catalog.club !== m.club || catalog.date !== m.date || catalog.city !== m.city || catalog.state !== m.state ||
+      catalog.secretary !== m.secretary || catalog.secEmail !== m.secEmail ||
+      m.shows.some((show) => !catalog.shows.some((published) => published.arba === show.arba && published.name === show.name && published.type === show.type)))) errors.push("The published event changed. Select it again before saving.");
     const existing = new Set(d.sanctions.map((s) => s.number));
     const seen = new Set();
     m.shows.forEach((s, i) => {
@@ -515,10 +530,12 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
       if (!s.name.trim()) errors.push(`Row ${i + 1}: enter the show name.`);
       if (!/^[A-Z0-9]{5,10}$/.test(s.arba)) errors.push(`Row ${i + 1}: the ARBA # should look like ZOA0601.`);
       else if (existing.has(n)) errors.push(`Row ${i + 1}: ${n} is already on file.`);
+      else if (d.events.some((event) => event.status === "requested" && event.shows.some((show) => show.arba === s.arba))) errors.push(`Row ${i + 1}: ${s.arba} is already requested.`);
       else if (seen.has(n)) errors.push(`Row ${i + 1}: ${s.arba} is listed twice.`);
       seen.add(n);
     });
     if (m.payStatus === "received" && m.method === "Check" && !m.ref.trim()) errors.push("Enter the check number.");
+    if (m.payStatus !== "received" && !["Check", "Card (demo)"].includes(m.method)) errors.push("Choose check or simulated card payment.");
     let confirmationDraft;
     if (m.payStatus === "received" && m.sendEmail) {
       try {
@@ -528,8 +545,8 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
     m.errors = errors;
     if (errors.length) { if (!m.shows.length) m.shows.push({ name: "", type: "Open", arba: "" }); return App.render(); }
 
-    const e = { id: B.nextId(d, "E"), club: m.club.trim(), city: m.city.trim(), state: m.state.trim(), date: m.date, secretary: m.secretary.trim(), secEmail: m.secEmail.trim(),
-      requestedBy: m.requestedBy.trim() || "(not given)", requesterEmail: m.requesterEmail.trim(), source: m.source, receivedOn: m.receivedOn, status: "requested", paid: false,
+    const e = { id: B.nextId(d, "E"), ...(m.catalogId ? { catalogId: m.catalogId } : {}), club: m.club.trim(), city: m.city.trim(), state: m.state.trim(), date: m.date, secretary: m.secretary.trim(), secEmail: m.secEmail.trim(),
+      requestedBy: m.requestedBy.trim() || "(not given)", requesterEmail: m.requesterEmail.trim(), source: m.source, receivedOn: m.receivedOn, status: "requested", paid: false, ...(m.payStatus !== "received" ? { paymentMethod: m.method } : {}),
       report: "upcoming", reportOn: null, note: m.note.trim(), shows: m.shows.map((s) => ({ name: s.name.trim(), type: s.type, arba: s.arba })) };
     d.events.push(e);
     const report = m.reportId ? d.orphanReports.find((r) => r.id === m.reportId) : null;

@@ -109,7 +109,9 @@ The default entry page offers three clearly labeled demo workspaces. Return to t
 - **BreedClubHub**: the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
 - **MemberClubHub**: members/exhibitors find account details, renew, request breed sanctions and view public shows/results.
 
-HostClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
+HostClubHub publishes events to the shared local demo catalog. Upcoming published events appear in MemberClubHub and in BreedClubHub's **Shows & Sanctions**. Members can select an event when requesting a sanction; the breed secretary can select one under **Published host events** when entering a request. The published location, date, secretary and individual show details are copied into the request, and the requester can remove individual shows. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
+
+The shared catalog works only within the same local demo database: browser preview data is not synchronized between users or devices. The connected breed-club workflow is the RRCA demo; the other fictional breed club is a host-side report example, not a connected breed portal. Card-payment buttons simulate Stripe payments only; Stripe is not connected and no money is processed.
 
 In BreedClubHub, the host-club dropdown filters the reports, upcoming shows, processed reports and sanctions on **Sanctions**, as well as **Sanction history**. Choose **All host clubs** to clear the filter. Bulk report reminders apply only to the selected club and open personalized drafts one at a time; the sanctions download remains an all-club export. Approving a request opens a confirmation draft, and manually entered paid sanctions can also open one. These drafts are not recorded as sent.
 
@@ -125,7 +127,7 @@ This is **not authentication or club-level authorization**. Mock accounts do not
 
 ### Exhibitor registration at participating area clubs
 
-MemberClubHub's **Enter a show** page has a compact list searchable by club, city, state or show name. **My shows** in the account links directly to this page without enlarging the dashboard. Only current/future events explicitly opened for entries by their area club appear. HostClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
+MemberClubHub's **Enter a show** page has a compact list of upcoming published host events searchable by club, city, state or show name. **My shows** in the account links directly to this page without enlarging the dashboard. An event must be explicitly opened for entries by its host club before rabbits can be entered. HostClubHub's **Show operations** cards open/close entries, and **Exhibitor entries** shows that club's review queue. Newly published shows start closed. Fresh fictional seed data includes three example participating clubs; legacy files do not silently opt in. These examples are not claims of actual club partnerships.
 
 Exhibitors select a person from the demo household, a contact email and one or more rabbits (ear/tattoo, breed, variety, sex and class per the show catalog), selecting the individual Open/Youth/specialty shows for each rabbit. Youth shows require a Youth exhibitor. Duplicate rabbit/show entries for an exhibitor are rejected while the earlier registration is active. Neither breed-club membership nor an area-club membership is automatically created or required by this demo.
 
@@ -202,7 +204,7 @@ HostClubHub's **Show workflow** page exposes this plan without presenting future
 - **Members**: one row per membership (households and partnerships together), renewals with payments, deactivate or reactivate.
 - **Shows & Sanctions**: reports waiting, upcoming, processed, and every sanction number issued.
 - **Requests**: portal and mailed-in requests; record the payment, then approve and email the show secretary.
-- **Enter a sanction by hand**: for requests that arrived by mail, email, phone, or at a show. Validates ARBA numbers, blocks duplicates, records the check or PayPal payment, and can release a held show report.
+- **Enter a sanction by hand**: for requests that arrived by mail, email, phone, or at a show. Validates ARBA numbers, blocks duplicates, records payment or a pending check or simulated card request, and can release a held show report. Show names can be A, B or C, with division entered separately.
 - **Records & Audit**: every stored record (memberships, people, payments, shows, sanctions, held reports, exhibitors, audit log), searchable, with:
   - 11 automatic **records checks**: unique sanction numbers, prefix + ARBA format, fees reconcile with payments, every payment linked to a member or show, and more
   - **CSV downloads** per record set or all at once, plus the check results

@@ -518,6 +518,89 @@ test("manual paid sanction opens a confirmation draft and rejects missing recipi
   assert.ok(!App.db.audit.some((entry) => entry.action === "Confirmation emailed"));
 });
 
+test("published events appear before entries open and prefill breed sanction requests", () => {
+  const App = browser(), club = App.db.showClubs[0];
+  const event = { id: "CAT-LINKED", club: club.name, showClubId: club.id, entriesOpen: false, date: "2027-05-01",
+    city: "Columbus", state: "OH", secretary: "Taylor Sample", secEmail: "taylor@example.com",
+    shows: [{ name: "A", type: "Open", arba: "ZZZ7711" }, { name: "B", type: "Youth", arba: "ZZZ7712" }, { name: "C", type: "Open", arba: "ZZZ7713" }] };
+  App.db.showCatalog.push(event);
+  App.go = () => {};
+  App.render = () => {};
+  App.save = () => {};
+
+  assert.match(App.views.sanctions().html, /CAT-LINKED/);
+  assert.match(App.entryShowList(), /Entries not open/);
+  assert.match(App.entryShowList(), /ZZZ7711/);
+  assert.ok(!B.openEntryEvents(App.db, App.today()).some((show) => show.id === event.id));
+  App.actions.manualForPublishedShow({ dataset: { id: event.id } });
+  assert.equal(App.ui.ms.catalogId, event.id);
+  assert.equal(App.ui.ms.secretary, event.secretary);
+  assert.equal(App.ui.ms.secEmail, event.secEmail);
+  assert.match(App.views.newsanction().html, /Date Paid \/ Mailed/);
+  App.ui.ms.shows.splice(1, 1);
+  Object.assign(App.ui.ms, { requestedBy: "Jordan Avery", requesterEmail: App.household("H1").email, payStatus: "not received yet", method: "Card (demo)" });
+  App.actions.saveManual();
+  const request = App.db.events.find((row) => row.catalogId === event.id);
+  assert.deepEqual(Array.from(request.shows, (show) => show.name), ["A", "C"]);
+  assert.equal(request.city, event.city);
+  assert.equal(request.paymentMethod, "Card (demo)");
+  assert.match(App.views.mysanctions().html, /Pay by credit card \(Stripe demo\)/);
+  assert.match(App.views.requests().html, /Stripe is not connected/);
+
+  App.actions.manualForPublishedShow({ dataset: { id: event.id } });
+  App.ui.ms.payStatus = "not received yet";
+  App.actions.saveManual();
+  assert.match(App.ui.ms.errors.join(" "), /already requested/);
+});
+
+test("member sanction search distinguishes events and rejects changed published details", () => {
+  const App = browser(), club = App.db.showClubs[0];
+  const event = { id: "CAT-SEARCH-1", club: club.name, showClubId: club.id, date: "2027-06-01", city: "Dayton", state: "OH",
+    secretary: "Taylor Sample", secEmail: "taylor@example.com", shows: [{ name: "A", type: "Open", arba: "ZZZ7721" }] };
+  const other = { ...event, id: "CAT-SEARCH-2", date: "2027-07-01", city: "Toledo", shows: [{ name: "B", type: "Youth", arba: "ZZZ7722" }] };
+  App.db.showCatalog.push(event, other);
+  App.views.host();
+  App.showFill(club.name);
+  assert.match(App.$("#showfill").innerHTML, /CAT-SEARCH-1/);
+  assert.match(App.$("#showfill").innerHTML, /CAT-SEARCH-2/);
+  App.actions.chooseSanctionShow({ dataset: { id: other.id } });
+  assert.equal(App.ui.rq.date, other.date);
+  assert.equal(App.ui.rq.city, other.city);
+  assert.equal(App.ui.rq.state, other.state);
+  assert.equal(App.ui.rq.secretary, other.secretary);
+  assert.equal(App.ui.rq.secEmail, other.secEmail);
+  assert.equal(App.ui.rq.shows[0].arba, "ZZZ7722");
+  assert.equal(App.ui.rq.shows[0].type, "Youth");
+  App.guardSteps = () => true;
+  let message = "";
+  App.toast = (text) => { message = text; };
+  other.city = "Cleveland";
+  const before = App.db.events.length;
+  App.actions.sendRequest();
+  assert.equal(App.db.events.length, before);
+  assert.match(message, /published event changed/i);
+  other.city = "Toledo";
+  App.ui.rq.beneficiary = "Jordan Avery";
+  App.go = () => {};
+  App.actions.sendRequest();
+  const request = App.db.events.find((row) => row.catalogId === other.id);
+  assert.equal(request.city, other.city);
+  assert.equal(request.secEmail, other.secEmail);
+  assert.equal(request.shows[0].name, "B");
+  assert.equal(request.shows[0].arba, "ZZZ7722");
+});
+
+test("breed card controls are simulated and payment does not approve the request", () => {
+  const App = browser();
+  const input = { ...application(App.db), payment: "Card (demo)" };
+  const applicationRecord = B.submitMembership(App.db, input, App.today());
+  assert.match(App.views.reviewapplications().html, /Pay by credit card \(Stripe demo\)/);
+  B.simulateCardPayment(App.db, "Membership", applicationRecord.id, "Jordan Avery", input.people[0].name, App.today());
+  assert.equal(applicationRecord.status, "Pending review");
+  assert.doesNotMatch(App.views.reviewapplications().html, /Pay by credit card \(Stripe demo\)/);
+  assert.equal(App.db.payments.find((payment) => payment.applicationId === applicationRecord.id).method, "Card (demo)");
+});
+
 test("sanction approval opens a confirmation draft without recording it as sent", () => {
   const App = browser(), drafts = [];
   const event = { id: "REQUEST-1", club: "Test Club", date: "2027-05-01", secretary: "Test Secretary",
