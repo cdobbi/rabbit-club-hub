@@ -9,6 +9,18 @@
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
+    if (!db.sampleHostPresidentVersion) {
+      for (const [clubName, name, email] of [
+        ["Great Lakes Rabbit & Cavy Club", "Alex Hart", "glrcc.president@example.com"],
+        ["Golden Bear Rabbit Fanciers", "Riley West", "goldenbear.president@example.com"],
+      ]) {
+        const club = db.showClubs.find((c) => c.name === clubName);
+        if (club && !club.officers.some((officer) => officer.bio.trim().toLowerCase() === "president")) {
+          B.saveHostContact(db, club.id, "officers", { name, email, phone: "", bio: "President" });
+        }
+      }
+      db.sampleHostPresidentVersion = 1;
+    }
     if (db.portalSampleVersion === 3) return db;
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };

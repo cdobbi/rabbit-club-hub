@@ -249,6 +249,30 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   assert.doesNotMatch(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
 });
 
+test("report dialog offers the webmaster and the selected host club's president", () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  for (const [clubName, email] of [
+    ["Great Lakes Rabbit & Cavy Club", "glrcc.president@example.com"],
+    ["Golden Bear Rabbit Fanciers", "goldenbear.president@example.com"],
+  ]) {
+    const event = App.db.events.find((e) => e.club === clubName);
+    App.ui.showClubId = App.db.showClubs.find((c) => c.name === clubName).id;
+    App.actions.openReportUpload({ dataset: { id: event.id } });
+    const html = element("#report-upload-dialog").innerHTML;
+    assert.match(html, /href="mailto:HopNcode@gmail\.com">HopNcode@gmail\.com/);
+    assert.ok(html.includes(`href="mailto:${encodeURIComponent(email)}"`));
+    assert.ok(html.includes(`href="mailto:HopNcode@gmail.com,${encodeURIComponent(email)}"`));
+  }
+  const club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  club.officers = [];
+  App.ui.showClubId = club.id;
+  App.actions.openReportUpload({ dataset: { id: App.db.events.find((e) => e.club === club.name).id } });
+  assert.match(element("#report-upload-dialog").innerHTML, /president email is not on file/);
+  assert.doesNotMatch(element("#report-upload-dialog").innerHTML, /Email both/);
+});
+
 test("choosing CSV or OCR enables a simulated send without a file", async () => {
   for (const kind of ["csv", "ocr"]) {
     const { context, element } = browser();

@@ -68,6 +68,8 @@ ${events.map((e) => {
   App.actions.openReportUpload = (el) => {
     const context = B.reportContext(db(), el.dataset.id), event = context?.event, club = currentClub();
     if (!event || !club || event.club !== club.name) return App.toast("This show does not belong to the selected host club.");
+    const presidents = club.officers.filter((officer) => officer.bio.trim().toLowerCase() === "president");
+    const president = presidents.length === 1 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(presidents[0].email) ? presidents[0] : null;
     const canSend = !event.reportDelivery && event.report !== "processed" && !B.reportReceived(event);
     App.ui.reportUpload = { eventId: event.id, file: null, kind: null, ready: false };
     const dialog = App.$("#report-upload-dialog"), manual = event.reportHandoffOverride;
@@ -81,7 +83,9 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
-<button id="report-upload-close" type="button" class="btn ghost" data-act="closeReportUpload">Close</button>`;
+<button id="report-upload-close" type="button" class="btn ghost" data-act="closeReportUpload">Close</button>
+<p>Webmaster: <a href="mailto:HopNcode@gmail.com">HopNcode@gmail.com</a><br>
+${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${esc(encodeURIComponent(president.email))}">${esc(president.email)}</a><br><a href="mailto:HopNcode@gmail.com,${esc(encodeURIComponent(president.email))}">Email both</a>` : presidents.length > 1 ? "Multiple host club presidents are on file; update Officers &amp; directors." : "Host club president email is not on file."}</p>`;
     dialog.showModal();
   };
   App.actions.chooseReportFile = (el) => {
