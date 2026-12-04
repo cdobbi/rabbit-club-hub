@@ -43,8 +43,11 @@
     return showView("showadmin", `<h1>${esc(c.name)}</h1>
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
+<div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
+<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 <div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
+${breed ? `<p>${[["Secretary", breed.secretary], ["President", breed.president]].map(([role, contact]) => `${role}: ${esc(contact?.name || "Not available")} · ${contact?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : "Email not available"}`).join("<br>")}</p>` : ""}
 <div class="card scroll sheet" tabindex="0" aria-label="Sanctions"><table><thead><tr><th>Date / location</th><th>Show</th><th>Division</th><th>ARBA #</th><th>Breed sanction #</th><th>Breed club</th><th>Report handoff</th></tr></thead><tbody>
 ${events.flatMap((e) => {
       const sanctions = breed.sanctions.filter((s) => s.eventId === e.id);
@@ -59,8 +62,7 @@ ${events.flatMap((e) => {
     }).join("") || (breed ? '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>' : '<tr><td colspan="7">Choose a BreedClub to view sanctions and report handoffs.</td></tr>')}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>
-<div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
-<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
+`, "My shows");
   };
   App.actions.openReportUpload = (el) => {
     const context = B.reportContext(db(), el.dataset.id), event = context?.event, club = currentClub();

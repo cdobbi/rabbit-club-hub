@@ -465,6 +465,11 @@
     return pay;
   }
 
+  const demoBreedContacts = {
+    "demo-meadow": { secretary: { name: "Avery Brooks", email: "secretary@meadow-breed.example" }, president: { name: "Cameron Lane", email: "president@meadow-breed.example" } },
+    "demo-highland": { secretary: { name: "Parker Ellis", email: "secretary@highland-breed.example" }, president: { name: "Reese Morgan", email: "president@highland-breed.example" } },
+  };
+
   function seedHostBreedClubs() {
     const shows = [
       { key: "GL", club: "Great Lakes Rabbit & Cavy Club", city: "Coldwater", state: "MI", date: "2026-07-11",
@@ -483,12 +488,12 @@
       const sanctions = events.flatMap((event) => event.shows.map((show) => ({
         eventId: event.id, arba: show.arba, number: breed.prefix + show.arba,
       })));
-      return { ...breed, events, sanctions };
+      return { ...breed, secretary: { ...demoBreedContacts[breed.id].secretary }, president: { ...demoBreedContacts[breed.id].president }, events, sanctions };
     });
   }
 
   function reportBreedClubs(db) {
-    return [{ id: "breed", name: db.club.name, abbr: db.club.abbr, events: db.events, sanctions: db.sanctions }, ...db.demoBreedClubs];
+    return [{ id: "breed", name: db.club.name, abbr: db.club.abbr, secretary: db.club.secretary, president: db.club.president, events: db.events, sanctions: db.sanctions }, ...db.demoBreedClubs];
   }
 
   function reportContext(db, eventId) {
@@ -502,6 +507,14 @@
   function ensureWorkspaces(db) {
     if (db.club && !db.club.payLinks) Object.assign(db.club, { payLinks: { ...DEFAULT_PAY_LINKS }, checkTo: db.club.name });
     if (db.demoBreedClubs === undefined) db.demoBreedClubs = seedHostBreedClubs();
+    if (db.club?.abbr === "RRCA" && db.club.president === undefined) db.club.president = { name: "Morgan Bell", email: "president@rrca.example" };
+    for (const breed of db.demoBreedClubs) {
+      const contacts = demoBreedContacts[breed.id];
+      if (contacts) {
+        if (breed.secretary === undefined) breed.secretary = { ...contacts.secretary };
+        if (breed.president === undefined) breed.president = { ...contacts.president };
+      }
+    }
     if (!db.showClubs) {
       const clubs = [...new Map(db.events.map((e) => [e.club, e])).values()];
       db.showClubs = clubs.map((e, i) => ({

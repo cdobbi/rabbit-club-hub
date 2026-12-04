@@ -19,6 +19,18 @@ test("legacy browser records gain distinct host club rosters and a shared catalo
   assert.equal(db.showClubs, roster);
 });
 
+test("existing breed-club examples gain contacts without replacing their show records", () => {
+  const db = B.buildSeed(), breed = db.demoBreedClubs[0], event = breed.events[0];
+  delete breed.secretary;
+  delete breed.president;
+  delete db.club.president;
+  B.ensureWorkspaces(db);
+  assert.equal(breed.events[0], event);
+  assert.equal(breed.secretary.name, "Avery Brooks");
+  assert.equal(breed.president.name, "Cameron Lane");
+  assert.equal(db.club.president.name, "Morgan Bell");
+});
+
 test("paid, issued show reports are handed off on the shared record without processing results", () => {
   const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
   const club = db.showClubs.find((c) => c.name === e.club);
