@@ -359,10 +359,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .workspace-card:hover,.workspace-card:focus-visible{transform:translateY(-3px);box-shadow:0 10px 24px #00000018}
 .welcome-page h1{font-size:32px;letter-spacing:-.01em}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.welcome-page .workspace-card{animation:rise .45s ease both}
+.welcome-page .workspace-card{animation:rise .45s ease backwards}
 .welcome-page .workspace-card.breed{animation-delay:.08s}
 .welcome-page .workspace-card.member{animation-delay:.16s}
-@media(prefers-reduced-motion:reduce){.workspace-card,.card{transition:none}.welcome-page .workspace-card{animation:none}.workspace-card:hover{transform:none}}
+.welcome-page .workspace-card:hover,.welcome-page .workspace-card:focus-visible{transform:translateY(-14px);box-shadow:0 24px 40px rgba(0,0,0,.35)}
+@media(prefers-reduced-motion:reduce){.workspace-card,.card{transition:none}.welcome-page .workspace-card{animation:none}.workspace-card:hover,.welcome-page .workspace-card:hover,.welcome-page .workspace-card:focus-visible{transform:none}}
 .help-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;margin-left:8px;border:2px solid var(--brand);border-radius:50%;background:#fff;font-size:15px;line-height:1;vertical-align:middle;cursor:pointer;transition:background .15s}
 .help-btn:hover,.help-btn:focus-visible{background:var(--chip)}
 .welcome-page .help-btn{opacity:.4}
