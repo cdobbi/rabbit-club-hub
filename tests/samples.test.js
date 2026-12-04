@@ -92,6 +92,30 @@ test("sample Great Lakes entries are added once without replacing existing regis
   assert.doesNotThrow(() => B.validateDatabase(db));
 });
 
+test("existing version-one samples gain new host entries without changing existing records", () => {
+  const db = samples.buildSampleSeed();
+  const greatLakes = db.showCatalog.find((e) => e.id === "CATD1");
+  db.registrations = db.registrations.filter((r) => !(r.catalogId === greatLakes.id && r.rabbits[0].ear === "GL-DEMO-4") && r.catalogId !== "CATD3");
+  db.sampleHostEntriesVersion = 1;
+  const retained = db.registrations.find((r) => r.catalogId === greatLakes.id);
+  retained.reviewNote = "Existing note";
+  samples.populateClubSamples(db);
+  assert.equal(db.registrations.filter((r) => r.catalogId === greatLakes.id).length, 4);
+  assert.equal(db.registrations.filter((r) => r.catalogId === "CATD3").length, 2);
+  assert.equal(retained.reviewNote, "Existing note");
+  samples.populateClubSamples(db);
+  assert.equal(db.registrations.filter((r) => r.catalogId === "CATD3").length, 2);
+});
+
+test("sample judge migration does not add fictional assignments to existing judges", () => {
+  const db = B.buildSeed(), club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  B.saveHostContact(db, club.id, "judges", { name: "Existing Judge", email: "existing@example.com", phone: "", bio: "" });
+  db.portalSampleVersion = 3;
+  samples.populateClubSamples(db);
+  assert.equal(club.judges.length, 1);
+  assert.equal(club.judgingHistory.length, 0);
+});
+
 test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
   const { context, saved, fetches, element } = browser();
   const before = saved.get("bch-demo-v1");

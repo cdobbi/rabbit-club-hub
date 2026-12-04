@@ -298,10 +298,26 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     if (a && App.actions[a.dataset.act]) { e.preventDefault(); App.actions[a.dataset.act](a, e); }
   });
 
+  const validEmail = (email) => typeof email === "string" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email);
+  const openGroupDraft = (dialog, addresses, subject, body) => {
+    if (!addresses.length) { App.toast("No recipients are on file."); return; }
+    if (addresses.some((email) => !validEmail(email))) { App.toast("A recipient has a missing or invalid email address. Update the contact before continuing."); return; }
+    if (!subject.trim() || !body.trim()) { App.toast("Enter a subject and message."); return; }
+    const [to, ...bcc] = [...new Set(addresses.map((email) => email.trim()))];
+    const params = new URLSearchParams({ subject: subject.trim(), body: body.trim() });
+    if (bcc.length) params.set("bcc", bcc.join(","));
+    const anchor = document.createElement("a");
+    anchor.href = `mailto:${encodeURIComponent(to)}?${params}`;
+    document.body.appendChild(anchor);
+    App.$(dialog).close();
+    anchor.click();
+    anchor.remove();
+  };
   App.actions = {
     openMembershipReminder(el) {
       const scope = el.dataset.scope;
       const host = scope === "host" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
+      if (scope === "host" && !host) { App.toast("No host club is available."); return; }
       const members = scope === "host"
         ? host.members.map((m) => ({ id: m.id, name: m.name, email: m.email, expires: m.expires }))
         : App.db.households.filter((h) => h.active).map((h) => ({ id: h.id, name: h.name, email: h.email, expires: h.expires }));
@@ -309,7 +325,8 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       const due = members.filter((m) => m.expires && (m.expires <= App.today() || App.days(App.today(), m.expires) <= 60));
       App.ui.membershipEmail = { scope, clubName, members, due };
       const select = App.$("#membership-email-member");
-      select.innerHTML = due.map((m) => `<option value="${App.esc(m.id)}">${App.esc(m.name)} — ${App.esc(m.email)}</option>`).join("");
+      select.innerHTML = members.map((m) => `<option value="${App.esc(m.id)}">${App.esc(m.name)}${due.includes(m) ? " (renewal due)" : ""} — ${App.esc(m.email)}</option>`).join("");
+      if (due.length) select.value = due[0].id;
       App.$("#membership-email-subject").value = `${clubName} membership renewal reminder`;
       App.$("#membership-email-body").value = `Hello,\n\nThis is a reminder that your ${clubName} membership dues may be due for renewal. Please renew or contact the club secretary for current payment and renewal instructions.\n\nThank you,\n${clubName}`;
       App.$("#membership-email-dialog").showModal();
@@ -319,6 +336,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     },
     openJudgeEmail() {
       const club = App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0];
+      if (!club) { App.toast("No host club is available."); return; }
       const form = App.$("#judge-email-form");
       form.elements.show.value = "";
       form.elements.date.value = App.today();
@@ -332,48 +350,30 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     },
     sendJudgeEmail(form) {
       const club = App.db.showClubs.find((c) => c.id === App.ui.judgeEmailClubId);
-      const recipients = club?.judges.map((judge) => judge.email).filter((email) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)).join(",");
-      if (!recipients) return App.toast("No judge email addresses are on file.");
+      if (!club) return App.toast("No host club is available.");
       const subject = form.elements.subject.value.trim();
       const show = form.elements.show.value.trim();
       const date = form.elements.date.value;
       const body = form.elements.body.value.trim();
       if (!show || !date) return App.toast("Enter the show and show date.");
-      const anchor = document.createElement("a");
-      anchor.href = `mailto:${recipients}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${body}\n\nShow: ${show}\nDate: ${App.fmt(date)}`)}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      App.$("#judge-email-dialog").close();
+      openGroupDraft("#judge-email-dialog", club.judges.map((judge) => judge.email), subject, `${body}\n\nShow: ${show}\nDate: ${App.fmt(date)}`);
     },
     sendAllMembershipReminders() {
       const state = App.ui.membershipEmail;
-      if (!state?.due.length) return App.toast("No due members are on file.");
+      if (!state?.members.length) return App.toast("No members are on file.");
       const form = App.$("#membership-email-form");
       const subject = form.elements.subject.value.trim();
       const body = form.elements.body.value.trim();
-      const recipient = state.due.map((m) => m.email).filter((email) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)).join(",");
-      if (!recipient) return App.toast("No valid member email addresses are on file.");
-      const anchor = document.createElement("a");
-      anchor.href = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      App.$("#membership-email-dialog").close();
+      openGroupDraft("#membership-email-dialog", state.members.map((m) => m.email), subject, body);
     },
     sendMembershipReminder(form) {
       const state = App.ui.membershipEmail;
       if (!state) return;
-      const member = state.due.find((m) => m.id === form.elements.member.value);
-      if (!member || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(member.email)) return App.toast("Choose a member with a valid email address.");
+      const member = state.members.find((m) => m.id === form.elements.member.value);
+      if (!member || !validEmail(member.email)) return App.toast("Choose a member with a valid email address.");
       const subject = form.elements.subject.value.trim();
       const body = form.elements.body.value.trim();
-      const anchor = document.createElement("a");
-      anchor.href = `mailto:${member.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      App.$("#membership-email-dialog").close();
+      openGroupDraft("#membership-email-dialog", [member.email], subject, body);
     },
     showHelp() {
       if (!App.ui.help) return;

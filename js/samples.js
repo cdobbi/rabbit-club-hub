@@ -22,18 +22,27 @@
     ].map(([club, date, rabbits, exhibitors, registrations, reports]) => ({ club, date, rabbits, exhibitors, registrations, reports }));
   }
   function addHostEntryExamples(db) {
-    if (db.sampleHostEntriesVersion === 1) return;
+    if (db.sampleHostEntriesVersion === 2) return;
     const examples = [
       ["CATD1", "Great Lakes Rabbit & Cavy Club", ["H2", "H3", "H5", "H6"], ["GL-DEMO-1", "GL-DEMO-2", "GL-DEMO-3", "GL-DEMO-4"]],
       ["CATD3", "Golden Bear Rabbit Fanciers", ["H1", "H4"], ["GB-DEMO-1", "GB-DEMO-2"]],
     ];
+    let complete = true;
     for (const [eventId, clubName, householdIds, ears] of examples) {
       const event = B.openEntryEvents(db, B.TODAY).find((e) => e.id === eventId && e.club === clubName);
       const show = event?.shows.find((s) => s.type === "Open");
-      if (!event || !show) continue;
+      if (!event || !show) {
+        console.warn("Cannot add sample exhibitor entries: the demo show is unavailable:", clubName);
+        complete = false;
+        continue;
+      }
       const households = householdIds.map((id) => db.households.find((h) => h.id === id));
       const people = households.map((h) => h?.people.find((p) => p.division === "Adult"));
-      if (households.some((h) => !h) || people.some((p) => !p)) continue;
+      if (households.some((h) => !h) || people.some((p) => !p)) {
+        console.warn("Cannot add sample exhibitor entries: a demo exhibitor is unavailable:", clubName);
+        complete = false;
+        continue;
+      }
       for (let i = 0; i < households.length; i++) {
         const household = households[i], person = people[i];
         const ear = ears[i];
@@ -47,7 +56,7 @@
         if (i === 2) B.reviewRegistration(db, event.showClubId, row.id, "Needs correction", "Please confirm the rabbit's variety.");
       }
     }
-    db.sampleHostEntriesVersion = 1;
+    if (complete) db.sampleHostEntriesVersion = 2;
   }
   function addHostJudgeExamples(db) {
     if (db.sampleHostJudgesVersion === 1) return;
@@ -65,11 +74,10 @@
     ]) {
       const club = db.showClubs.find((c) => c.name === clubName);
       if (!club) continue;
-      if (!club.judges.length) {
-        judges.forEach(([name, email, phone, bio]) => B.saveHostContact(db, club.id, "judges", { name, email, phone, bio }));
-      }
+      if (club.judges.length) continue;
+      const added = judges.map(([name, email, phone, bio]) => B.saveHostContact(db, club.id, "judges", { name, email, phone, bio }));
       for (const [date, show, judgeIndex] of history) {
-        const judge = club.judges[judgeIndex];
+        const judge = added[judgeIndex];
         if (judge && !club.judgingHistory.some((h) => h.judgeId === judge.id && h.date === date && h.show === show)) {
           B.addJudgingDate(db, club.id, { judgeId: judge.id, date, show });
         }
@@ -77,19 +85,9 @@
     }
     db.sampleHostJudgesVersion = 1;
   }
-  function addMembershipReminderExamples(db) {
-    if (db.sampleMembershipRemindersVersion === 1) return;
-    const household = db.households.find((h) => h.id === "H1");
-    if (household && !db.households.some((h) => h.active && h.expires && (h.expires <= B.TODAY ||
-      (new Date(h.expires + "T12:00:00") - new Date(B.TODAY + "T12:00:00")) / 86400000 <= 60))) {
-      household.expires = "2026-12-31";
-    }
-    db.sampleMembershipRemindersVersion = 1;
-  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
-    addMembershipReminderExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     addHostEntryExamples(db);
     addHostJudgeExamples(db);

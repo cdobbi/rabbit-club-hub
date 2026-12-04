@@ -202,7 +202,7 @@ function browser() {
   for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal"]) {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
-  return Object.assign(context.App, { testLocation: context.location });
+  return Object.assign(context.App, { testLocation: context.location, testDocument: context.document });
 }
 
 test("host show history displays five past example summaries and prioritizes recorded registrations", () => {
@@ -211,8 +211,9 @@ test("host show history displays five past example summaries and prioritizes rec
     const club = db.showClubs.find((c) => c.name === name);
     App.ui.showClubId = club.id;
     const html = App.views.showhistory().html;
-    assert.equal((html.match(/<tr><td>/g) || []).length, 5);
-    assert.doesNotMatch(html, /Not recorded/);
+    const table = html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)[1];
+    assert.equal(new Set([...table.matchAll(/<tr><td>([^<]+)/g)].map((match) => match[1])).size, 5);
+    assert.doesNotMatch(table, /Not recorded/);
     assert.doesNotMatch(html, /2027|Dec \d+, 2026/);
   }
   const club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
@@ -223,7 +224,86 @@ test("host show history displays five past example summaries and prioritizes rec
     { showClubId: club.id, catalogId: "history-live", status: "Withdrawn", householdId: "H2", exhibitorId: "H2-1", rabbits: [{ ear: "C" }] },
   );
   const html = App.views.showhistory().html;
-  assert.match(html, /Oct 17, 2026<\/td><td class="num">2<\/td><td class="num">1<\/td><td class="num">1<\/td><td>MRBC: Not received/);
+  assert.match(html, /Oct 17, 2026<\/td><td>MRBC<\/td><td class="num">2<\/td><td class="num">1<\/td><td class="num">1<\/td><td>Not received/);
+  assert.match(html, /Jul 11, 2026<\/td><td>RRCA<\/td>/);
+  assert.match(html, /Jul 11, 2026<\/td><td>MRBC<\/td>/);
+  App.ui.historyRange = 3;
+  const chart = App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0];
+  assert.match(chart, /Oct 17, 2026/);
+  assert.doesNotMatch(chart, /Jul 11, 2026/);
+  assert.match(App.views.showhistory().html, /Jul 11, 2026<\/td><td>MRBC/);
+  App.ui.historyRange = 6;
+  assert.match(App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0], /Jul 11, 2026/);
+  App.ui.historyRange = 12;
+  assert.match(App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0], /Mar 14, 2026/);
+});
+
+test("judging views and show sorting retain their requested controls", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  const contacts = App.views.hostcontacts("judges").html, history = App.views.judgehistory().html;
+  assert.match(contacts, /Taylor Whitfield/);
+  assert.match(contacts, /data-act="openJudgeEmail"/);
+  assert.match(history, /Completed assignments/);
+  assert.doesNotMatch(history, /Host club:|Great Lakes Rabbit/);
+  App.ui.showHistoryOpen = true;
+  const dashboard = App.views.showadmin().html;
+  assert.match(dashboard, /id="history-sort"/);
+  assert.match(dashboard, /<details class="card"[^>]*open/);
+});
+
+test("show sorting by entries counts rabbit-show entries, not registration forms", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  const [first, second] = App.db.showCatalog.filter((e) => e.club === club.name);
+  App.db.registrations = App.db.registrations.filter((r) => r.showClubId !== club.id);
+  App.db.registrations.push(
+    { showClubId: club.id, catalogId: first.id, status: "Pending review", rabbits: [{ shows: [first.shows[0].arba, first.shows[1].arba] }, { shows: [first.shows[0].arba] }] },
+    { showClubId: club.id, catalogId: second.id, status: "Pending review", rabbits: [{ shows: [second.shows[0].arba] }] },
+    { showClubId: club.id, catalogId: second.id, status: "Pending review", rabbits: [{ shows: [second.shows[0].arba] }] },
+  );
+  App.ui.showSort = "entries";
+  App.ui.showSortDirection = "desc";
+  const html = App.views.showadmin().html;
+  assert.ok(html.indexOf("Coldwater, MI") < html.indexOf("Kalamazoo, MI"));
+  assert.match(html, /GLY9102[\s\S]*?<\/td><td>3<\/td>/);
+});
+
+test("renewal and judge group drafts preserve scope, message and private recipients", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  const links = [];
+  App.testDocument.createElement = () => ({ click() { links.push(this.href); }, remove() {} });
+  App.testDocument.body.appendChild = () => {};
+  const memberDialog = App.$("#membership-email-dialog");
+  memberDialog.showModal = () => {};
+  memberDialog.close = () => {};
+  const memberForm = App.$("#membership-email-form");
+  memberForm.elements = { subject: { value: "Renew" }, body: { value: "Please renew" } };
+  App.actions.openMembershipReminder({ dataset: { scope: "host" } });
+  App.actions.sendAllMembershipReminders();
+  const memberDraft = require("../js/email.js").emailDraft(links[0]);
+  assert.equal(memberDraft.to, club.members[0].email);
+  assert.equal(memberDraft.bcc, club.members[1].email);
+  assert.equal(memberDraft.body, "Please renew");
+  const judgeDialog = App.$("#judge-email-dialog");
+  judgeDialog.showModal = () => {};
+  judgeDialog.close = () => {};
+  const judgeForm = App.$("#judge-email-form");
+  judgeForm.elements = { show: { value: "" }, date: { value: "" }, subject: { value: "" }, body: { value: "" } };
+  App.actions.openJudgeEmail();
+  judgeForm.elements.show.value = "Spring Show";
+  judgeForm.elements.date.value = "2027-03-01";
+  App.actions.sendJudgeEmail(judgeForm);
+  const judgeDraft = require("../js/email.js").emailDraft(links[1]);
+  assert.equal(judgeDraft.to, club.judges[0].email);
+  assert.equal(judgeDraft.bcc, club.judges.slice(1).map((j) => j.email).join(","));
+  assert.match(judgeDraft.body, /Spring Show/);
+  assert.match(judgeDraft.body, /Mar 1, 2027/);
+  club.judges[1].email = "";
+  App.actions.sendJudgeEmail(judgeForm);
+  assert.equal(links.length, 2);
+  assert.match(App.$("#toast").textContent, /invalid email/);
 });
 
 test("Great Lakes exhibitor entries provide searchable demo rows", () => {
@@ -454,7 +534,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   }
   App.testLocation.hash = "#showmembers";
   App.render();
-  assert.match(App.ui.help.notes.join(" "), /Choose a host club, search its members, or open Review applications/);
+  assert.match(App.ui.help.notes.join(" "), /Search your club&#39;s members, or open Review applications/);
   App.testLocation.hash = "#pointentry/missing";
   App.render();
   assert.doesNotMatch(App.$("#app").innerHTML, /class="help-btn"/);

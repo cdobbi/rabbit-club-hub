@@ -59,7 +59,7 @@
     try {
       const draft = emailDraft(link.getAttribute("href")), urls = composeLinks(draft);
       trigger = link;
-      document.querySelector("#email-recipient").textContent = draft.to;
+      document.querySelector("#email-recipient").textContent = draft.to + (draft.bcc ? " · BCC: " + draft.bcc : "");
       document.querySelector("#email-subject").textContent = draft.subject || "No subject supplied";
       document.querySelector("#email-gmail").href = urls.gmail;
       document.querySelector("#email-outlook").href = document.querySelector("#outlook-account").value === "work" ? urls.outlookWork : urls.outlookPersonal;

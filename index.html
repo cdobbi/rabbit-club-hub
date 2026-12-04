@@ -7,7 +7,7 @@
 <meta name="author" content="HopNcode and Warren Ledger">
 <title>Breed Club Hub</title>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=17">
-<link rel="stylesheet" href="css/styles.css?v=membership-reminders-1">
+<link rel="stylesheet" href="css/styles.css?v=host-review-2">
 </head>
 <body>
 <div id="app-error" class="app-error" role="alert" hidden>
@@ -62,15 +62,17 @@
 </dialog>
 <dialog id="membership-email-dialog" aria-labelledby="membership-email-title">
  <h2 id="membership-email-title">Membership renewal email</h2>
+ <p>Opens a draft in your email app; it is not sent automatically. Group recipients after the first are BCC'd.</p>
  <form id="membership-email-form" onsubmit="event.preventDefault();App.actions.sendMembershipReminder(this)">
   <label>Send to<select name="member" id="membership-email-member"></select></label>
   <label>Subject<input name="subject" id="membership-email-subject" required maxlength="200"></label>
   <label>Message<textarea name="body" id="membership-email-body" rows="7" maxlength="4000" required></textarea></label>
-  <div class="quick-actions"><button class="btn" type="submit" name="recipient" value="individual">Send to selected member</button><button class="btn ghost" type="button" data-act="sendAllMembershipReminders">Send to all due members</button><button class="btn ghost" type="button" data-act="closeMembershipEmail">Close</button></div>
+  <div class="quick-actions"><button class="btn" type="submit" name="recipient" value="individual">Send to selected member</button><button class="btn ghost" type="button" data-act="sendAllMembershipReminders">Send to all members</button><button class="btn ghost" type="button" data-act="closeMembershipEmail">Close</button></div>
  </form>
 </dialog>
 <dialog id="judge-email-dialog" aria-labelledby="judge-email-title">
  <h2 id="judge-email-title">Email judges</h2>
+ <p>Opens a draft in your email app; it is not sent automatically. Group recipients after the first are BCC'd.</p>
  <form id="judge-email-form" onsubmit="event.preventDefault();App.actions.sendJudgeEmail(this)">
   <label>Show<input name="show" maxlength="200" required></label>
   <label>Show date<input name="date" type="date" required></label>
@@ -81,15 +83,15 @@
 </dialog>
 <script src="js/data.js?v=host-show-history-1"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
-<script src="js/samples.js?v=membership-reminders-1"></script>
-<script src="js/core.js?v=membership-reminders-1"></script>
-<script src="js/email.js?v=bunnies-1"></script>
+<script src="js/samples.js?v=host-review-2"></script>
+<script src="js/core.js?v=host-review-2"></script>
+<script src="js/email.js?v=host-review-2"></script>
 <script src="js/admin.js?v=membership-reminders-1"></script>
 <script src="js/records.js?v=bunnies-1"></script>
 <script src="js/public.js?v=choose-breed-club-1"></script>
-<script src="js/workspaces.js?v=membership-reminders-1"></script>
+<script src="js/workspaces.js?v=host-review-2"></script>
 <script src="js/entries.js?v=membership-reminders-1"></script>
-<script src="js/portal.js?v=membership-reminders-1"></script>
+<script src="js/portal.js?v=host-review-2"></script>
 <script src="js/storage.js?v=bunnies-1"></script>
 <script>App.start();</script>
 </body>
