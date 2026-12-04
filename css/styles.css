@@ -412,6 +412,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .result-show{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
 .result-show ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
 .optional{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.optional h2{font-size:15px}
+.history-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+.history-chart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.history-chart h2{font-size:14px;margin:0 0 8px}
+.history-chart-row{display:grid;grid-template-columns:82px 1fr 34px;gap:6px;align-items:center;font-size:12px;margin:5px 0}
+.history-chart-track{height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+.history-chart-bar{height:100%;min-width:2px;border-radius:999px}
+.history-chart-row b{text-align:right}
+@media(max-width:760px){.history-charts{grid-template-columns:1fr}}
 .pay-info{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .pay-btn{white-space:nowrap}
 .pay-line{font-size:13px;margin:10px 0 0;color:var(--muted)}.pay-line a{font-weight:600}

@@ -43,11 +43,40 @@
     }
     db.sampleHostEntriesVersion = 1;
   }
+  function addHostJudgeExamples(db) {
+    if (db.sampleHostJudgesVersion === 1) return;
+    for (const [clubName, judges, history] of [
+      ["Great Lakes Rabbit & Cavy Club",
+        [["Taylor Whitfield", "judge@example.com", "555-0120", "Full-arch breed experience; enjoys teaching new exhibitors."],
+         ["Renee Alvarado", "renee.alvarado@example.com", "555-0122", "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds."],
+         ["Marcus Tolliver", "marcus.tolliver@example.com", "555-0123", "Longtime breeder and judge; mentors youth exhibitors."]],
+        [["2026-09-19", "Late Summer Show", 1], ["2026-06-13", "Spring Classic", 2], ["2026-03-14", "Spring Classic", 0]]],
+      ["Golden Bear Rabbit Fanciers",
+        [["Dana Mercer", "dana.mercer@example.com", "555-0140", "ARBA-licensed judge for fancy and commercial breeds."],
+         ["Samuel Ortiz", "samuel.ortiz@example.com", "555-0141", "Experienced rabbit breeder and youth show judge."],
+         ["Leah Kim", "leah.kim@example.com", "555-0142", "All-breed judge with specialty show experience."]],
+        [["2026-10-03", "Fall Show", 0], ["2026-08-22", "Summer Show", 1], ["2026-05-16", "Spring Show", 2]]],
+    ]) {
+      const club = db.showClubs.find((c) => c.name === clubName);
+      if (!club) continue;
+      if (!club.judges.length) {
+        judges.forEach(([name, email, phone, bio]) => B.saveHostContact(db, club.id, "judges", { name, email, phone, bio }));
+      }
+      for (const [date, show, judgeIndex] of history) {
+        const judge = club.judges[judgeIndex];
+        if (judge && !club.judgingHistory.some((h) => h.judgeId === judge.id && h.date === date && h.show === show)) {
+          B.addJudgingDate(db, club.id, { judgeId: judge.id, date, show });
+        }
+      }
+    }
+    db.sampleHostJudgesVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     addHostEntryExamples(db);
+    addHostJudgeExamples(db);
     if (!db.sampleHostPresidentVersion) {
       for (const [clubName, name, email] of [
         ["Great Lakes Rabbit & Cavy Club", "Alex Hart", "glrcc.president@example.com"],
