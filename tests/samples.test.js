@@ -181,12 +181,17 @@ test("host handoff status follows validation, saving and simulated delivery", as
   App.render = () => {};
   const button = { dataset: { id: event.id } };
   App.actions.openReportUpload(button);
-  await App.actions.handoffReport();
-  assert.match(element("#toast").textContent, /Load a report/);
+  const preview = App.actions.handoffReport();
+  assert.equal(element("#report-transfer").hidden, false);
+  assert.equal(element("#report-upload-send").hidden, true);
+  context.finishTransfer();
+  await preview;
+  assert.equal(element("#report-transfer").hidden, true);
+  assert.equal(element("#report-upload-send").hidden, false);
+  assert.match(element("#report-upload-status").textContent, /Load a report/);
   assert.equal(event.reportDelivery, undefined);
   const input = { id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] };
   await App.actions.reportFileSelected(input);
-  assert.equal(element("#report-upload-send").disabled, false);
   let finishSave;
   App.flushData = () => new Promise((resolve) => { finishSave = resolve; });
   const sending = App.actions.handoffReport();
@@ -246,19 +251,17 @@ test("global errors show the bunny message and retain error details", () => {
   assert.match(element("#app-error-detail").textContent, /Save failed/);
 });
 
-test("upload modal requires a readable file and labels OCR as simulated", async () => {
+test("upload modal validates files and labels OCR as simulated", async () => {
   const { context, element } = browser();
   const { App } = context;
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
   App.actions.openReportUpload({ dataset: { id: event.id } });
-  assert.match(element("#report-upload-dialog").innerHTML, /data-act="handoffReport" disabled/);
+  assert.match(element("#report-upload-dialog").innerHTML, /data-act="handoffReport">/);
   await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 1, text: async () => " " }] });
-  assert.equal(element("#report-upload-send").disabled, true);
   assert.match(element("#report-upload-status").textContent, /empty/);
   await App.actions.reportFileSelected({ id: "report-ocr", files: [{ name: "report.png", size: 1, arrayBuffer: async () => new ArrayBuffer(1) }] });
-  assert.equal(element("#report-upload-send").disabled, false);
   assert.match(element("#report-upload-status").textContent, /OCR is simulated/);
 });
 
