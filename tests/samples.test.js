@@ -63,6 +63,19 @@ test("sample host accounts have published shows and existing samples gain them o
   assert.doesNotThrow(() => B.validateDatabase(db));
 });
 
+test("existing samples gain host history summaries without replacing saved examples", () => {
+  const db = B.buildSeed();
+  assert.equal(db.hostHistoryExamples, undefined);
+  db.portalSampleVersion = 3;
+  samples.populateClubSamples(db);
+  assert.equal(db.hostHistoryExamples.length, 10);
+  db.hostHistoryExamples[0].rabbits = 91;
+  samples.populateClubSamples(db);
+  assert.equal(db.hostHistoryExamples.length, 10);
+  assert.equal(db.hostHistoryExamples[0].rabbits, 91);
+  assert.doesNotThrow(() => B.validateDatabase(db));
+});
+
 test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
   const { context, saved, fetches, element } = browser();
   const before = saved.get("bch-demo-v1");

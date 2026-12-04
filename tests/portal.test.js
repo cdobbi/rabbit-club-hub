@@ -205,6 +205,27 @@ function browser() {
   return Object.assign(context.App, { testLocation: context.location });
 }
 
+test("host show history displays five past example summaries and prioritizes recorded registrations", () => {
+  const App = browser(), db = App.db;
+  for (const name of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
+    const club = db.showClubs.find((c) => c.name === name);
+    App.ui.showClubId = club.id;
+    const html = App.views.showhistory().html;
+    assert.equal((html.match(/<tr><td>/g) || []).length, 5);
+    assert.doesNotMatch(html, /Not recorded/);
+    assert.doesNotMatch(html, /2027|Dec 2026/);
+  }
+  const club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  db.showCatalog.push({ id: "history-live", club: club.name, date: "2026-10-17" });
+  db.registrations.push(
+    { showClubId: club.id, catalogId: "history-live", status: "Submitted", householdId: "H1", exhibitorId: "H1-1", rabbits: [{ ear: "A" }, { ear: "B" }] },
+    { showClubId: club.id, catalogId: "history-live", status: "Withdrawn", householdId: "H2", exhibitorId: "H2-1", rabbits: [{ ear: "C" }] },
+  );
+  const html = App.views.showhistory().html;
+  assert.match(html, /Oct 17, 2026<\/td><td class="num">2<\/td><td class="num">1<\/td><td class="num">1<\/td><td>MRBC: Not received/);
+});
+
 test("member pages do not show other households, and club reviews never include another club's applicant", () => {
   const App = browser(), db = App.db, c = db.showClubs[0];
   const host = B.submitMembership(db, { ...application(db, c.id), email: "host-only@example.com" }, B.TODAY);
