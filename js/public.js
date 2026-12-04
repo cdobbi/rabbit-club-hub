@@ -273,7 +273,11 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const r = App.ui.rq, d = App.db;
     const shows = r.shows.filter((s) => s.name.trim() && s.arba.trim());
     if (!r.club || !shows.length) return App.toast("Choose a show and list at least one sanction with its ARBA #");
-    try { B.personName(r.name); B.contactEmail(r.email); }
+    try {
+      B.personName(r.name);
+      B.contactEmail(r.email);
+      if (r.beneficiary?.trim()) r.beneficiary.split(/[,;&]/).forEach((name) => B.personName(name));
+    }
     catch (error) { return App.toast(error.message); }
     if (!r.beneficiary?.trim() || r.beneficiary.trim().length > 200) return App.toast("Enter who the sanction payment is for (up to 200 characters).");
     const taken = shows.find((s) => d.sanctions.some((x) => x.arba === s.arba) || d.events.some((e) => e.status === "requested" && e.shows.some((y) => y.arba === s.arba)));
@@ -392,7 +396,7 @@ ${App.stepOpen(1, "Who the membership is for", sumPeople)}${otherRenewal ? `<p>R
  ${j.people.map((p, i) => `<div class="join-person"><input required aria-label="Person ${i + 1} full name" placeholder="Full name" value="${esc(p.name)}" oninput="App.ui.join.people[${i}].name=this.value"><select aria-label="Person ${i + 1} division" onchange="App.ui.join.people[${i}].division=this.value;App.render()">${["Adult", "Youth"].map((v) => `<option ${p.division === v ? "selected" : ""}>${v}</option>`).join("")}</select><input type="date" aria-label="Person ${i + 1} youth birthday" ${p.division === "Youth" ? "required" : "disabled"} value="${esc(p.dob)}" oninput="App.ui.join.people[${i}].dob=this.value">${j.people.length > 1 ? `<button type="button" class="remove-person" aria-label="Remove person ${i + 1}" onclick="App.ui.join.people.splice(${i},1);App.render()">×</button>` : "<span></span>"}</div>`).join("")}
  ${j.people.length < (j.plan === "Family" ? breed ? 5 : 10 : j.plan === "Husband/Wife" ? 2 : 1) ? `<button type="button" class="btn sm ghost" onclick="App.ui.join.people.push({name:'',division:App.ui.join.people.filter(p=>p.division==='Adult').length<2?'Adult':'Youth',dob:''});App.render()">+ Add person</button>` : ""}`}
  ${App.stepClose()}
-${App.stepOpen(2, "Contact details", esc(j.email))}<div class="grid contact-grid">${input("email", "Email", "email")}${input("phone", "Phone", "tel", false)}${input("rabbitry", "Rabbitry (optional)", "text", false)}${input("address", "Mailing address (street, city, ZIP)")}${input("state", "State / province")}${input("country", "Country")}</div>
+${App.stepOpen(2, "Contact details", esc(j.email))}<div class="grid contact-grid">${input("email", "Email", "email")}${input("phone", "Phone (optional, 10 digits)", "tel", false)}${input("rabbitry", "Rabbitry (optional)", "text", false)}${input("address", "Mailing address (street, city, ZIP)")}${input("state", "State / province")}${input("country", "Country")}</div>
  ${App.stepClose()}
  ${breed ? App.stepOpen(3, "A few extras", "Optional") + `<div class="optional"><label class="consent"><input type="checkbox" ${j.committee ? "checked" : ""} onchange="App.ui.join.committee=this.checked">I'd like to serve on a committee</label><label class="consent"><input type="checkbox" ${j.directoryListing ? "checked" : ""} onchange="App.ui.join.directoryListing=this.checked">List my rabbitry in the breeder directory</label>${input("notes", "Anything else the club should know", "text", false)}</div>` + App.stepClose() : ""}
 ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money(amount))}<div class="join-payment"><p><b>Payable to ${esc(club.name)}</b></p><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${amount === undefined ? "Not available" : App.money(amount)}</strong></div>

@@ -233,6 +233,8 @@ ${navigation(nav, on)}
       App.$("#app").innerHTML = '<h1>Invalid page address</h1><p>The page address contains invalid encoded text.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
       return;
     }
+    const signinWorkspace = ["member", "show", "breed"].includes(arg) ? arg : "member";
+    if (App.ui.signinVerification && (name !== "signin" || signinWorkspace !== App.ui.signinVerification.workspace)) delete App.ui.signinVerification;
     if (["secretary", "showsecretary", "clubminutes"].includes(name)) {
       App.$("#app").innerHTML = '<h1>Page unavailable</h1><p>Minutes and inquiries are hidden for now.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
       document.title = "Page unavailable · Club Hub";
@@ -424,6 +426,7 @@ ${navigation(nav, on)}
         App.ui.hostContact = null;
       }
       App.ui.signinNext = null;
+      delete App.ui.signinVerification;
       App.go("signin/" + el.dataset.workspace);
     },
     toggleNav(el) {

@@ -178,7 +178,7 @@ ${App.stepOpen(0, "Membership", `${esc(nm.plan)} · ${nm.years} yr · ${esc(nm.r
 ${App.stepClose()}
 ${App.stepOpen(1, "Contact & payment", esc(nm.email), "member-contact")}
   <div class="field"><label>Email</label><input value="${esc(nm.email)}" ${bind("email")}></div>
-  <div class="grid g11"><div class="field"><label>Phone</label><input value="${esc(nm.phone)}" ${bind("phone")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(nm.state)}" oninput="App.ui.nm.state=this.value.toUpperCase()"></div></div>
+  <div class="grid g11"><div class="field"><label>Phone (optional, 10 digits)</label><input value="${esc(nm.phone)}" ${bind("phone")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(nm.state)}" oninput="App.ui.nm.state=this.value.toUpperCase()"></div></div>
   <div class="field"><label>Mailing address</label><input value="${esc(nm.address)}" ${bind("address")}></div>
   <div class="grid g11"><div class="field"><label>Paid by</label><select onchange="App.ui.nm.method=this.value">${["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order", "Not paid yet"].map((m) => `<option ${nm.method === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>
   <div class="field"><label>Check # / reference</label><input value="${esc(nm.ref)}" ${bind("ref")}></div></div>

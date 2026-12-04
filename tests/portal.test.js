@@ -149,6 +149,10 @@ test("person, email and optional phone validation rejects malformed new contacts
   judge.demoEmailVerified = true;
   B.saveHostContact(db, club.id, "judges", { ...valid, email: "new@example.com" }, judge.id);
   assert.equal(judge.demoEmailVerified, false);
+  judge.phone = "555-0123";
+  assert.equal(B.validateDatabase(structuredClone(db)).showClubs[0].judges[0].phone, "555-0123");
+  judge.demoEmailVerified = "yes";
+  assert.throws(() => B.validateDatabase(structuredClone(db)), /verification status/);
   assert.equal(B.contactPhone("", true), "");
   const input = application(db);
   assert.throws(() => B.submitMembership(db, { ...input, phone: "555-0123" }, B.TODAY), /10 digits/);
@@ -264,6 +268,12 @@ test("judging views and show sorting retain their requested controls", () => {
   assert.match(contacts, /Simulate email verification/);
   assert.match(history, /Completed assignments/);
   assert.doesNotMatch(history, /Host club:|Great Lakes Rabbit/);
+  App.render = () => {};
+  App.audit = () => {};
+  const judge = club.judges[0];
+  App.actions.simulateJudgeVerification({ dataset: { id: judge.id } });
+  assert.equal(judge.demoEmailVerified, true);
+  assert.match(App.views.hostcontacts("judges").html, /Demo verification complete; email not actually verified/);
   App.ui.showHistoryOpen = true;
   const dashboard = App.views.showadmin().html;
   assert.match(dashboard, /id="history-sort"/);

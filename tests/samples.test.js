@@ -182,6 +182,7 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     assert.match(preview.html, /Continue/);
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
     assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));
+    context.location.hash = "#signin/" + workspace;
     element("#demo-signin").dataset.workspace = workspace;
     element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "member@example.com";
     App.actions.demoSignIn();
@@ -198,10 +199,25 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     App.render();
     assert.equal(context.location.hash, "signin/" + workspace);
     assert.equal(App.ui.signinNext.route, dashboard);
+    context.location.hash = "#signin/" + workspace;
     App.actions.demoSignIn();
     App.actions.completeDemoSignIn();
     assert.equal(context.location.hash, dashboard);
   }
+});
+
+test("leaving sign-in clears the pending simulated verification", () => {
+  const { context, element } = browser();
+  const { App } = context;
+  context.location.hash = "#signin/member";
+  element("#demo-signin").dataset.workspace = "member";
+  element("#signin-email").value = "member@example.com";
+  App.actions.demoSignIn();
+  assert.ok(App.ui.signinVerification);
+  context.location.hash = "#welcome";
+  App.render();
+  assert.equal(App.ui.signinVerification, undefined);
+  assert.ok(!App.demoSessions.member);
 });
 
 test("host mock accounts show their own club and an available report handoff", () => {
@@ -213,6 +229,7 @@ test("host mock accounts show their own club and an available report handoff", (
     ["glrcc.secretary@example.com", "Great Lakes Rabbit &amp; Cavy Club", "Golden Bear Rabbit Fanciers"],
     ["goldenbear.rf@example.com", "Golden Bear Rabbit Fanciers", "Great Lakes Rabbit &amp; Cavy Club"],
   ]) {
+    context.location.hash = "#signin/show";
     element("#signin-email").value = email;
     App.actions.demoSignIn();
     App.actions.completeDemoSignIn();

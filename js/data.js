@@ -12,8 +12,8 @@
     const email = officeText(value ?? "", "an email address", 254, optional);
     if (email) {
       const parts = email.split("@");
-      if (parts.length !== 2 || !/^[^\s@<>,;]+$/.test(parts[0]) || parts[0].startsWith(".") || parts[0].endsWith(".") || parts[0].includes("..") ||
-          !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(parts[1])) throw new Error("Enter a valid email address.");
+      if (parts.length !== 2 || parts[0].length > 64 || !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(parts[0]) || parts[0].startsWith(".") || parts[0].endsWith(".") || parts[0].includes("..") ||
+          !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(parts[1])) throw new Error("Enter a valid email address.");
     }
     return email;
   }
@@ -770,6 +770,10 @@
 
   function saveOfficeRecord(db, key, kind, input, id) {
     const scope = officeScope(db, key), fields = officeFields(kind, input);
+    if (kind === "inquiries") {
+      personName(fields.from);
+      contactEmail(fields.email, true);
+    }
     const existing = id ? officeRows(db, key, kind).find((r) => r.id === id) : null;
     if (id && !existing) throw new Error("That record does not belong to this club.");
     if (existing?.published) throw new Error("Unshare these minutes before editing the draft.");
