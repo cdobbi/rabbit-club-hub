@@ -142,7 +142,7 @@ ${!Number.isFinite(c.entryFee) ? `<p class="hint">Set an entry fee per rabbit pe
         return t;
       }, { entries: 0, owed: 0, paid: 0, due: 0 });
       const search = exhibitor.rows.flatMap((r) => [r.exhibitor, r.email, ...r.rabbits.map((rabbit) => rabbit.ear), shown(r.status)]).join(" ");
-      return `<details class="card host-exhibitor" data-key="${esc(JSON.stringify([exhibitor.rows[0].householdId, exhibitor.rows[0].exhibitorId]))}" data-search="${esc(search)}"><summary><strong>${esc(exhibitor.name)}</strong><span>${totals.entries} rabbit-show entries</span><span>${Number.isFinite(c.entryFee) ? `Due ${App.money(totals.due)}` : "Entry fee not set"}</span></summary>
+      return `<details class="card host-exhibitor" data-key="${esc(JSON.stringify([exhibitor.rows[0].householdId, exhibitor.rows[0].exhibitorId]))}" data-search="${esc(search)}"><summary><strong>${esc(exhibitor.name)}</strong><span>${totals.entries} rabbit-show entries</span>${Number.isFinite(c.entryFee) ? `<span>Entry total ${App.money(totals.owed)}</span><span>Due ${App.money(totals.due)}</span>` : "<span>Entry fee not set</span>"}</summary>
 ${Number.isFinite(c.entryFee) ? `<p>Owed ${App.money(totals.owed)} · Received ${App.money(totals.paid)} · Due ${App.money(totals.due)}</p>` : ""}
 ${exhibitor.rows.map((r) => {
         const event = App.db.showCatalog.find((e) => e.id === r.catalogId);

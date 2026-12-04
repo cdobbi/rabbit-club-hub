@@ -56,14 +56,14 @@
     const recent = published.filter((e) => e.date >= cutoff).sort(sortEvent);
     const history = published.filter((e) => e.date < cutoff).sort(sortEvent);
     const eventRows = (events) => events.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${entryCount(e)}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("");
-    const sortToolbar = (id) => `<div class="toolbar"><label for="${id}">Sort by</label><select id="${id}" onchange="App.ui.showSort=this.value;App.render()">${[["date", "Date"], ["location", "Location"], ["shows", "Shows"], ["entries", "Entries"]].map(([value, label]) => `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}</select><button type="button" class="btn ghost sm" onclick="App.ui.showSortDirection=App.ui.showSortDirection==='asc'?'desc':'asc';App.render()">Direction: ${App.ui.showSortDirection === "asc" ? "Ascending" : "Descending"}</button></div>`;
+    const showHeadings = () => [["date", "Date"], ["location", "Location"], ["shows", "Shows / ARBA numbers"], ["entries", "Entries"]].map(([key, label]) =>
+      `<th scope="col" aria-sort="${sort === key ? direction === 1 ? "ascending" : "descending" : "none"}"><button type="button" class="sort-heading" data-act="sortShows" data-key="${key}">${label}</button></th>`).join("") + "<th>Rabbit entries</th><th>Action</th>";
     return showView("showadmin", `<h1>${esc(c.name)}</h1>
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Shows &amp; Entries</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
-${sortToolbar("show-sort")}
-<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Entries</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${eventRows(recent) || '<tr><td colspan="6">No shows published for the last year.</td></tr>'}</tbody></table></div>
-<details class="card" style="margin-top:12px" ${App.ui.showHistoryOpen ? "open" : ""} ontoggle="App.ui.showHistoryOpen=this.open"><summary><strong>Show history</strong></summary>${sortToolbar("history-sort")}<div class="card scroll sheet" style="margin-top:8px"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Entries</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${eventRows(history) || '<tr><td colspan="6">No older show history.</td></tr>'}</tbody></table></div></details>
+<div class="card scroll sheet"><table class="sortable-table"><thead><tr>${showHeadings()}</tr></thead><tbody>${eventRows(recent) || '<tr><td colspan="6">No shows published for the last year.</td></tr>'}</tbody></table></div>
+<details class="card" style="margin-top:12px" ${App.ui.showHistoryOpen ? "open" : ""} ontoggle="App.ui.showHistoryOpen=this.open"><summary><strong>Show history</strong></summary><div class="card scroll sheet" style="margin-top:8px"><table class="sortable-table"><thead><tr>${showHeadings()}</tr></thead><tbody>${eventRows(history) || '<tr><td colspan="6">No older show history.</td></tr>'}</tbody></table></div></details>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 <div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
 ${breed ? `<p>${[["Secretary", breed.secretary], ["President", breed.president]].map(([role, contact]) => `${role}: ${esc(contact?.name || "Not available")} · ${contact?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : "Email not available"}`).join("<br>")}</p>` : ""}
@@ -83,6 +83,12 @@ ${events.map((e) => {
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>
 `, "My shows");
+  };
+  App.actions.sortShows = (el) => {
+    const key = el.dataset.key;
+    App.ui.showSortDirection = (App.ui.showSort || "date") === key && App.ui.showSortDirection !== "asc" ? "asc" : (App.ui.showSort || "date") === key ? "desc" : "asc";
+    App.ui.showSort = key;
+    App.render();
   };
   App.actions.openReportUpload = (el) => {
     const context = B.reportContext(db(), el.dataset.id), event = context?.event, club = currentClub();

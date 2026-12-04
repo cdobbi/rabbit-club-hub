@@ -84,11 +84,32 @@ test("sample Great Lakes entries are added once without replacing existing regis
   const rows = db.registrations.filter((r) => r.catalogId === event.id);
   assert.equal(rows.length, 4);
   assert.equal(new Set(rows.map((r) => r.exhibitorId)).size, 4);
+  assert.deepEqual(rows.map((r) => r.rabbits.length), [1, 2, 3, 4]);
   assert.deepEqual(rows.map((r) => r.status), ["Pending review", "Reviewed (demo)", "Needs correction", "Pending review"]);
   B.reviewRegistration(db, event.showClubId, rows[0].id, "Reviewed (demo)", "Checked.");
   samples.populateClubSamples(db);
   assert.equal(db.registrations.filter((r) => r.catalogId === event.id).length, 4);
   assert.equal(rows[0].reviewNote, "Checked.");
+  assert.doesNotThrow(() => B.validateDatabase(db));
+});
+
+test("existing demo entries gain varied totals without changing saved or paid registrations", () => {
+  const db = samples.buildSampleSeed();
+  const rows = db.registrations.filter((r) => ["CATD1", "CATD3"].includes(r.catalogId));
+  rows.forEach((r) => { r.rabbits = r.rabbits.slice(0, 1); });
+  const paid = rows.find((r) => r.rabbits[0].ear === "GL-DEMO-2");
+  B.recordEntryPayment(db, paid.showClubId, paid.id, { amount: 4, method: "Cash", ref: "DEMO" }, B.TODAY);
+  const original = structuredClone(rows);
+  db.sampleHostEntriesVersion = 2;
+  samples.populateClubSamples(db);
+  assert.deepEqual(rows, original);
+  assert.equal(db.registrations.filter((r) => r.exhibitorId === paid.exhibitorId && r.catalogId === paid.catalogId).length, 1);
+  const added = db.registrations.filter((r) => r.catalogId === "CATD1" && r.rabbits[0].ear === "GL-DEMO-3-2");
+  assert.equal(added.length, 1);
+  assert.equal(added[0].rabbits.length, 2);
+  const count = db.registrations.length;
+  samples.populateClubSamples(db);
+  assert.equal(db.registrations.length, count);
   assert.doesNotThrow(() => B.validateDatabase(db));
 });
 

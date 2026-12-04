@@ -276,8 +276,45 @@ test("judging views and show sorting retain their requested controls", () => {
   assert.match(App.views.hostcontacts("judges").html, /Demo verification complete; email not actually verified/);
   App.ui.showHistoryOpen = true;
   const dashboard = App.views.showadmin().html;
-  assert.match(dashboard, /id="history-sort"/);
+  assert.equal((dashboard.match(/data-act="sortShows" data-key="date"/g) || []).length, 2);
+  assert.doesNotMatch(dashboard, /Sort by|id="history-sort"/);
   assert.match(dashboard, /<details class="card"[^>]*open/);
+});
+
+test("membership column sorting keeps filtered rows and sorts names, dates, and amounts", () => {
+  const App = browser();
+  const headings = Array.from({ length: 3 }, () => ({
+    sort: "", querySelector: () => ({}), setAttribute(name, value) { if (name === "aria-sort") this.sort = value; },
+  }));
+  const row = (name, date, amount) => ({ cells: [
+    { dataset: {}, textContent: name }, { dataset: { sortValue: date }, textContent: "" },
+    { dataset: { sortValue: String(amount) }, textContent: "" },
+  ], style: { display: name === "Zoe" ? "none" : "" } });
+  const body = { rows: [row("Zoe", "2026-02-01", 2), row("Amy", "2025-12-01", 10), row("Ben", "", 4)],
+    appendChild(item) { this.rows.splice(this.rows.indexOf(item), 1); this.rows.push(item); } };
+  const table = { dataset: { sortTable: "test-members" }, tHead: { rows: [{ cells: headings }] }, tBodies: [body] };
+  const click = (index, type = "text") => App.actions.sortTable({ dataset: { index: String(index), type }, closest: () => table });
+  const names = () => body.rows.map((r) => r.cells[0].textContent);
+  click(0);
+  assert.deepEqual(names(), ["Amy", "Ben", "Zoe"]);
+  assert.equal(headings[0].sort, "ascending");
+  assert.equal(body.rows[2].style.display, "none");
+  click(0);
+  assert.deepEqual(names(), ["Zoe", "Ben", "Amy"]);
+  assert.equal(headings[0].sort, "descending");
+  click(1);
+  assert.deepEqual(names(), ["Amy", "Zoe", "Ben"]);
+  click(1);
+  assert.deepEqual(names(), ["Zoe", "Amy", "Ben"]);
+  click(2, "number");
+  assert.deepEqual(names(), ["Zoe", "Ben", "Amy"]);
+  App.applyTableSort(table);
+  assert.deepEqual(names(), ["Zoe", "Ben", "Amy"]);
+  const hostMembers = App.views.showmembers().html;
+  assert.equal((hostMembers.match(/data-act="sortTable"/g) || []).length, 5);
+  assert.match(App.views.members().html, /data-sort-table="breed-members"/);
+  assert.match(App.views.memberships().html, /data-sort-table="my-memberships"/);
+  assert.match(App.views.showapplications().html, /data-sort-table="host-applications"/);
 });
 
 test("show sorting by entries counts rabbit-show entries, not registration forms", () => {
@@ -295,6 +332,13 @@ test("show sorting by entries counts rabbit-show entries, not registration forms
   const html = App.views.showadmin().html;
   assert.ok(html.indexOf("Coldwater, MI") < html.indexOf("Kalamazoo, MI"));
   assert.match(html, /GLY9102[\s\S]*?<\/td><td>3<\/td>/);
+  App.render = () => {};
+  App.actions.sortShows({ dataset: { key: "entries" } });
+  assert.equal(App.ui.showSortDirection, "asc");
+  App.actions.sortShows({ dataset: { key: "entries" } });
+  assert.equal(App.ui.showSortDirection, "desc");
+  App.actions.sortShows({ dataset: { key: "location" } });
+  assert.equal(App.ui.showSortDirection, "asc");
 });
 
 test("renewal and judge group drafts preserve scope, message and private recipients", () => {
@@ -369,11 +413,11 @@ test("host entries group each exhibitor's registrations and exclude withdrawals 
   const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = club.id;
   const first = App.db.registrations.find((r) => r.showClubId === club.id);
-  App.db.registrations.push({ ...structuredClone(first), id: "ANOTHER-ENTRY" });
+  App.db.registrations.push({ ...structuredClone(first), id: "ANOTHER-ENTRY", entryPayment: { amount: 3, date: B.TODAY, method: "Cash", ref: "DEMO" } });
   App.db.registrations.push({ ...structuredClone(first), id: "WITHDRAWN-ENTRY", status: "Withdrawn" });
   const html = App.views.showentries().html;
   assert.equal((html.match(new RegExp(`<strong>${first.exhibitor}</strong>`, "g")) || []).length, 1);
-  assert.match(html, new RegExp(`<strong>${first.exhibitor}</strong><span>2 rabbit-show entries</span><span>Due \\$8\\.00`));
+  assert.match(html, new RegExp(`<strong>${first.exhibitor}</strong><span>2 rabbit-show entries</span><span>Entry total \\$8\\.00</span><span>Due \\$5\\.00`));
   assert.match(html, /ANOTHER-ENTRY/);
   assert.match(html, /WITHDRAWN-ENTRY/);
   assert.match(html, /Record received payment/);

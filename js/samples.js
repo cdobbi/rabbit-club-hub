@@ -22,7 +22,7 @@
     ].map(([club, date, rabbits, exhibitors, registrations, reports]) => ({ club, date, rabbits, exhibitors, registrations, reports }));
   }
   function addHostEntryExamples(db) {
-    if (db.sampleHostEntriesVersion === 2) return;
+    if (db.sampleHostEntriesVersion === 3) return;
     const examples = [
       ["CATD1", "Great Lakes Rabbit & Cavy Club", ["H2", "H3", "H5", "H6"], ["GL-DEMO-1", "GL-DEMO-2", "GL-DEMO-3", "GL-DEMO-4"]],
       ["CATD3", "Golden Bear Rabbit Fanciers", ["H1", "H4"], ["GB-DEMO-1", "GB-DEMO-2"]],
@@ -46,17 +46,29 @@
       for (let i = 0; i < households.length; i++) {
         const household = households[i], person = people[i];
         const ear = ears[i];
-        if (db.registrations.some((r) => r.catalogId === event.id && r.householdId === household.id &&
-          r.exhibitorId === person.id && r.status !== "Withdrawn")) continue;
+        const existing = db.registrations.filter((r) => r.catalogId === event.id && r.householdId === household.id &&
+          r.exhibitorId === person.id && r.status !== "Withdrawn");
+        const rabbit = (index) => ({ ear: index ? `${ear}-${index + 1}` : ear,
+          breed: i === 1 ? "Holland Lop" : "Rhinelander", variety: i === 1 ? "Broken" : "Black",
+          sex: i === 2 ? "Buck" : "Doe", className: "Senior", shows: [show.arba] });
+        if (existing.length) {
+          const original = existing[0];
+          if (i > 0 && existing.length === 1 && !original.entryPayment && original.email === `${ear.toLowerCase()}@example.com` &&
+              original.rabbits.length === 1 && original.rabbits[0].ear === ear &&
+              original.rabbits[0].shows.length === 1 && original.rabbits[0].shows[0] === show.arba) {
+            B.submitRegistration(db, event.id, { householdId: household.id, exhibitorId: person.id,
+              email: original.email, rabbits: Array.from({ length: i }, (_, index) => rabbit(index + 1)) }, B.TODAY);
+          }
+          continue;
+        }
         const row = B.submitRegistration(db, event.id, { householdId: household.id, exhibitorId: person.id,
           email: `${ear.toLowerCase()}@example.com`,
-          rabbits: [{ ear, breed: i === 1 ? "Holland Lop" : "Rhinelander", variety: i === 1 ? "Broken" : "Black",
-            sex: i === 2 ? "Buck" : "Doe", className: "Senior", shows: [show.arba] }] }, B.TODAY);
+          rabbits: Array.from({ length: i + 1 }, (_, index) => rabbit(index)) }, B.TODAY);
         if (i === 1) B.reviewRegistration(db, event.showClubId, row.id, "Reviewed (demo)", "");
         if (i === 2) B.reviewRegistration(db, event.showClubId, row.id, "Needs correction", "Please confirm the rabbit's variety.");
       }
     }
-    if (complete) db.sampleHostEntriesVersion = 2;
+    if (complete) db.sampleHostEntriesVersion = 3;
   }
   function addHostJudgeExamples(db) {
     if (db.sampleHostJudgesVersion === 1) return;

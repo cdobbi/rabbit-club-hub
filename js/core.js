@@ -47,6 +47,27 @@
   };
   App.matchesBreedHost = (event) => !App.ui.breedHostClub || event?.club === App.ui.breedHostClub;
   App.money = (n) => "$" + Number(n || 0).toFixed(2);
+  App.sortableHeadings = (headings, columns) => headings.map((heading, index) => {
+    const type = columns[index];
+    return type ? `<th scope="col" aria-sort="none"><button type="button" class="sort-heading" data-act="sortTable" data-index="${index}" data-type="${type}">${heading}</button></th>` : `<th scope="col">${heading}</th>`;
+  }).join("");
+  App.applyTableSort = (table) => {
+    const state = App.ui.tableSort?.[table.dataset.sortTable];
+    if (!state) return;
+    const body = table.tBodies[0], headings = [...table.tHead.rows[0].cells];
+    headings.forEach((heading, index) => {
+      if (heading.querySelector('[data-act="sortTable"]')) heading.setAttribute("aria-sort", index === state.index ? state.direction : "none");
+    });
+    const rows = [...body.rows].filter((row) => row.cells.length === headings.length);
+    const value = (row) => (row.cells[state.index].dataset.sortValue ?? row.cells[state.index].textContent).trim();
+    rows.sort((a, b) => {
+      const left = value(a), right = value(b);
+      if (!left || !right) return left ? -1 : right ? 1 : 0;
+      const comparison = state.type === "number" ? Number(left) - Number(right) : left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+      return state.direction === "ascending" ? comparison : -comparison;
+    });
+    rows.forEach((row) => body.appendChild(row));
+  };
   /* Step-by-step cards: only the current card is open; the next opens once this one is complete. */
   App.ui.steps = {};
   App.stepChecks = {};
@@ -284,6 +305,7 @@ ${navigation(nav, on)}
           if (cell.colSpan === 1 && headings[index]) cell.dataset.label = headings[index].textContent.trim();
           if (cell.querySelector("details, form")) cell.classList.add("responsive-detail");
         });
+        if (table.dataset.sortTable) App.applyTableSort(table);
       });
     });
     document.title = (result.title ? result.title + " · " : "") + WORKSPACES[workspace].name;
@@ -331,6 +353,15 @@ ${navigation(nav, on)}
     App.openEmailDraft(href);
   };
   App.actions = {
+    sortTable(el) {
+      const table = el.closest("table"), key = table.dataset.sortTable;
+      const index = Number(el.dataset.index), previous = App.ui.tableSort?.[key];
+      (App.ui.tableSort || (App.ui.tableSort = {}))[key] = {
+        index, type: el.dataset.type,
+        direction: previous?.index === index && previous.direction === "ascending" ? "descending" : "ascending",
+      };
+      App.applyTableSort(table);
+    },
     openMembershipReminder(el) {
       const scope = el.dataset.scope;
       const host = scope === "host" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
