@@ -258,12 +258,12 @@ test("host corrections and breed delivery confirmations appear in both workspace
   App.render = () => {};
   const form = (source, status, note) => ({ dataset: { source, id: event.id }, elements: { status: { value: status }, note: { value: note } } });
   await App.actions.updateReportHandoff(form("host", "issue", "Please check delivery"));
-  assert.match(App.views.showadmin().html, /Manual · Host club/);
+  assert.match(App.views.showadmin().html, /Issue in sending/);
   assert.match(App.views.sanctions().html, /Handoff issue reported/);
   assert.match(App.db.audit[0].detail, /Please check delivery/);
   App.workspace = "breed";
   await App.actions.updateReportHandoff(form("breed", "received", "Delivery confirmed"));
-  assert.match(App.views.showadmin().html, /Manual · Breed club/);
+  assert.match(App.views.showadmin().html, />Sent/);
   assert.match(App.views.sanctions().html, /Delivery manually confirmed/);
   assert.equal(event.report, "pending");
   assert.match(App.db.audit[0].detail, /Delivery confirmed/);

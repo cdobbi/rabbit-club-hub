@@ -9,7 +9,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   const isolated = sampleMode || ((protocol === "http:" || protocol === "https:") && !["localhost", "127.0.0.1"].includes(hostname));
   const elements = new Map();
   const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true });
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {} });
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
@@ -143,8 +143,8 @@ test("host mock accounts show their own club and an available report handoff", (
     assert.match(html, new RegExp(name));
     assert.doesNotMatch(html, new RegExp(other));
     assert.doesNotMatch(html, /id="show-club"/);
-    assert.match(html, /Choose report/);
-    assert.match(html, /data-act="handoffReport"/);
+    assert.match(html, /Upload report/);
+    assert.doesNotMatch(html, /Choose report|data-act="handoffReport"/);
     App.actions.demoSignOut(element("#demo-signin"));
   }
   element("#signin-email").value = "unknown@example.com";
@@ -161,14 +161,16 @@ test("host handoff status follows validation, saving and simulated delivery", as
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
   App.render = () => {};
   const button = { dataset: { id: event.id } };
-  element("#report-" + event.id).files = [];
-  await App.actions.handoffReport(button);
-  assert.match(App.views.showadmin().html, /Issue in sending/);
+  App.actions.openReportUpload(button);
+  await App.actions.handoffReport();
+  assert.match(element("#toast").textContent, /Load a report/);
   assert.equal(event.reportDelivery, undefined);
-  element("#report-" + event.id).files = [{ name: "report.csv", size: 10 }];
+  const input = { id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] };
+  await App.actions.reportFileSelected(input);
+  assert.equal(element("#report-upload-send").disabled, false);
   let finishSave;
   App.flushData = () => new Promise((resolve) => { finishSave = resolve; });
-  const sending = App.actions.handoffReport(button);
+  const sending = App.actions.handoffReport();
   assert.match(App.views.showadmin().html, /In progress/);
   finishSave();
   await sending;
@@ -185,11 +187,28 @@ test("host handoff reports a save failure instead of successful delivery", async
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
   App.render = () => {};
   App.dataSaveFailed = () => true;
-  element("#report-" + event.id).files = [{ name: "report.csv", size: 10 }];
-  await App.actions.handoffReport({ dataset: { id: event.id } });
+  App.actions.openReportUpload({ dataset: { id: event.id } });
+  await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] });
+  await App.actions.handoffReport();
   const html = App.views.showadmin().html;
   assert.match(html, /Issue in sending/);
   assert.doesNotMatch(html, />Sent<\/td>/);
+});
+
+test("upload modal requires a readable file and labels OCR as simulated", async () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.actions.openReportUpload({ dataset: { id: event.id } });
+  assert.match(element("#report-upload-dialog").innerHTML, /data-act="handoffReport" disabled/);
+  await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 1, text: async () => " " }] });
+  assert.equal(element("#report-upload-send").disabled, true);
+  assert.match(element("#report-upload-status").textContent, /empty/);
+  await App.actions.reportFileSelected({ id: "report-ocr", files: [{ name: "report.png", size: 1, arrayBuffer: async () => new ArrayBuffer(1) }] });
+  assert.equal(element("#report-upload-send").disabled, false);
+  assert.match(element("#report-upload-status").textContent, /OCR is simulated/);
 });
 
 test("legacy desk and minutes routes cannot render their saved contents", () => {

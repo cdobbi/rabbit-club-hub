@@ -82,6 +82,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
   App.actions.chooseReportFile = (el) => {
     const upload = App.ui.reportUpload;
     if (!upload || !["csv", "ocr"].includes(el.dataset.kind)) return;
+    upload.selection = (upload.selection || 0) + 1;
     upload.file = null;
     upload.ready = false;
     App.$("#report-upload-send").disabled = true;
@@ -93,6 +94,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
   App.actions.reportFileSelected = async (input) => {
     const upload = App.ui.reportUpload, file = input.files[0], kind = input.id === "report-csv" ? "csv" : "ocr";
     if (!upload || !file) return;
+    const selection = upload.selection = (upload.selection || 0) + 1;
     upload.file = null;
     upload.ready = false;
     App.$("#report-upload-send").disabled = true;
@@ -104,13 +106,13 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       } else {
         if (!(await file.arrayBuffer()).byteLength) throw new Error("The image or PDF file is empty.");
       }
-      if (App.ui.reportUpload !== upload) return;
+      if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
       upload.file = file;
       upload.ready = true;
       App.$("#report-upload-status").textContent = kind === "ocr" ? `${file.name} loaded. OCR is simulated; no text was extracted.` : `${file.name} loaded. CSV contents are not imported in this demo.`;
       App.$("#report-upload-send").disabled = false;
     } catch (error) {
-      if (App.ui.reportUpload !== upload) return;
+      if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
       App.$("#report-upload-status").textContent = "Could not load report: " + error.message;
     }
   };
