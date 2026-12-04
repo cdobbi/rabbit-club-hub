@@ -46,27 +46,42 @@
 ${events.flatMap((e) => {
       const sanctions = db().sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
+      const state = App.ui.reportHandoffStates?.[e.id];
+      const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.report === "processed" || e.reportDelivery ? "Processed and received" : "In progress";
       return e.shows.map((s, i) => {
         const issued = sanctions.find((n) => n.arba === s.arba);
         return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(db().club.abbr)}</td>
-<td>${e.report === "processed" ? "Processed by breed club" : e.reportDelivery ? `Handoff recorded<br><small>${esc(e.reportDelivery.filename)} · ${App.fmtShort(e.reportDelivery.on)}<br>Awaiting review</small>` : eligible ? i === 0 ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send to ${esc(db().club.abbr)}</button>` : "Send report from first show" : `<small>${e.date > App.today() ? "After the show" : "Awaiting issued sanction"}</small>`}</td></tr>`;
+<td>${status}${!e.reportDelivery && e.report !== "processed" && eligible && i === 0 ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send to ${esc(db().club.abbr)}</button>` : ""}</td></tr>`;
       });
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
-<p class="demo-instruction">The handoff records the filename only; report files are not sent or stored.</p>
+<p class="sub">Demo only: no report file is sent or stored. “Processed and received” means a simulated handoff was saved or the report was already marked processed; it does not confirm file delivery or review.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
-  App.actions.handoffReport = (el) => {
+  App.actions.handoffReport = async (el) => {
     const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
+    const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
+    let delivery;
     try {
-      const delivery = B.handoffReport(db(), el.dataset.id, c.id, file ? { name: file.name, size: file.size } : null, App.today());
-      App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
-      App.toast("Handoff saved. BreedClubHub can now review it; no email sent.");
-      App.render();
+      delivery = B.handoffReport(db(), el.dataset.id, c.id, file ? { name: file.name, size: file.size } : null, App.today());
     } catch (e) {
+      states[el.dataset.id] = "invalid";
       App.toast(e.message);
+      App.render();
+      return;
     }
+    states[el.dataset.id] = "saving";
+    App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
+    App.render();
+    await App.flushData();
+    if (App.dataSaveFailed()) {
+      states[el.dataset.id] = "save-error";
+    } else {
+      delete states[el.dataset.id];
+      App.toast("Simulated handoff saved. No report file was sent.");
+    }
+    if (location.hash.split("/")[0] === "#showadmin") App.render();
   };
 
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>

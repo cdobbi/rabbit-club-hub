@@ -153,6 +153,45 @@ test("host mock accounts show their own club and an available report handoff", (
   assert.match(element("#toast").textContent, /listed host-club demo email/);
 });
 
+test("host handoff status follows validation, saving and simulated delivery", async () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.render = () => {};
+  const button = { dataset: { id: event.id } };
+  element("#report-" + event.id).files = [];
+  await App.actions.handoffReport(button);
+  assert.match(App.views.showadmin().html, /Issue in sending/);
+  assert.equal(event.reportDelivery, undefined);
+  element("#report-" + event.id).files = [{ name: "report.csv", size: 10 }];
+  let finishSave;
+  App.flushData = () => new Promise((resolve) => { finishSave = resolve; });
+  const sending = App.actions.handoffReport(button);
+  assert.match(App.views.showadmin().html, /In progress/);
+  finishSave();
+  await sending;
+  assert.match(App.views.showadmin().html, /Processed and received/);
+  assert.equal(event.report, "pending");
+  assert.equal(event.reportDelivery.simulated, true);
+});
+
+test("host handoff reports a save failure instead of successful delivery", async () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.render = () => {};
+  App.dataSaveFailed = () => true;
+  element("#report-" + event.id).files = [{ name: "report.csv", size: 10 }];
+  await App.actions.handoffReport({ dataset: { id: event.id } });
+  const html = App.views.showadmin().html;
+  assert.match(html, /Issue in sending/);
+  assert.doesNotMatch(html, /Processed and received<\/td>/);
+});
+
 test("legacy desk and minutes routes cannot render their saved contents", () => {
   const { context, element } = browser();
   for (const route of ["secretary", "showsecretary", "clubminutes/breed"]) {

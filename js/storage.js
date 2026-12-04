@@ -42,10 +42,18 @@
     return active;
   };
   App.flushData = () => active || Promise.resolve();
-  App.actions.retryDataSave = () => {
+  App.dataSaveFailed = () => blocked;
+  App.actions.retryDataSave = async () => {
     if (!token) return location.reload();
+    await App.flushData();
     blocked = false;
-    schedule();
+    await schedule();
+    if (!blocked && App.ui.reportHandoffStates) {
+      for (const id of Object.keys(App.ui.reportHandoffStates)) {
+        if (App.ui.reportHandoffStates[id] === "save-error") delete App.ui.reportHandoffStates[id];
+      }
+      if (location.hash.split("/")[0] === "#showadmin") App.render();
+    }
   };
   App.actions.downloadUnsaved = () => {
     App.download("club-hub-unsaved-backup.json", JSON.stringify(App.db, null, 2), "application/json");
