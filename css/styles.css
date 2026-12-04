@@ -6,6 +6,8 @@ body[data-workspace=member]{--brand:#85620c;--brand2:#947019;--brand-dark:#6c4d0
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 a{color:var(--brand);text-decoration:none;cursor:pointer}
 a:hover{text-decoration:underline}
+a[href^="mailto:"]{color:#1a56c4;text-decoration:underline}
+.product-credit a[href^="mailto:"],.who a[href^="mailto:"],nav a[href^="mailto:"]{color:#a8c8f0}
 .product-credit{position:sticky;bottom:0;z-index:9;flex-shrink:0;text-align:center;background:var(--brand-dark);color:#fff;font-size:12px;line-height:1.35;padding:5px 12px}
 .product-credit a{color:#fff;text-decoration:underline}
 .save-status{margin-left:14px;opacity:.8}.save-status:empty{display:none}.save-status.storage-error{opacity:1;font-weight:700;color:#ffd0c9}
