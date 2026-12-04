@@ -158,10 +158,14 @@ test("host mock accounts show their own club and an available report handoff", (
   ]) {
     element("#signin-email").value = email;
     App.actions.demoSignIn();
-    const html = App.views.showadmin().html;
+    let html = App.views.showadmin().html;
     assert.match(html, new RegExp(name));
     assert.doesNotMatch(html, new RegExp(other));
     assert.doesNotMatch(html, /id="show-club"/);
+    assert.match(html, /<option value="" selected>Choose a BreedClub<\/option>/);
+    assert.doesNotMatch(html, /Upload report/);
+    App.ui.hostBreedClubId = "breed";
+    html = App.views.showadmin().html;
     assert.match(html, /Upload report/);
     assert.doesNotMatch(html, /Choose report|data-act="handoffReport"/);
     App.actions.demoSignOut(element("#demo-signin"));
@@ -178,6 +182,7 @@ test("host handoff status follows validation, saving and simulated delivery", as
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.ui.hostBreedClubId = "breed";
   App.render = () => {};
   const button = { dataset: { id: event.id } };
   App.actions.openReportUpload(button);
@@ -213,6 +218,10 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club").id;
   let html = App.views.showadmin().html;
+  assert.match(html, /<option value="" selected>Choose a BreedClub<\/option>/);
+  assert.doesNotMatch(html, /RHYOA0951/);
+  App.ui.hostBreedClubId = "breed";
+  html = App.views.showadmin().html;
   assert.match(html, /RHYOA0951/);
   assert.doesNotMatch(html, /Email RRCA breed-club secretary/);
   App.ui.hostBreedClubId = "demo-meadow";
@@ -252,6 +261,7 @@ test("host handoff reports a save failure instead of successful delivery", async
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.ui.hostBreedClubId = "breed";
   App.render = () => {};
   App.dataSaveFailed = () => true;
   App.actions.openReportUpload({ dataset: { id: event.id } });
@@ -272,6 +282,7 @@ test("a rejected save displays a failure after the bunnies finish", async () => 
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.ui.hostBreedClubId = "breed";
   App.flushData = () => Promise.reject(new Error("Save failed"));
   App.actions.openReportUpload({ dataset: { id: event.id } });
   await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] });

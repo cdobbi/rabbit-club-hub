@@ -252,6 +252,7 @@ test("host corrections and breed delivery confirmations appear in both workspace
   const App = browser(), event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   const club = App.db.showClubs.find((c) => c.name === event.club);
   App.ui.showClubId = club.id;
+  App.ui.hostBreedClubId = "breed";
   App.workspace = "show";
   App.flushData = () => Promise.resolve();
   App.dataSaveFailed = () => false;

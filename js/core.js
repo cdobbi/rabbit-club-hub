@@ -326,6 +326,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       delete App.demoSessions[el.dataset.workspace];
       if (el.dataset.workspace === "show") {
         delete App.ui.showClubId;
+        delete App.ui.hostBreedClubId;
         App.ui.publish = null;
         App.ui.hostContact = null;
       }

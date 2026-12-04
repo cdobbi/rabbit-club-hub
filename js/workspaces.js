@@ -37,15 +37,14 @@
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
     const breedClubs = B.reportBreedClubs(db());
-    const breed = breedClubs.find((b) => b.id === (App.ui.hostBreedClubId || "breed"));
-    if (!breed) return showView("showadmin", "<h1>Breed club not found</h1>", "My shows");
-    const events = breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
+    const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
+    const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
     return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
-<div class="toolbar"><label for="host-breed-club">Breed club</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()">${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
+<div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
 <div class="card scroll sheet" tabindex="0" aria-label="Sanctions"><table><thead><tr><th>Date / location</th><th>Show</th><th>Division</th><th>ARBA #</th><th>Breed sanction #</th><th>Breed club</th><th>Report handoff</th></tr></thead><tbody>
 ${events.flatMap((e) => {
       const sanctions = breed.sanctions.filter((s) => s.eventId === e.id);
@@ -57,7 +56,7 @@ ${events.flatMap((e) => {
         return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(breed.abbr)}</td>
 <td>${status}${eligible && i === 0 ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
       });
-    }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
+    }).join("") || (breed ? '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>' : '<tr><td colspan="7">Choose a BreedClub to view sanctions and report handoffs.</td></tr>')}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>

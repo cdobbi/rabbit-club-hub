@@ -310,6 +310,7 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
         return;
       }
       App.ui.showClubId = club.id;
+      delete App.ui.hostBreedClubId;
       App.ui.publish = null;
       App.ui.hostContact = null;
       delete App.ui.steps["publish-steps"];
