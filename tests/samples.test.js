@@ -111,6 +111,7 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
     assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));
     element("#demo-signin").dataset.workspace = workspace;
+    if (workspace === "show") element("#signin-email").value = "glrcc.secretary@example.com";
     App.actions.demoSignIn();
     assert.equal(context.location.hash, dashboard);
     assert.equal(App.demoSessions[workspace], true);
@@ -125,6 +126,31 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     App.actions.demoSignIn();
     assert.equal(context.location.hash, dashboard);
   }
+});
+
+test("host mock accounts show their own club and an available report handoff", () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  element("#demo-signin").dataset.workspace = "show";
+  for (const [email, name, other] of [
+    ["glrcc.secretary@example.com", "Great Lakes Rabbit &amp; Cavy Club", "Golden Bear Rabbit Fanciers"],
+    ["goldenbear.rf@example.com", "Golden Bear Rabbit Fanciers", "Great Lakes Rabbit &amp; Cavy Club"],
+  ]) {
+    element("#signin-email").value = email;
+    App.actions.demoSignIn();
+    const html = App.views.showadmin().html;
+    assert.match(html, new RegExp(name));
+    assert.doesNotMatch(html, new RegExp(other));
+    assert.doesNotMatch(html, /id="show-club"/);
+    assert.match(html, /Choose report/);
+    assert.match(html, /data-act="handoffReport"/);
+    App.actions.demoSignOut(element("#demo-signin"));
+  }
+  element("#signin-email").value = "unknown@example.com";
+  App.actions.demoSignIn();
+  assert.ok(!App.demoSessions.show);
+  assert.match(element("#toast").textContent, /listed host-club demo email/);
 });
 
 test("legacy desk and minutes routes cannot render their saved contents", () => {

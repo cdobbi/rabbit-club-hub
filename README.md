@@ -32,7 +32,7 @@ The 35-slide presentation covers the demo workspaces, including recipient matchi
 
 ### Sign-in and populated sample mode
 
-Each workspace card opens its own themed sign-in with an example email. Use **Choose a workspace** to return to the landing page and select another workspace. Use **Continue**, not a password. Protected demo views require that workspace's in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**. Public club information and joining remain accessible.
+Each workspace card opens its own themed mock sign-in. HostClubHub lists two fictional email addresses, one for Great Lakes Rabbit & Cavy Club and one for Golden Bear Rabbit Fanciers; enter either address and select **Continue** to view that club. Sign out to try the other account. Both seed clubs have a past, paid, issued sanction whose first show row offers a simulated report handoff until it is handed off or marked processed. Use **Choose a workspace** to return to the landing page and select another workspace. No password is required. Protected demo views require an in-memory demo session; Sign out clears it. This is a navigation preview, **not authentication or backend authorization**: all data is still shared and accessible locally. Public club information and joining remain accessible.
 
 There is no banner at the top; limitations are explained in each page's help dialog. Longer forms (join, sanction request, rabbit registration, add member, publish a show) use step-by-step cards: only the current card is open and the next one opens when it is complete. HostClubHub uses grey accents, BreedClubHub dark plum, and MemberClubHub gold, with neutral cards and serif headings. The landing page uses a deep blue background with overlapping ripple lines, echoed in the workspace headers. Each page has a 💡 button beside its title that opens a short help dialog explaining how to use the page and any preview limitations; instructions are not printed on the page itself. Email links can open a draft in the user's email app, but the demo does not send emails automatically.
 
@@ -65,7 +65,7 @@ MemberClubHub's **Memberships** page is for breed-club membership only: it lists
 
 Sample mode adds fictional points, judge contacts and host dues without modifying the working JSON database. Existing working host clubs must configure their own dues before accepting applications; there is no silent fallback to RRCA dues or zero. Colors and raised panels are retained; only data-heavy screens use dense table spacing. **Full backup / Restore** retains all added arrays and links. Reset is blocked while applications, points, registrations, receipts or host duty records exist.
 
-**Privacy boundary:** these are scoped demo views, not production authorization. The local browser and local-machine backup still hold a shared database. Workspace switching is intentionally available for demonstration; do not enter real private member information. Authentication, server-side club permissions, payment processing, automatic score-sheet imports/calculation, attendance/check-in and actual voting remain future work.
+**Privacy boundary:** these are scoped demo views, not production authorization. The local browser and local-machine backup still hold a shared database. Mock account and workspace switching is available for demonstration; do not enter real private member information. Authentication, server-side club permissions, payment processing, automatic score-sheet imports/calculation, attendance/check-in and actual voting remain future work.
 
 #### Published rules checked November 9, 2026
 
@@ -98,15 +98,17 @@ Actual public breeders appear only on the Breeders page in working-data mode; sa
 
 The default entry page offers three clearly labeled demo workspaces. Return to the entry page to select another demo; the records are shared.
 
-- **HostClubHub**: the area all-breed club's secretary chooses their demo club, views its own separate fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
+- **HostClubHub**: the area all-breed club's secretary signs in with a mock club account, views that club's fictional member roster, publishes shows with ARBA-assigned numbers, sees the breed club's issued numbers, and records report handoffs.
 - **BreedClubHub**: the breed-club secretary manages that club's memberships, confirms payments, issues prefixed sanctions, reviews report handoffs and processes demo report status.
 - **MemberClubHub**: members/exhibitors find account details, renew, request breed sanctions and view public shows/results.
 
 HostClubHub publishes to the **same directory used by the sanction search**. Once the breed secretary confirms payment and approves, issued numbers are visible on the same event in HostClubHub. ARBA numbers are not issued here, and previously issued breed numbers are never rewritten.
 
+In BreedClubHub, the host-club dropdown filters the reports, upcoming shows, processed reports and sanctions on **Sanctions**, as well as **Sanction history**. Choose **All host clubs** to clear the filter. Bulk report reminders apply only to the selected club; the sanctions download remains an all-club export.
+
 The report button is available only for a completed show with a paid, issued breed sanction. It records a simulated handoff to this demo's single connected breed club (RRCA). Only filename/size and handoff metadata are stored; no file contents are uploaded, stored or emailed. BreedClubHub sees the handoff for review; it is not automatically marked processed and points are not calculated. Handed-off reports no longer get simulated overdue reminders. Handoffs, separate host club rosters and published catalogs are included in the local JSON data file and backup/restore; handoff metadata is also in show CSV exports.
 
-This is **not authentication or club-level authorization**. Demo club switching does not prove an ARBA charter or grant real access. All private membership data must stay out of the demo. Host club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
+This is **not authentication or club-level authorization**. Mock accounts do not prove an ARBA charter or protect data. All private membership data must stay out of the demo. Host club roster import/editing, multiple connected breed clubs and real report delivery remain future backend work. The workspace names are provisional: an initial public web search did not establish availability, and domain/trademark clearance is still needed.
 
 ### Exhibitor registration at participating area clubs
 

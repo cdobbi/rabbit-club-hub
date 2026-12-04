@@ -126,7 +126,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     if (!c) return errorView("No host clubs on file.", "show");
     const rows = App.db.registrations.filter((r) => r.showClubId === c.id);
     return { workspace: "show", area: "showentries", title: "Exhibitor entries", html: `<h1>Exhibitor entries</h1>
-<div class="toolbar"><label for="entry-club">Host club</label><select id="entry-club" onchange="App.ui.showClubId=this.value;App.render()">${App.db.showClubs.map((item) => `<option value="${esc(item.id)}" ${item.id === c.id ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select></div>
+<p class="sub">Host club: ${esc(c.name)}</p>
 <p class="demo-instruction">Local registrations for this host club only. Reviewing is not real-show acceptance or class/eligibility validation. Payment records are manual receipts, not transactions. No emails or judging reports are generated.</p>
 ${exhibitorTotals(c, rows)}
 <div class="toolbar"><input type="search" aria-label="Search exhibitor entries" placeholder="Search exhibitor, ear number or status..." oninput="App.filterRows('#host-entry-rows',this.value)"></div>

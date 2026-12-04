@@ -39,6 +39,12 @@
   };
 
   App.esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  App.breedHostFilter = () => {
+    const names = [...new Set([...App.db.showClubs.map((c) => c.name), ...App.db.events.map((e) => e.club)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (!names.includes(App.ui.breedHostClub)) App.ui.breedHostClub = "";
+    return `<div class="toolbar"><label for="breed-host-club">Host club</label><select id="breed-host-club" onchange="App.ui.breedHostClub=this.value;App.render()"><option value="">All host clubs</option>${names.map((name) => `<option value="${App.esc(name)}" ${name === App.ui.breedHostClub ? "selected" : ""}>${App.esc(name)}</option>`).join("")}</select></div>`;
+  };
+  App.matchesBreedHost = (event) => !App.ui.breedHostClub || event?.club === App.ui.breedHostClub;
   App.money = (n) => "$" + Number(n || 0).toFixed(2);
   /* Step-by-step cards: only the current card is open; the next opens once this one is complete. */
   App.ui.steps = {};
@@ -175,16 +181,16 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     results: "Choose a points category and use the filters to explore the results.",
     registershows: "Choose an open show to enter rabbits, or expand an existing registration.",
     registershow: "Select an exhibitor, add rabbits and choose their shows before submitting.",
-    showadmin: "Choose a host club to view its shows, sanctions and report handoffs.",
-    showpublish: "Choose a host club, enter the show details and ARBA numbers, then publish.",
+    showadmin: "View your host club's shows, sanctions and report handoffs.",
+    showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
-    showentries: "Choose a host club, then expand an entry to review rabbits or record a receipt.",
-    showmembers: "Choose a host club, search its members, or open Review applications.",
-    showapplications: "Choose a host club and expand a pending application to review it.",
+    showentries: "Expand an entry to review rabbits or record a receipt.",
+    showmembers: "Search your club's members, or open Review applications.",
+    showapplications: "Expand a pending application to review it.",
     hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts.",
-    judgehistory: "Choose a host club to view judging dates or add an assignment.",
-    hostsettings: "Choose a host club, enter its dues and optional voting link, then save.",
-    showhistory: "Choose a host club to view its recorded shows and registration totals.",
+    judgehistory: "View judging dates or add an assignment for your host club.",
+    hostsettings: "Enter your club's dues and optional voting link, then save.",
+    showhistory: "View your host club's recorded shows and registration totals.",
     admin: "Use the dashboard links to explore applications, members, sanctions and points.",
     members: "Search or filter memberships, then select a row to open its details.",
     m: "Review the membership details and use the available actions to edit or renew.",
@@ -305,6 +311,11 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     },
     demoSignOut(el) {
       delete App.demoSessions[el.dataset.workspace];
+      if (el.dataset.workspace === "show") {
+        delete App.ui.showClubId;
+        App.ui.publish = null;
+        App.ui.hostContact = null;
+      }
       App.ui.signinNext = null;
       App.go("signin/" + el.dataset.workspace);
     },

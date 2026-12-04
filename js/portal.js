@@ -9,7 +9,7 @@
   const sheet = (headings, rows, id = "") => `<div class="card scroll sheet${headings.length <= 3 ? " small-sheet" : ""}" tabindex="0" aria-label="Data table"><table><thead><tr>${headings.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody ${id ? `id="${id}"` : ""}>${rows}</tbody></table></div>`;
   const search = (id, label) => `<div class="toolbar"><input type="search" aria-label="${label}" placeholder="${label}..." oninput="App.filterRows('#${id}',this.value)"></div>`;
   const options = (values, selected) => values.map(([value, label]) => `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`).join("");
-  const hostPicker = () => `<div class="toolbar"><label for="portal-club">Host club</label><select id="portal-club" onchange="App.ui.showClubId=this.value;App.ui.hostContact=null;App.render()">${options(db().showClubs.map((c) => [c.id, c.name]), host()?.id)}</select></div>`;
+  const hostPicker = () => `<p class="sub">Host club: ${esc(host()?.name)}</p>`;
   const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
   const breedClubs = () => B.membershipClubs(db()).filter((c) => c.key === "breed");
   App.clubChooser = (selected = "") => breedClubs().length < 2 ? "" : `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
@@ -183,7 +183,7 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
     } catch (error) { App.toast(error.message); }
   };
 
-  V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.slice().sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
+  V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
     const e = db().events.find((r) => r.id === s.eventId);
     return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td>${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportDelivery ? "Received; awaiting review" : "Not received")}</td></tr>`;
   }).join("") || empty(7, "No issued sanctions."), "sanction-history")}`);

@@ -195,7 +195,7 @@ function browser() {
     FormData: class { constructor(form) { return form.values; } },
     location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
     localStorage: { getItem() { return null; }, setItem() {} },
-    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, scrollTo() {}, setTimeout() {}, clearTimeout() {},
+    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
   };
   context.window = context;
   vm.createContext(context);
@@ -219,6 +219,33 @@ test("member pages do not show other households, and club reviews never include 
   assert.ok(App.views.clubpoints().html.includes("Ellis Hartwell"));
   assert.ok(App.views.mysanctions().html.includes("RHYOA0951"));
   assert.ok(!App.views.home().html.includes("Gideon Marsh"));
+});
+
+test("breed host filter scopes reports, sanction history and bulk reminders", () => {
+  const App = browser(), db = App.db;
+  const club = "Great Lakes Rabbit & Cavy Club";
+  const selected = db.events.find((e) => e.club === club);
+  const other = db.events.find((e) => e.club === "Golden Bear Rabbit Fanciers");
+  App.ui.breedHostClub = club;
+  for (const tab of ["waiting", "upcoming", "processed", "all"]) {
+    App.ui.sTab = tab;
+    const html = App.views.sanctions().html;
+    const rows = html.split("<tbody")[1].split("</tbody>")[0];
+    assert.doesNotMatch(rows, /Golden Bear Rabbit Fanciers/);
+    if (tab === "waiting" || tab === "all") assert.match(rows, /Great Lakes Rabbit &amp; Cavy Club/);
+  }
+  const history = App.views.sanctionhistory().html.split("<tbody")[1].split("</tbody>")[0];
+  assert.match(history, /Great Lakes Rabbit &amp; Cavy Club/);
+  assert.doesNotMatch(history, /Golden Bear Rabbit Fanciers/);
+  const selectedBefore = selected.reminders.length, otherBefore = other.reminders.length;
+  App.render = () => {};
+  App.actions.nudgeAll();
+  assert.equal(selected.reminders.length, selectedBefore + 1);
+  assert.equal(other.reminders.length, otherBefore);
+  App.ui.breedHostClub = "";
+  const all = App.views.sanctionhistory().html.split("<tbody")[1].split("</tbody>")[0];
+  assert.match(all, /Great Lakes Rabbit &amp; Cavy Club/);
+  assert.match(all, /Golden Bear Rabbit Fanciers/);
 });
 
 test("breed-club show names and points refer to memberships and members", () => {

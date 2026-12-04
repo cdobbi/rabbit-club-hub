@@ -5,7 +5,7 @@
   const db = () => App.db;
   const showView = (area, html, title) => ({ workspace: "show", admin: false, area, html, title });
   const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
-  const clubPicker = () => `<div class="toolbar"><label for="show-club">Host club</label><select id="show-club" onchange="App.ui.showClubId=this.value;App.ui.publish=null;App.render()">${db().showClubs.map((c) => `<option value="${c.id}" ${c.id === currentClub().id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><small class="demo-instruction">Fictional rosters; not verified ARBA charter records.</small></div>`;
+  const clubPicker = () => `<p class="sub">Host club: ${esc(currentClub().name)}</p>`;
 
   V.welcome = () => {
     return { workspace: "entry", title: "Choose your workspace", html: `

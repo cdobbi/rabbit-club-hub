@@ -256,13 +256,15 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
   /* ---------- Shows & Sanctions ---------- */
   V.sanctions = () => {
     const d = db(), t = App.today(), tab = App.ui.sTab;
-    const sanc = d.events.filter((e) => e.status === "sanctioned");
+    const hostFilter = App.breedHostFilter();
+    const sanc = d.events.filter((e) => e.status === "sanctioned" && App.matchesBreedHost(e));
+    const sanctions = d.sanctions.filter((s) => App.matchesBreedHost(App.event(s.eventId)));
     const waiting = sanc.filter((e) => e.report !== "processed" && (e.reportDelivery || (e.report === "pending" && e.date < t))).sort(byDate);
     const upcoming = sanc.filter((e) => e.date >= t).sort(byDate);
     const processed = sanc.filter((e) => e.report === "processed").sort(byDate).reverse();
     const requests = d.events.filter((e) => e.status === "requested");
-    const fees = d.sanctions.reduce((s, x) => s + x.fee, 0);
-    const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${d.sanctions.length})`]];
+    const fees = sanctions.reduce((s, x) => s + x.fee, 0);
+    const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${sanctions.length})`]];
     const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
     let body = "";
     if (tab === "waiting") {
@@ -297,12 +299,13 @@ ${esc(d.club.secretary.name)}, ${esc(d.club.abbr)} Secretary</div></details>` : 
 ${upcoming.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${esc(e.requestedBy)}</td><td>${App.sourceChip(e.source)}</td></tr>`).join("") || `<tr><td colspan="5" class="sub">Nothing upcoming.</td></tr>`}</tbody></table></div>`;
     if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
 ${processed.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${App.fmt(e.reportOn)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">None yet.</td></tr>`}</tbody></table></div>`;
-    if (tab === "all") body = `<div class="toolbar"><input placeholder="Search sanction #, ARBA #, club, show name…" oninput="App.filterRows('#srowsAll', this.value)"><a class="btn ghost" data-go="records/sanctions">⬇ Download</a></div>
+    if (tab === "all") body = `<div class="toolbar"><input placeholder="Search sanction #, ARBA #, club, show name…" oninput="App.filterRows('#srowsAll', this.value)"><a class="btn ghost" data-go="records/sanctions">⬇ Download${App.ui.breedHostClub ? " all" : ""}</a></div>
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>${esc(d.club.abbr)} #</th><th>Show</th><th>Host club · date</th><th>Fee</th><th>Came in by</th><th>Issued</th></tr></thead><tbody id="srowsAll">
-${d.sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {}; return `<tr class="${App.ui.highlight.includes(s.id) ? "hl" : ""}"><td class="mono"><b>${s.number}</b></td><td>${esc(s.show)} <small style="color:var(--muted)">${s.type}</small></td><td>${esc(e.club)}<br><small style="color:var(--muted)">${App.fmt(e.date)}</small></td><td>${s.fee ? App.money(s.fee) : "free"}</td><td>${App.sourceChip(e.source)}</td><td>${App.fmt(s.issuedOn)}</td></tr>`; }).join("")}</tbody></table></div>`;
+${sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {}; return `<tr class="${App.ui.highlight.includes(s.id) ? "hl" : ""}"><td class="mono"><b>${s.number}</b></td><td>${esc(s.show)} <small style="color:var(--muted)">${s.type}</small></td><td>${esc(e.club)}<br><small style="color:var(--muted)">${App.fmt(e.date)}</small></td><td>${s.fee ? App.money(s.fee) : "free"}</td><td>${App.sourceChip(e.source)}</td><td>${App.fmt(s.issuedOn)}</td></tr>`; }).join("")}</tbody></table></div>`;
     return admin("sanctions", `
-<div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${d.sanctions.length} sanctions · ${App.money(fees)}</p></div>
+<div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${sanctions.length} sanctions · ${App.money(fees)}</p></div>
 <div style="display:flex;gap:8px"><a class="btn ghost" data-go="requests">Requests (${requests.length})</a><a class="btn" data-go="newsanction">+ Enter a mailed-in sanction</a></div></div>
+${hostFilter}
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
 ${body}`, { title: "Shows & Sanctions" });
   };
@@ -319,7 +322,7 @@ ${body}`, { title: "Shows & Sanctions" });
   };
   App.actions.nudgeAll = () => {
     const t = App.today();
-    const late = App.db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && App.days(e.date, t) > 30);
+    const late = App.db.events.filter((e) => App.matchesBreedHost(e) && e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && App.days(e.date, t) > 30);
     if (!confirm(`Record a simulated reminder for ${late.length} show secretar${late.length > 1 ? "ies" : "y"}? No email will be sent.`)) return;
     late.forEach(remind);
     App.toast(`${late.length} reminders recorded; no email sent.`);

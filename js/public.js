@@ -280,14 +280,18 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     App.go("mysanctions");
   };
 
+  const hostDemoAccounts = [
+    { club: "Great Lakes Rabbit & Cavy Club", email: "glrcc.secretary@example.com" },
+    { club: "Golden Bear Rabbit Fanciers", email: "goldenbear.rf@example.com" },
+  ];
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
-    const areaClub = db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
-    const sampleEmail = workspace === "member" ? App.household(ME)?.email : workspace === "show" ? areaClub?.email : db().club.secretary.email;
-    const email = App.sampleMode ? sampleEmail : "demo@example.com";
+    const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
+    const email = workspace === "show" ? hostDemoAccounts[0].email : App.sampleMode ? sampleEmail : "demo@example.com";
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
+${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul><p>Mock sign-in only; data is not secured or private.</p>` : ""}
 <label for="signin-email">Email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
 <p class="demo-instruction">This is a preview, not a secure login. No password or sign-in link is sent.</p>
 <button class="btn block" type="submit">Continue</button>
@@ -297,6 +301,19 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
     const workspace = form.dataset.workspace;
+    if (workspace === "show") {
+      const email = App.$("#signin-email").value.trim().toLowerCase();
+      const account = hostDemoAccounts.find((item) => item.email === email);
+      const club = account && db().showClubs.find((item) => item.name === account.club);
+      if (!club) {
+        App.toast(account ? "This demo club is not available in the current data." : "Use one of the listed host-club demo email addresses.");
+        return;
+      }
+      App.ui.showClubId = club.id;
+      App.ui.publish = null;
+      App.ui.hostContact = null;
+      delete App.ui.steps["publish-steps"];
+    }
     App.demoSessions[workspace] = true;
     const pending = App.ui.signinNext;
     App.ui.signinNext = null;
