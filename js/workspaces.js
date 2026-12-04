@@ -36,7 +36,7 @@
   V.showadmin = () => {
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
-    const breedClubs = B.reportBreedClubs(db());
+    const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
     const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
     const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
@@ -49,16 +49,17 @@
 <div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
 ${breed ? `<p>${[["Secretary", breed.secretary], ["President", breed.president]].map(([role, contact]) => `${role}: ${esc(contact?.name || "Not available")} · ${contact?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : "Email not available"}`).join("<br>")}</p>` : ""}
 <div class="card scroll sheet" tabindex="0" aria-label="Sanctions"><table><thead><tr><th>Date / location</th><th>Show</th><th>Division</th><th>ARBA #</th><th>Breed sanction #</th><th>Breed club</th><th>Report handoff</th></tr></thead><tbody>
-${events.flatMap((e) => {
+${events.map((e) => {
       const sanctions = breed.sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
       const state = App.ui.reportHandoffStates?.[e.id];
       const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.reportHandoffOverride?.status === "issue" ? "Issue in sending" : e.reportDelivery || e.reportHandoffOverride?.status === "received" ? "Sent" : e.report === "processed" ? "Processed" : "In progress";
-      return e.shows.map((s, i) => {
+      const numbers = e.shows.map((s) => {
         const issued = sanctions.find((n) => n.arba === s.arba);
-        return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(breed.abbr)}</td>
-<td>${status}${eligible && i === 0 ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
+        return issued ? esc(issued.number) : "Pending approval";
       });
+      return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${e.shows.map((s) => esc(s.name)).join("<br>")}</td><td>${e.shows.map((s) => esc(s.type)).join("<br>")}</td><td class="mono">${e.shows.map((s) => esc(s.arba)).join("<br>")}</td><td class="mono">${numbers.join("<br>")}</td><td>${esc(breed.abbr)}</td>
+<td>${status}${eligible ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
     }).join("") || (breed ? '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>' : '<tr><td colspan="7">Choose a BreedClub to view sanctions and report handoffs.</td></tr>')}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>

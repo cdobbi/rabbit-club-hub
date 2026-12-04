@@ -509,9 +509,17 @@
     const meadow = db.demoBreedClubs.find((b) => b.id === "demo-meadow");
     if (!host || !meadow || db.club.abbr !== "RRCA") return;
     const eventId = "DEMO-RRCA-GL2", sanctionId = "DEMO-RRCA-S-GL2", paymentId = "DEMO-RRCA-P-GL2", arba = "ZOA9047";
+    const examples = [
+      ["GL2", "2026-03-14", "Kalamazoo", "XOA9041", "processed"],
+      ["GL3", "2026-05-09", "Lansing", "XOA9042", "pending"],
+      ["GL4", "2026-08-15", "Jackson", "XOA9043", "pending"],
+      ["GL5", "2026-10-17", "Grand Rapids", "XOA9044", "pending"],
+    ];
     if (db.events.some((e) => e.id === eventId || e.shows.some((s) => s.arba === arba)) ||
         db.sanctions.some((s) => s.id === sanctionId || s.number === db.club.prefix + arba) ||
-        db.payments.some((p) => p.id === paymentId)) throw new Error("Cannot add example shows because their identifiers are already in use.");
+        db.payments.some((p) => p.id === paymentId) ||
+        examples.some(([key, , , number]) => meadow.events.some((e) => e.id === `demo-meadow-${key}`) ||
+          meadow.sanctions.some((s) => s.number === meadow.prefix + number))) throw new Error("Cannot add example shows because their identifiers are already in use.");
     const show = { name: "Open A", type: "Open", arba };
     db.events.push({ id: eventId, club: host.name, city: "Lansing", state: "MI", date: "2026-09-19",
       secretary: host.secretary, secEmail: host.email, requestedBy: "Morgan Ellis", requesterEmail: "morgan.ellis@example.com",
@@ -521,18 +529,14 @@
       number: db.club.prefix + arba, fee: db.club.fees.open, issuedOn: "2026-08-20" });
     db.payments.push({ id: paymentId, date: "2026-08-19", kind: "Sanction", eventId, amount: db.club.fees.open,
       method: "Check", ref: "DEMO-GL2", note: host.name });
-    const examples = [
-      ["GL2", "2026-03-14", "Kalamazoo", "XOA9041", "processed"],
-      ["GL3", "2026-05-09", "Lansing", "XOA9042", "pending"],
-      ["GL4", "2026-08-15", "Jackson", "XOA9043", "pending"],
-      ["GL5", "2026-10-17", "Grand Rapids", "XOA9044", "pending"],
-    ];
     for (const [key, date, city, number, report] of examples) {
       const id = `demo-meadow-${key}`;
-      if (meadow.events.some((e) => e.id === id)) throw new Error("Cannot add example shows because their identifiers are already in use.");
       const show = { name: "Open A", type: "Open", arba: number };
-      meadow.events.push({ id, club: host.name, city, state: "MI", date, shows: [show], status: "sanctioned", paid: true,
-        report, reportOn: report === "processed" ? date : null });
+      const event = { id, club: host.name, city, state: "MI", date, shows: [show], status: "sanctioned", paid: true,
+        report, reportOn: report === "processed" ? date : null };
+      if (key === "GL3") event.reportDelivery = { on: "2026-05-10", by: host.secretary, fromClubId: host.id, toClub: meadow.abbr, kind: "csv", simulated: true };
+      if (key === "GL4") event.reportHandoffOverride = { status: "issue", source: "host", on: "2026-08-16", by: host.secretary, note: "Delivery needs checking." };
+      meadow.events.push(event);
       meadow.sanctions.push({ eventId: id, arba: number, number: meadow.prefix + number });
     }
     db.hostReportExamplesVersion = 1;

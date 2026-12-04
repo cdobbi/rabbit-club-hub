@@ -248,7 +248,7 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
   V.showhistory = () => {
     const c = host();
     if (!c) return view("show", "showhistory", "Show history", "<h1>No host clubs on file</h1>");
-    const breedClubs = B.reportBreedClubs(db());
+    const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
     const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date))])].sort().reverse();
     return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.</p>${hostPicker()}
 ${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {

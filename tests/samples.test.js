@@ -218,19 +218,27 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   App.ui.showClubId = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club").id;
   let html = App.views.showadmin().html;
+  const reportRows = (page) => page.split('aria-label="Sanctions"')[1].split("<tbody>")[1].split("</tbody>")[0];
   assert.match(html, /<option value="" selected>Choose a BreedClub<\/option>/);
+  assert.equal((html.match(/<option value="(?:breed|demo-meadow)"/g) || []).length, 2);
+  assert.doesNotMatch(html, /Highland Rabbit Breed Club/);
   assert.doesNotMatch(html, /RHYOA0951/);
   assert.doesNotMatch(html, /Secretary: Jordan Avery|President: Morgan Bell/);
   assert.ok(html.indexOf("Published shows available to members") < html.indexOf("Breed sanctions &amp; report handoff"));
   App.ui.hostBreedClubId = "breed";
   html = App.views.showadmin().html;
+  assert.equal((reportRows(html).match(/<tr>/g) || []).length, 2);
   assert.match(html, /RHYOA0951/);
   assert.match(html, /Secretary: Jordan Avery · <a href="mailto:secretary@rrca\.example">/);
   assert.match(html, /President: Morgan Bell · <a href="mailto:president@rrca\.example">/);
   assert.doesNotMatch(html, /Email RRCA breed-club secretary/);
   App.ui.hostBreedClubId = "demo-meadow";
   html = App.views.showadmin().html;
+  assert.equal((reportRows(html).match(/<tr>/g) || []).length, 5);
   assert.match(html, /MDYOA0951/);
+  assert.match(reportRows(html), /Processed/);
+  assert.match(reportRows(html), /Sent/);
+  assert.match(reportRows(html), /Issue in sending/);
   assert.match(html, /Secretary: Avery Brooks · <a href="mailto:secretary@meadow-breed\.example">/);
   assert.match(html, /President: Cameron Lane · <a href="mailto:president@meadow-breed\.example">/);
   assert.doesNotMatch(html, /Jordan Avery|president@rrca\.example/);
@@ -239,8 +247,6 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   App.actions.openReportUpload({ dataset: { id: event.id } });
   assert.match(element("#report-upload-dialog").innerHTML, /Send to BreedClub/);
   assert.doesNotMatch(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
-  App.ui.hostBreedClubId = "demo-highland";
-  assert.match(App.views.showadmin().html, /HLYOA0951/);
 });
 
 test("choosing CSV or OCR enables a simulated send without a file", async () => {

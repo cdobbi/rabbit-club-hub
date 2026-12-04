@@ -54,14 +54,13 @@ test("fictional breed-club handoffs stay separate from RRCA and survive a data r
   const host = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
   const rrca = db.events.find((e) => e.club === host.name);
   const meadow = db.demoBreedClubs.find((b) => b.id === "demo-meadow");
-  const highland = db.demoBreedClubs.find((b) => b.id === "demo-highland");
   const event = meadow.events.find((e) => e.club === host.name);
   assert.equal(event.date, rrca.date);
   assert.equal(event.shows[0].arba, rrca.shows[0].arba);
   const delivery = B.handoffReport(db, event.id, host.id, { name: "report.csv", size: 12 }, B.TODAY);
   assert.equal(delivery.toClub, meadow.abbr);
   assert.equal(rrca.reportDelivery, undefined);
-  assert.equal(highland.events.find((e) => e.club === host.name).reportDelivery, undefined);
+  assert.equal(meadow.events.find((e) => e.club === host.name && e.id !== event.id).reportDelivery, undefined);
   assert.throws(() => B.setReportHandoffStatus(db, event.id, "breed", "received", "Confirmed", B.TODAY), /selected host club/);
   B.setReportHandoffStatus(db, event.id, host.id, "issue", "Check delivery", B.TODAY);
   assert.equal(B.reportReceived(event), false);
@@ -69,6 +68,18 @@ test("fictional breed-club handoffs stay separate from RRCA and survive a data r
   const reloaded = B.validateDatabase(JSON.parse(JSON.stringify(db)));
   assert.equal(B.reportContext(reloaded, event.id).event.reportDelivery.toClub, meadow.abbr);
   assert.equal(B.reportContext(reloaded, event.id).event.reportHandoffOverride.status, "issue");
+});
+
+test("host show examples are added once without replacing existing records", () => {
+  const db = B.buildSeed();
+  const original = db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  const meadow = db.demoBreedClubs.find((b) => b.id === "demo-meadow");
+  assert.equal(db.events.filter((e) => e.club === original.club).length, 2);
+  assert.equal(meadow.events.filter((e) => e.club === original.club).length, 5);
+  const snapshot = JSON.stringify(db);
+  B.addHostReportExamples(db);
+  assert.equal(JSON.stringify(db), snapshot);
+  assert.equal(db.events.find((e) => e.id === original.id), original);
 });
 
 test("report handoff rejects another club, unpaid requests, future shows and missing files", () => {
