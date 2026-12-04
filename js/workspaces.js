@@ -112,6 +112,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       App.$("#report-upload-send").disabled = false;
     } catch (error) {
       if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
+      App.reportError(error);
       App.$("#report-upload-status").textContent = "Could not load report: " + error.message;
     }
   };
@@ -128,6 +129,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     try {
       delivery = B.handoffReport(db(), upload.eventId, c.id, { name: upload.file.name, size: upload.file.size }, App.today());
     } catch (e) {
+      App.reportError(e);
       App.toast(e.message);
       return;
     }
@@ -169,6 +171,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       update = B.setReportHandoffStatus(db(), form.dataset.id, source === "breed" ? "breed" : currentClub().id,
         form.elements.status.value, form.elements.note.value, App.today());
     } catch (error) {
+      App.reportError(error);
       App.toast(error.message);
       return;
     }

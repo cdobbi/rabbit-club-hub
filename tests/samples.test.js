@@ -21,7 +21,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     localStorage: { getItem: (key) => isolated && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
-    setTimeout() {},
+    setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
     clearTimeout() {},
     addEventListener() {},
     fetch: () => { fetches++; throw new Error("Data service unavailable"); },

@@ -125,7 +125,7 @@
   App.reportError = (error) => {
     console.error("Application error:", error);
     const banner = App.$("#app-error"), detail = App.$("#app-error-detail");
-    const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+    const message = typeof error?.message === "string" ? error.message : typeof error === "string" ? error : "";
     detail.textContent = message ? ` ${message}` : " Please try again.";
     banner.hidden = false;
   };
@@ -341,7 +341,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
         App.reset();
         App.toast("Data reset");
         App.render();
-      } catch (error) { App.toast(error.message); }
+      } catch (error) { App.reportError(error); App.toast(error.message); }
     },
     placeholder() { App.toast("Not available yet"); },
   };

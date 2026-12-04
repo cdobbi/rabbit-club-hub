@@ -121,6 +121,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
         App.toast("Backup restored");
         App.render();
       } catch (e) {
+        App.reportError(e);
         App.toast("That file isn't a valid backup: " + e.message);
       }
     };

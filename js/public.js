@@ -383,7 +383,7 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
       delete App.ui.steps["join-steps"];
       App.toast("Application saved for this club. No payment or email sent.");
       App.go(j.clubKey === "breed" ? "memberships" : "welcome");
-    } catch (error) { j.err = error.message; App.render(); }
+    } catch (error) { App.reportError(error); j.err = error.message; App.render(); }
   };
   V.applications = () => V.memberships();
 })();

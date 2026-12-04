@@ -195,7 +195,7 @@ function browser() {
     FormData: class { constructor(form) { return form.values; } },
     location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
     localStorage: { getItem() { return null; }, setItem() {} },
-    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
+    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, addEventListener() {}, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
   };
   context.window = context;
   vm.createContext(context);

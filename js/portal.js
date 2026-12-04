@@ -85,7 +85,7 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows)}
       App.audit("Simulated card payment", `${payment.ref} · ${App.money(payment.amount)} · ${payment.note}`);
       App.toast("Simulated payment recorded. Waiting for club approval; no money was charged.");
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   function applicationReview(key) {
     const scope = B.officeScope(db(), key), isHost = key !== "breed";
@@ -118,7 +118,7 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
       App.audit("Club membership reviewed", `${a.id} · ${form.dataset.club} · ${a.status}`);
       App.toast("Club review saved. No money or email sent.");
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
 
   function pointsPage(breed, category) {
@@ -180,7 +180,7 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
       App.audit("Points ledger saved", `${r.id} · ${r.category} · ${r.status}`);
       App.go("clubpoints/" + r.category);
       App.toast("Points saved");
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
 
   V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
@@ -214,7 +214,7 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
       App.ui.hostContact = null;
       App.audit("Host contact saved", `${host().id} · ${row.id}`);
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.judgehistory = () => {
     const c = host();
@@ -227,7 +227,7 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
       const r = B.addJudgingDate(db(), host().id, Object.fromEntries(new FormData(form)));
       App.audit("Judging date saved", `${host().id} · ${r.date}`);
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.hostsettings = () => {
     const c = host();
@@ -243,7 +243,7 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
       App.audit("Host settings saved", host().id);
       App.toast("Dues, entry fee and voting link saved for this host club.");
       App.go("showmembers");
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.showhistory = () => {
     const c = host();

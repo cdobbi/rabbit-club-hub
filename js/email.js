@@ -68,6 +68,7 @@
       document.querySelector("#email-default").href = urls.defaultMail;
       dialog.showModal();
     } catch (error) {
+      App.reportError(error);
       App.toast("Cannot open email: " + error.message);
     }
   });

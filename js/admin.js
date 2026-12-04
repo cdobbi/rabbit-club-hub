@@ -134,7 +134,7 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
     if (err) return App.toast(err);
     let ageError;
     try { ageError = B.ageEligibilityError(h.people, App.today()); }
-    catch (error) { return App.toast(error.message); }
+    catch (error) { App.reportError(error); return App.toast(error.message); }
     if (ageError) return App.toast(ageError);
     const late = h.expires && App.days(h.expires, App.today()) > 30;
     const amount = B.membershipFee(plan, years, late ? "new" : "renew", region);
@@ -197,7 +197,7 @@ ${App.stepClose(true)}
     try {
       const ageError = B.ageEligibilityError(people.map(([name, division, dob]) => ({ name, division, dob })), App.today());
       if (ageError) throw new Error(ageError);
-    } catch (error) { nm.err = error.message; return App.render(); }
+    } catch (error) { App.reportError(error); nm.err = error.message; return App.render(); }
     const amount = B.membershipFee(nm.plan, nm.years, "new", nm.region);
     const id = B.nextId(d, "H");
     const last = people[0][0].trim().split(/\s+/).pop();
@@ -580,6 +580,6 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
       App.audit("Payment options changed", B.paymentMethods(App.db.club).join(", "));
       App.toast("Payment options saved");
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
 })();

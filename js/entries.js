@@ -73,7 +73,7 @@ ${draft.rabbits.map((rabbit, i) => `${App.stepOpen(1 + i, "Rabbit " + (i + 1), e
 <div class="entry-show-options"><b>Enter this rabbit in:</b>${event.shows.map((s) => `<label><input type="checkbox" value="${esc(s.arba)}" ${rabbit.shows.includes(s.arba) ? "checked" : ""}>${esc(s.name)} · ${esc(s.type)} <small>${esc(s.arba)}</small></label>`).join("")}</div>
 ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-act="removeEntryRabbit" data-index="${i}">Remove rabbit ${i + 1}</button>` : ""}</fieldset>${App.stepClose()}`).join("")}
 ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.length} rabbit${draft.rabbits.length === 1 ? "" : "s"}`)}<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addEntryRabbit">+ Add another rabbit</button><button type="submit" class="btn sm">Submit registration</button><a href="#registershows" data-go="registershows">Back to shows</a></div>${App.stepClose(true)}</div></form>` };
-    } catch (error) { return errorView(error.message); }
+    } catch (error) { App.reportError(error); return errorView(error.message); }
   };
   function captureDraft() {
     const draft = App.ui.entryDraft;
@@ -111,7 +111,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
       delete App.ui.steps["entry-steps"];
       App.toast("Registration saved for show-secretary review. No payment or real-show entry.");
       App.go("registershows");
-    } catch (error) { draft.error = error.message; App.render(); }
+    } catch (error) { App.reportError(error); draft.error = error.message; App.render(); }
   };
   App.actions.withdrawEntry = (el) => {
     if (!confirm("Withdraw this registration? Nothing will be emailed.")) return;
@@ -119,7 +119,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
       const row = B.withdrawRegistration(App.db, householdId, el.dataset.id);
       App.audit("Registration withdrawn", el.dataset.id, row.exhibitor);
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.showentries = () => {
     const c = club();
@@ -140,7 +140,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       App.audit("Host entry receipt recorded", `${row.id} · ${App.money(row.entryPayment.amount)}`);
       App.toast("Receipt recorded for this entry. No transaction processed.");
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   App.actions.reviewEntry = (form) => {
     try {
@@ -149,7 +149,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       App.audit("Registration reviewed", `${row.id} · ${row.status}`);
       App.toast("Review saved. MemberClubHub can see it; no email sent.");
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   App.actions.toggleShowEntries = (el) => {
     try {
@@ -158,6 +158,6 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       B.setEntriesOpen(App.db, e.id, c.id, !e.entriesOpen, App.today());
       App.audit(e.entriesOpen ? "Show entries opened" : "Show entries closed", `${c.name} · ${e.id}`);
       App.render();
-    } catch (error) { App.toast(error.message); }
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
 })();
