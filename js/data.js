@@ -425,6 +425,15 @@
     r.entryPayment = payment;
     return r;
   }
+  function simulateStripeEntryPayment(db, householdId, id, date) {
+    const r = db.registrations.find((entry) => entry.id === id && entry.householdId === householdId);
+    if (!r || r.status === "Withdrawn") throw new Error("Choose an active registration for your household.");
+    if (r.entryPayment) throw new Error("Payment is already recorded for this entry.");
+    const balance = entryBalance(db, r);
+    if (!balance || balance.due <= 0) throw new Error("There is no entry fee due for this registration.");
+    r.entryPayment = { date: officeDate(date), amount: balance.due, method: "Stripe (demo)", ref: "Demo-" + r.id };
+    return r;
+  }
 
   function feeFor(club, event, show) {
     if (show.type === "Open") return club.fees.open;
@@ -921,7 +930,7 @@
       officeText(r.exhibitor, "an exhibitor name", 200);
       if (r.entryPayment !== undefined) {
         const p = r.entryPayment;
-        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
+        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle", "Stripe (demo)"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
         officeDate(p.date);
         officeText(p.ref, "a payment reference", 200);
       }
@@ -1122,7 +1131,7 @@
     return db;
   }
 
-  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, addHostReportExamples, addDemoPublishedShows, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, addHostReportExamples, addDemoPublishedShows, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

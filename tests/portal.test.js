@@ -306,6 +306,18 @@ test("renewal and judge group drafts preserve scope, message and private recipie
   assert.match(App.$("#toast").textContent, /invalid email/);
 });
 
+test("a simulated exhibitor payment appears in the host entry and totals", () => {
+  const App = browser(), row = App.db.registrations.find((r) => r.householdId === "H1" && r.showClubId === App.db.showClubs.find((c) => c.name === "Golden Bear Rabbit Fanciers").id);
+  App.ui.showClubId = row.showClubId;
+  assert.match(App.views.registershows().html, /Simulate Stripe payment/);
+  App.render = () => {};
+  App.actions.simulateStripeEntryPayment({ dataset: { id: row.id } });
+  const host = App.views.showentries().html;
+  assert.match(host, /Stripe \(demo\)/);
+  assert.match(host, /Paid in full/);
+  assert.match(App.views.registershows().html, /Stripe \(demo\)/);
+});
+
 test("Great Lakes exhibitor entries provide searchable demo rows", () => {
   const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
   App.ui.showClubId = club.id;

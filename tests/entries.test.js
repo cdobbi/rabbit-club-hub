@@ -50,6 +50,30 @@ test("host entry fee drives owed, received and due per registration and rejects 
   assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).showClubs.find((r) => r.id === c.id).entryFee, 4.5);
 });
 
+test("simulated Stripe payments track the correct registration and cannot be duplicated", () => {
+  const { db, e, c, h, input } = setup();
+  c.entryFee = 4.5;
+  const row = B.submitRegistration(db, e.id, input, B.TODAY);
+  assert.throws(() => B.simulateStripeEntryPayment(db, "other-household", row.id, B.TODAY), /household/);
+  B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY);
+  assert.equal(row.entryPayment.amount, 4.5);
+  assert.equal(row.entryPayment.method, "Stripe (demo)");
+  assert.equal(B.entryBalance(db, row).due, 0);
+  assert.throws(() => B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY), /already recorded/);
+  assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).registrations[0].entryPayment.method, "Stripe (demo)");
+});
+
+test("simulated Stripe payments reject withdrawn entries and unset or zero fees", () => {
+  const { db, e, c, h, input } = setup();
+  const row = B.submitRegistration(db, e.id, input, B.TODAY);
+  assert.throws(() => B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY), /no entry fee due/);
+  c.entryFee = 0;
+  assert.throws(() => B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY), /no entry fee due/);
+  c.entryFee = 4;
+  B.withdrawRegistration(db, h.id, row.id);
+  assert.throws(() => B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY), /active registration/);
+});
+
 test("missing rabbit fields, duplicate shows, invalid contact and adult Youth entries fail without mutation", () => {
   const { db, e, input } = setup();
   const youth = e.shows.find((s) => s.type === "Youth");
