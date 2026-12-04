@@ -6,6 +6,7 @@
     location.hostname !== "localhost" && location.hostname !== "127.0.0.1";
   const sampleMode = hostedPreview || new URLSearchParams(location.search).get("sample") === "1";
   const KEY = sampleMode ? "bch-sample-v2" : "bch-demo-v1";
+  let loadError;
 
   function load() {
     try {
@@ -14,7 +15,7 @@
         const records = B.ensureWorkspaces(JSON.parse(s));
         return sampleMode ? B.populateClubSamples(records) : records;
       }
-    } catch (e) { /* fall back to seed */ }
+    } catch (e) { loadError = e; }
     return sampleMode ? B.buildSampleSeed() : B.buildSeed();
   }
 
@@ -133,6 +134,7 @@
     App.reportError(event.error || (event.target !== window ? "A required resource could not be loaded." : event.message));
   }, true);
   window.addEventListener("unhandledrejection", (event) => App.reportError(event.reason));
+  if (loadError) App.reportError(loadError);
   App.go = (route) => { if (location.hash === "#" + route) App.render(); else location.hash = route; };
 
   App.download = (filename, text, type) => {

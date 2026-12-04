@@ -13,6 +13,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
+  const listeners = {};
   let fetches = 0;
   const context = {
     BCH: Object.assign({}, B, samples),
@@ -23,14 +24,14 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     scrollTo() {},
     setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
     clearTimeout() {},
-    addEventListener() {},
+    addEventListener(name, callback) { listeners[name] = callback; },
     fetch: () => { fetches++; throw new Error("Data service unavailable"); },
   };
   context.window = context;
   vm.createContext(context);
   for (const file of ["core", "public", "storage"]) vm.runInContext(fs.readFileSync(require.resolve("../js/" + file + ".js"), "utf8"), context);
   context.App.views.welcome = () => ({ workspace: "entry", html: "Sample welcome" });
-  return { context, element, saved, fetches: () => fetches };
+  return { context, element, saved, listeners, fetches: () => fetches };
 }
 
 test("populated sample seed validates and keeps fictional breeders out of actual-public records", () => {
@@ -214,6 +215,35 @@ test("host handoff reports a save failure instead of successful delivery", async
   const html = App.views.showadmin().html;
   assert.match(html, /Issue in sending/);
   assert.doesNotMatch(html, />Sent<\/td>/);
+});
+
+test("sending stays visible until both the five-second timer and save finish", async () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.render = () => {};
+  App.actions.openReportUpload({ dataset: { id: event.id } });
+  await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] });
+  let finishSave, finished = false;
+  App.flushData = () => new Promise((resolve) => { finishSave = resolve; });
+  const sending = App.actions.handoffReport().then(() => { finished = true; });
+  assert.equal(element("#report-transfer").hidden, false);
+  assert.equal(element("#report-upload-send").hidden, true);
+  context.finishTransfer();
+  await Promise.resolve();
+  assert.equal(finished, false);
+  finishSave();
+  await sending;
+  assert.equal(finished, true);
+});
+
+test("global errors show the bunny message and retain error details", () => {
+  const { listeners, element } = browser();
+  listeners.unhandledrejection({ reason: new Error("Save failed") });
+  assert.equal(element("#app-error").hidden, false);
+  assert.match(element("#app-error-detail").textContent, /Save failed/);
 });
 
 test("upload modal requires a readable file and labels OCR as simulated", async () => {
