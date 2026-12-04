@@ -611,6 +611,9 @@
     if ((db.showClubs !== undefined && (!Array.isArray(db.showClubs) || db.showClubs.some((c) => !c || typeof c.id !== "string" || typeof c.name !== "string" || !Array.isArray(c.members)))) ||
         (db.showCatalog !== undefined && (!Array.isArray(db.showCatalog) || db.showCatalog.some((e) => !e || typeof e.id !== "string" || !Array.isArray(e.shows)))) ||
         (db.applications !== undefined && !Array.isArray(db.applications))) throw new Error("The data file contains invalid workspace records.");
+    if (db.hostHistoryExamples !== undefined && (!Array.isArray(db.hostHistoryExamples) || db.hostHistoryExamples.some((r) =>
+      !r || typeof r.club !== "string" || typeof r.date !== "string" || typeof r.reports !== "string" ||
+      ["rabbits", "exhibitors", "registrations"].some((key) => !Number.isSafeInteger(r[key]) || r[key] < 0)))) throw new Error("Invalid example show-history records.");
     if (db.demoBreedClubs !== undefined && (!Array.isArray(db.demoBreedClubs) || db.demoBreedClubs.some((c) =>
       !c || typeof c.id !== "string" || !c.id || c.id === "breed" || typeof c.name !== "string" || !c.name ||
       typeof c.abbr !== "string" || !c.abbr || !Array.isArray(c.events) || !Array.isArray(c.sanctions) ||

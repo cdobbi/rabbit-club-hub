@@ -6,8 +6,24 @@
     { name: "Taylor Brooks", rabbitry: "Meadow Run Rabbits", city: "Casper", state: "WY", email: "meadow@example.com", phone: "" },
     { name: "Alex Rowan", rabbitry: "Rowan Valley Rabbitry", city: "Zanesville", state: "OH", email: "valley@example.com", phone: "" },
   ];
+  function addHostHistoryExamples(db) {
+    if (db.hostHistoryExamples !== undefined) return;
+    db.hostHistoryExamples = [
+      ["Great Lakes Rabbit & Cavy Club", "2026-10-17", 84, 27, 29, ""],
+      ["Great Lakes Rabbit & Cavy Club", "2026-09-19", 112, 34, 36, ""],
+      ["Great Lakes Rabbit & Cavy Club", "2026-08-15", 76, 24, 25, ""],
+      ["Great Lakes Rabbit & Cavy Club", "2026-07-11", 93, 30, 32, ""],
+      ["Great Lakes Rabbit & Cavy Club", "2026-05-09", 65, 21, 22, ""],
+      ["Golden Bear Rabbit Fanciers", "2026-10-03", 105, 33, 35, ""],
+      ["Golden Bear Rabbit Fanciers", "2026-09-05", 81, 26, 28, "RRCA: Processed"],
+      ["Golden Bear Rabbit Fanciers", "2026-07-18", 69, 22, 23, "RRCA: Handed off"],
+      ["Golden Bear Rabbit Fanciers", "2026-05-23", 94, 29, 30, "RRCA: Processed"],
+      ["Golden Bear Rabbit Fanciers", "2026-03-07", 72, 23, 24, "RRCA: Processed"],
+    ].map(([club, date, rabbits, exhibitors, registrations, reports]) => ({ club, date, rabbits, exhibitors, registrations, reports }));
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
+    addHostHistoryExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     if (!db.sampleHostPresidentVersion) {
       for (const [clubName, name, email] of [

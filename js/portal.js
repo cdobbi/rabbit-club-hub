@@ -249,15 +249,21 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
     const c = host();
     if (!c) return view("show", "showhistory", "Show history", "<h1>No host clubs on file</h1>");
     const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
-    const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date))])].sort().reverse();
-    return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.</p>${hostPicker()}
+    const examples = App.sampleMode ? (db().hostHistoryExamples || []).filter((r) => r.club === c.name) : [];
+    let dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date)), ...examples.map((r) => r.date)])].sort().reverse();
+    if (examples.length) dates = dates.filter((date) => date <= App.today()).slice(0, 5);
+    return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.${examples.length ? " Historical example totals are shown where no registrations are recorded." : ""}</p>${hostPicker()}
 ${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {
       const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
-      const entries = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId) && r.status !== "Withdrawn");
+      const registrations = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId));
+      const entries = registrations.filter((r) => r.status !== "Withdrawn");
       const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
       const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
       const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => `${esc(b.abbr)}: ${e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received"}`));
-      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${reports.join("<br>") || "No handoff record"}</td></tr>`;
+      const example = examples.find((r) => r.date === date);
+      const totals = example && !registrations.length ? [example.rabbits, example.exhibitors, example.registrations] : ids.size ? [rabbits.size, exhibitors.size, entries.length] : ["Not recorded", "Not recorded", "Not recorded"];
+      const reportSummary = reports.join("<br>") || (example?.reports ? `${esc(example.reports)} (example)` : "No handoff record");
+      return `<tr><td>${App.fmt(date)}</td>${totals.map((total) => `<td class="num">${total}</td>`).join("")}<td>${reportSummary}</td></tr>`;
     }).join("") || empty(5, "No shows published yet."))}
 <p>${link("showentries", "Review this club's entries")}</p>`);
   };
