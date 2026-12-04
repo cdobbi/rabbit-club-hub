@@ -139,6 +139,22 @@ test("19-year-olds cannot enter Youth shows even when their old division still s
   assert.equal(B.submitRegistration(db, e.id, input, B.TODAY).status, "Pending review");
 });
 
+test("person, email and optional phone validation rejects malformed new contacts", () => {
+  const db = B.buildSeed(), club = db.showClubs[0];
+  const valid = { name: "Anne-Marie O'Neil", email: "anne@example.com", phone: "(202) 555-0123", bio: "" };
+  for (const patch of [{ name: "Judge 12" }, { name: "123" }, { email: "wrong@domain" }, { email: "a..b@example.com" }, { phone: "555-0123" }, { phone: "abcdefghij" }]) {
+    assert.throws(() => B.saveHostContact(db, club.id, "judges", { ...valid, ...patch }));
+  }
+  const judge = B.saveHostContact(db, club.id, "judges", valid);
+  judge.demoEmailVerified = true;
+  B.saveHostContact(db, club.id, "judges", { ...valid, email: "new@example.com" }, judge.id);
+  assert.equal(judge.demoEmailVerified, false);
+  assert.equal(B.contactPhone("", true), "");
+  const input = application(db);
+  assert.throws(() => B.submitMembership(db, { ...input, phone: "555-0123" }, B.TODAY), /10 digits/);
+  assert.throws(() => B.submitMembership(db, { ...input, people: [{ name: "Person 3", division: "Adult" }] }, B.TODAY), /no numbers/);
+});
+
 test("judge contacts, judging dates and voting settings are scoped and survive backup", () => {
   const db = B.buildSeed(), c = db.showClubs[0], other = db.showClubs[1];
   const j = B.saveHostContact(db, c.id, "judges", { name: "Demo Judge", email: "judge@example.com", phone: "202-555-0123", bio: "Short sample bio." });
