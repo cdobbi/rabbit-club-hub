@@ -317,6 +317,35 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     closeMembershipEmail() {
       App.$("#membership-email-dialog").close();
     },
+    openJudgeEmail() {
+      const club = App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0];
+      const form = App.$("#judge-email-form");
+      form.elements.show.value = "";
+      form.elements.date.value = App.today();
+      form.elements.subject.value = `${club.name} judging request`;
+      form.elements.body.value = `Hello,\n\n${club.name} is requesting judges for an upcoming show. Please reply with availability.\n\nThank you,\n${club.secretary}`;
+      App.ui.judgeEmailClubId = club.id;
+      App.$("#judge-email-dialog").showModal();
+    },
+    closeJudgeEmail() {
+      App.$("#judge-email-dialog").close();
+    },
+    sendJudgeEmail(form) {
+      const club = App.db.showClubs.find((c) => c.id === App.ui.judgeEmailClubId);
+      const recipients = club?.judges.map((judge) => judge.email).filter((email) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)).join(",");
+      if (!recipients) return App.toast("No judge email addresses are on file.");
+      const subject = form.elements.subject.value.trim();
+      const show = form.elements.show.value.trim();
+      const date = form.elements.date.value;
+      const body = form.elements.body.value.trim();
+      if (!show || !date) return App.toast("Enter the show and show date.");
+      const anchor = document.createElement("a");
+      anchor.href = `mailto:${recipients}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`${body}\n\nShow: ${show}\nDate: ${App.fmt(date)}`)}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      App.$("#judge-email-dialog").close();
+    },
     sendAllMembershipReminders() {
       const state = App.ui.membershipEmail;
       if (!state?.due.length) return App.toast("No due members are on file.");

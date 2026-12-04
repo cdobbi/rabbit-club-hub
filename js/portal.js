@@ -200,7 +200,11 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
     const title = kind === "judges" ? "Judges" : "Officers & directors";
     const edit = App.ui.hostContact?.clubId === c.id && App.ui.hostContact.kind === kind ? c[kind].find((r) => r.id === App.ui.hostContact.id) : null;
     const contact = edit || { name: "", email: "", phone: "", bio: "" };
+    const judgeCounts = kind === "judges" ? c.judges.map((judge) => ({ judge, count: c.judgingHistory.filter((r) => r.judgeId === judge.id).length })) : [];
+    const judgeMax = Math.max(1, ...judgeCounts.map((r) => r.count));
+    const judgeChart = kind === "judges" ? `<section class="judge-chart"><h2>Judging assignments</h2>${judgeCounts.map(({ judge, count }) => `<div class="judge-chart-row"><span>${esc(judge.name)}</span><div class="judge-chart-track"><div class="judge-chart-bar" style="width:${Math.round(count / judgeMax * 100)}%"></div></div><b>${count}</b></div>`).join("")}<button class="btn ghost sm" type="button" data-act="openJudgeEmail">Email all judges</button></section>` : "";
     return view("show", "hostcontacts", title, `<h1>${title}</h1><p class="demo-instruction">Contacts are private to this host-club workspace.</p><div class="tabs">${link("hostcontacts/judges", "Judges")}${link("hostcontacts/officers", "Officers &amp; directors")}${link("judgehistory", "Judging dates")}</div>
+${judgeChart}
 <details class="card" ${edit ? "open" : ""}><summary>${edit ? "Edit contact" : "Add contact"}</summary><form data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">${edit ? "Save contact" : "Add contact"}</button></form></details>
 ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / role", kind === "judges" ? "Last judged here" : "Edit"], c[kind].map((r) => {
       const last = c.judgingHistory.filter((h) => h.judgeId === r.id && h.date <= App.today()).map((h) => h.date).sort().pop();
@@ -219,7 +223,17 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
   V.judgehistory = () => {
     const c = host();
     if (!c) return view("show", "hostcontacts", "Judging dates", "<h1>No host clubs on file</h1>");
-    return view("show", "hostcontacts", "Judging dates", `<h1>Judging dates</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Completed and scheduled assignments. Future dates do not count as last judged.</p>${hostPicker()}<p>${link("hostcontacts/judges", "Judge contacts / last judged")}</p>${sheet(["Date", "Judge", "Show", "Assignment"], c.judgingHistory.slice().sort((a, b) => b.date.localeCompare(a.date)).map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(c.judges.find((j) => j.id === r.judgeId).name)}</td><td>${esc(r.show)}</td><td>${r.date > App.today() ? "Scheduled" : "Completed"}</td></tr>`).join("") || empty(4, "No judging dates recorded."))}
+    const range = Number(App.ui.judgeRange || 12);
+    const cutoff = new Date(App.today() + "T12:00:00");
+    cutoff.setMonth(cutoff.getMonth() - range);
+    const cutoffIso = cutoff.toISOString().slice(0, 10);
+    const history = c.judgingHistory.filter((r) => r.date >= cutoffIso).slice().sort((a, b) => b.date.localeCompare(a.date));
+    const counts = c.judges.map((judge) => ({ judge, count: history.filter((r) => r.judgeId === judge.id).length }));
+    const max = Math.max(1, ...counts.map((r) => r.count));
+    return view("show", "hostcontacts", "Judging dates", `<h1>Judging dates</h1><p class="demo-instruction">Completed and scheduled assignments. Future dates do not count as last judged.</p><button class="btn ghost" type="button" data-act="openJudgeEmail">Email all judges</button><p>${link("hostcontacts/judges", "Judge contacts / last judged")}</p>
+<div class="toolbar" aria-label="Judge history range">${[3, 6, 12].map((months) => `<button type="button" class="btn ${range === months ? "" : "ghost"} sm" onclick="App.ui.judgeRange=${months};App.render()">${months} months</button>`).join("")}</div>
+<section class="judge-chart"><h2>Assignments in the selected ${range}-month snapshot</h2>${counts.map(({ judge, count }) => `<div class="judge-chart-row"><span>${esc(judge.name)}</span><div class="judge-chart-track"><div class="judge-chart-bar" style="width:${Math.round(count / max * 100)}%"></div></div><b>${count}</b></div>`).join("")}</section>
+${sheet(["Date", "Judge", "Show", "Assignment"], history.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(c.judges.find((j) => j.id === r.judgeId)?.name || "Judge")}</td><td>${esc(r.show)}</td><td>${r.date > App.today() ? "Scheduled" : "Completed"}</td></tr>`).join("") || empty(4, "No judging dates recorded."))}
 <h2 class="section-title">Add a judging date</h2><form class="card" onsubmit="event.preventDefault();App.actions.addJudgingDate(this)"><div class="grid g3"><label>Judge<select name="judgeId" required>${options(c.judges.map((j) => [j.id, j.name]), "")}</select></label><label>Date<input name="date" type="date" required></label><label>Show<input name="show" required maxlength="200"></label></div><button class="btn sm" type="submit" ${!c.judges.length ? "disabled" : ""}>Save judging date</button></form>`);
   };
   App.actions.addJudgingDate = (form) => {
@@ -251,14 +265,17 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
     const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
     const examples = App.sampleMode ? (db().hostHistoryExamples || []).filter((r) => r.club === c.name) : [];
     let dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date)), ...examples.map((r) => r.date)])].sort().reverse();
-    if (examples.length) dates = dates.filter((date) => date <= App.today()).slice(0, 5);
+    const range = Number(App.ui.historyRange || 12);
+    const cutoff = new Date(App.today() + "T12:00:00");
+    cutoff.setMonth(cutoff.getMonth() - range);
+    const cutoffIso = cutoff.toISOString().slice(0, 10);
+    dates = dates.filter((date) => date <= App.today() && date >= cutoffIso);
     const rows = dates.map((date) => {
       const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
       const registrations = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId));
       const entries = registrations.filter((r) => r.status !== "Withdrawn");
       const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
       const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
-      const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => `${esc(b.abbr)}: ${e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received"}`));
       const example = examples.find((r) => r.date === date);
       return {
         date,
@@ -270,19 +287,20 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
     const max = (key) => Math.max(1, ...rows.map((r) => r[key]));
     const chart = (title, key, color) => `<section class="history-chart"><h2>${title}</h2>${rows.map((r) => `<div class="history-chart-row"><span>${App.fmt(r.date)}</span><div class="history-chart-track"><div class="history-chart-bar" style="width:${Math.round(r[key] / max(key) * 100)}%;background:${color}"></div></div><b>${r[key]}</b></div>`).join("")}</section>`;
     return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.${examples.length ? " Historical example totals are shown where no registrations are recorded." : ""}</p>
+<div class="toolbar" aria-label="Show history snapshot">${[3, 6, 12].map((months) => `<button type="button" class="btn ${range === months ? "" : "ghost"} sm" onclick="App.ui.historyRange=${months};App.render()">${months} months</button>`).join("")}</div>
 <div class="history-charts">${chart("Rabbits registered", "rabbits", "var(--brand)")}${chart("Exhibitors registered", "exhibitors", "#7a5a35")}${chart("Registrations", "registrations", "#66758a")}</div>
-${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {
+${sheet(["Date", "BreedClub", "Rabbits registered", "Exhibitors registered", "Registrations", "Report"], dates.flatMap((date) => {
       const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
       const registrations = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId));
       const entries = registrations.filter((r) => r.status !== "Withdrawn");
       const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
       const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
-      const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => `${esc(b.abbr)}: ${e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received"}`));
       const example = examples.find((r) => r.date === date);
       const totals = example && !registrations.length ? [example.rabbits, example.exhibitors, example.registrations] : ids.size ? [rabbits.size, exhibitors.size, entries.length] : ["Not recorded", "Not recorded", "Not recorded"];
-      const reportSummary = reports.join("<br>") || (example?.reports ? `${esc(example.reports)} (example)` : "No handoff record");
-      return `<tr><td>${App.fmt(date)}</td>${totals.map((total) => `<td class="num">${total}</td>`).join("")}<td>${reportSummary}</td></tr>`;
-    }).join("") || empty(5, "No shows published yet."))}
+      const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => ({ abbr: b.abbr, status: e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received" })));
+      const reportRows = reports.length ? reports : [{ abbr: "No BreedClub report", status: "No handoff record" }];
+      return reportRows.map((report) => `<tr><td>${App.fmt(date)}</td><td>${esc(report.abbr)}</td>${totals.map((total) => `<td class="num">${total}</td>`).join("")}<td>${esc(report.status)}</td></tr>`);
+    }).join("") || empty(6, "No shows published yet."))}
 <p>${link("showentries", "Review this club's entries")}</p>`);
   };
 })();

@@ -233,6 +233,7 @@ test("Great Lakes exhibitor entries provide searchable demo rows", () => {
   assert.match(html, /Ellis Hartwell/);
   assert.match(html, /Tess Calder/);
   assert.match(html, /Nora Quill/);
+  assert.match(html, /Gideon Marsh/);
   assert.match(html, /App\.filterRows\('#host-entry-rows',this\.value\)/);
   const rows = ["Ellis Hartwell GL-DEMO-1 Pending review", "Tess Calder GL-DEMO-2 Reviewed", "Nora Quill GL-DEMO-3 Needs correction"].map((search) => ({ dataset: { search }, textContent: search + " Needs correction Reviewed", style: {} }));
   App.$$ = (selector) => selector === "#host-entry-rows > tr" ? rows : [];

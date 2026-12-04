@@ -69,6 +69,16 @@
   <div class="quick-actions"><button class="btn" type="submit" name="recipient" value="individual">Send to selected member</button><button class="btn ghost" type="button" data-act="sendAllMembershipReminders">Send to all due members</button><button class="btn ghost" type="button" data-act="closeMembershipEmail">Close</button></div>
  </form>
 </dialog>
+<dialog id="judge-email-dialog" aria-labelledby="judge-email-title">
+ <h2 id="judge-email-title">Email judges</h2>
+ <form id="judge-email-form" onsubmit="event.preventDefault();App.actions.sendJudgeEmail(this)">
+  <label>Show<input name="show" maxlength="200" required></label>
+  <label>Show date<input name="date" type="date" required></label>
+  <label>Subject<input name="subject" maxlength="200" required></label>
+  <label>Message<textarea name="body" rows="7" maxlength="4000" required></textarea></label>
+  <div class="quick-actions"><button class="btn" type="submit">Email all judges</button><button class="btn ghost" type="button" data-act="closeJudgeEmail">Close</button></div>
+ </form>
+</dialog>
 <script src="js/data.js?v=host-show-history-1"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
 <script src="js/samples.js?v=membership-reminders-1"></script>

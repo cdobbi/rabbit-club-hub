@@ -419,6 +419,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .history-chart-track{height:10px;background:var(--line);border-radius:999px;overflow:hidden}
 .history-chart-bar{height:100%;min-width:2px;border-radius:999px}
 .history-chart-row b{text-align:right}
+.judge-chart{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.judge-chart h2{font-size:14px;margin:0 0 8px}
+.judge-chart-row{display:grid;grid-template-columns:minmax(120px,180px) 1fr 34px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.judge-chart-track{height:12px;background:var(--line);border-radius:999px;overflow:hidden}
+.judge-chart-bar{height:100%;min-width:2px;background:var(--brand);border-radius:999px}
+.judge-chart-row b{text-align:right}
 @media(max-width:760px){.history-charts{grid-template-columns:1fr}}
 .pay-info{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .pay-btn{white-space:nowrap}
