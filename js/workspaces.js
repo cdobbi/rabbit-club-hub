@@ -47,41 +47,129 @@ ${events.flatMap((e) => {
       const sanctions = db().sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
       const state = App.ui.reportHandoffStates?.[e.id];
-      const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.report === "processed" || e.reportDelivery ? "Processed and received" : "In progress";
+      const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.reportHandoffOverride?.status === "issue" ? "Issue in sending" : e.reportDelivery || e.reportHandoffOverride?.status === "received" ? "Sent" : e.report === "processed" ? "Processed" : "In progress";
       return e.shows.map((s, i) => {
         const issued = sanctions.find((n) => n.arba === s.arba);
         return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(db().club.abbr)}</td>
-<td>${status}${!e.reportDelivery && e.report !== "processed" && eligible && i === 0 ? `<label class="report-file">Choose report<input id="report-${e.id}" type="file" accept=".pdf,.csv,.xlsx,.xls,.txt" aria-label="Report for ${esc(e.club)} ${e.date}"></label><button class="btn sm" data-act="handoffReport" data-id="${e.id}">Send to ${esc(db().club.abbr)}</button>` : ""}</td></tr>`;
+<td>${status}${eligible && i === 0 ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
       });
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
-<p class="sub">Demo only: no report file is sent or stored. “Processed and received” means a simulated handoff was saved or the report was already marked processed; it does not confirm file delivery or review.</p>
+<dialog id="report-upload-dialog" aria-labelledby="report-upload-title" onclose="App.ui.reportUpload=null"></dialog>
+<p class="sub">Demo only: no report file is sent or stored. Automatic and manual statuses simulate delivery, not actual file delivery or review.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
-  App.actions.handoffReport = async (el) => {
-    const c = currentClub(), file = App.$("#report-" + el.dataset.id).files[0];
+  App.actions.openReportUpload = (el) => {
+    const event = App.event(el.dataset.id), club = currentClub();
+    if (!event || !club || event.club !== club.name) return App.toast("This show does not belong to the selected host club.");
+    const canSend = !event.reportDelivery && event.report !== "processed" && !B.reportReceived(event);
+    App.ui.reportUpload = { eventId: event.id, file: null, ready: false };
+    const dialog = App.$("#report-upload-dialog"), manual = event.reportHandoffOverride;
+    dialog.innerHTML = `<h2 id="report-upload-title">${canSend ? "Upload report" : "Update handoff"}</h2><p>${esc(event.club)} · ${App.fmt(event.date)}</p>
+${canSend ? `<p>Choose how to upload the report.</p>
+<div class="quick-actions"><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="csv">CSV</button><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="ocr">Image or PDF (OCR)</button></div>
+<input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
+<input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
+<p id="report-upload-status" role="status" aria-live="polite"></p>
+<p class="sub">Demo only: OCR is simulated, report contents are not imported, and no file is sent or stored.</p>
+<button id="report-upload-send" type="button" class="btn" data-act="handoffReport" disabled>Send to ${esc(db().club.abbr)}</button>` : ""}
+${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
+<details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
+<button type="button" class="btn ghost" data-act="closeReportUpload">Close</button>`;
+    dialog.showModal();
+  };
+  App.actions.chooseReportFile = (el) => {
+    const upload = App.ui.reportUpload;
+    if (!upload || !["csv", "ocr"].includes(el.dataset.kind)) return;
+    upload.file = null;
+    upload.ready = false;
+    App.$("#report-upload-send").disabled = true;
+    App.$("#report-upload-status").textContent = "";
+    const input = App.$("#report-" + el.dataset.kind);
+    input.value = "";
+    input.click();
+  };
+  App.actions.reportFileSelected = async (input) => {
+    const upload = App.ui.reportUpload, file = input.files[0], kind = input.id === "report-csv" ? "csv" : "ocr";
+    if (!upload || !file) return;
+    upload.file = null;
+    upload.ready = false;
+    App.$("#report-upload-send").disabled = true;
+    App.$("#report-upload-status").textContent = "Loading report…";
+    try {
+      if (!file.size || !(kind === "csv" ? /\.csv$/i : /\.(pdf|png|jpe?g|webp|tiff?)$/i).test(file.name)) throw new Error(kind === "csv" ? "Choose a nonempty CSV file." : "Choose a nonempty image or PDF file.");
+      if (kind === "csv") {
+        if (!(await file.text()).trim()) throw new Error("The CSV file is empty.");
+      } else {
+        if (!(await file.arrayBuffer()).byteLength) throw new Error("The image or PDF file is empty.");
+      }
+      if (App.ui.reportUpload !== upload) return;
+      upload.file = file;
+      upload.ready = true;
+      App.$("#report-upload-status").textContent = kind === "ocr" ? `${file.name} loaded. OCR is simulated; no text was extracted.` : `${file.name} loaded. CSV contents are not imported in this demo.`;
+      App.$("#report-upload-send").disabled = false;
+    } catch (error) {
+      if (App.ui.reportUpload !== upload) return;
+      App.$("#report-upload-status").textContent = "Could not load report: " + error.message;
+    }
+  };
+  App.actions.closeReportUpload = () => {
+    App.ui.reportUpload = null;
+    App.$("#report-upload-dialog").close();
+  };
+  App.actions.handoffReport = async () => {
+    const upload = App.ui.reportUpload, c = currentClub();
+    if (!upload?.ready || !upload.file) return App.toast("Load a report before sending.");
     const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
     let delivery;
     try {
-      delivery = B.handoffReport(db(), el.dataset.id, c.id, file ? { name: file.name, size: file.size } : null, App.today());
+      delivery = B.handoffReport(db(), upload.eventId, c.id, { name: upload.file.name, size: upload.file.size }, App.today());
     } catch (e) {
-      states[el.dataset.id] = "invalid";
       App.toast(e.message);
-      App.render();
       return;
     }
-    states[el.dataset.id] = "saving";
+    const eventId = upload.eventId;
+    App.ui.reportUpload = null;
+    states[eventId] = "saving";
     App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
     App.render();
     await App.flushData();
     if (App.dataSaveFailed()) {
-      states[el.dataset.id] = "save-error";
+      states[eventId] = "save-error";
     } else {
-      delete states[el.dataset.id];
+      delete states[eventId];
       App.toast("Simulated handoff saved. No report file was sent.");
     }
     if (location.hash.split("/")[0] === "#showadmin") App.render();
+  };
+
+  App.actions.updateReportHandoff = async (form) => {
+    const source = form.dataset.source;
+    if (!["host", "breed"].includes(source) || App.workspace !== (source === "host" ? "show" : "breed")) {
+      App.toast("Open the appropriate club workspace to update this handoff.");
+      return;
+    }
+    let update;
+    try {
+      update = B.setReportHandoffStatus(db(), form.dataset.id, source === "breed" ? "breed" : currentClub().id,
+        form.elements.status.value, form.elements.note.value, App.today());
+    } catch (error) {
+      App.toast(error.message);
+      return;
+    }
+    const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
+    states[form.dataset.id] = "saving";
+    App.audit("Report handoff status updated", `${App.event(form.dataset.id).club} · ${update.status} · ${update.source} · ${update.note}`, update.by);
+    App.render();
+    await App.flushData();
+    if (App.dataSaveFailed()) {
+      states[form.dataset.id] = "save-error";
+    } else {
+      delete states[form.dataset.id];
+      App.toast("Manual handoff update saved; no report file was sent.");
+    }
+    if (["#showadmin", "#sanctions"].includes(location.hash.split("/")[0])) App.render();
   };
 
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>

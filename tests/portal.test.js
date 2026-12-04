@@ -248,6 +248,27 @@ test("breed host filter scopes reports, sanction history and bulk reminders", ()
   assert.match(all, /Golden Bear Rabbit Fanciers/);
 });
 
+test("host corrections and breed delivery confirmations appear in both workspaces and audit", async () => {
+  const App = browser(), event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  const club = App.db.showClubs.find((c) => c.name === event.club);
+  App.ui.showClubId = club.id;
+  App.workspace = "show";
+  App.flushData = () => Promise.resolve();
+  App.dataSaveFailed = () => false;
+  App.render = () => {};
+  const form = (source, status, note) => ({ dataset: { source, id: event.id }, elements: { status: { value: status }, note: { value: note } } });
+  await App.actions.updateReportHandoff(form("host", "issue", "Please check delivery"));
+  assert.match(App.views.showadmin().html, /Manual · Host club/);
+  assert.match(App.views.sanctions().html, /Handoff issue reported/);
+  assert.match(App.db.audit[0].detail, /Please check delivery/);
+  App.workspace = "breed";
+  await App.actions.updateReportHandoff(form("breed", "received", "Delivery confirmed"));
+  assert.match(App.views.showadmin().html, /Manual · Breed club/);
+  assert.match(App.views.sanctions().html, /Delivery manually confirmed/);
+  assert.equal(event.report, "pending");
+  assert.match(App.db.audit[0].detail, /Delivery confirmed/);
+});
+
 test("breed-club show names and points refer to memberships and members", () => {
   const App = browser();
   assert.match(App.views.match().html, /Review show names/);

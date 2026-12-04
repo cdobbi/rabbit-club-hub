@@ -14,7 +14,7 @@
     const soon = d.households.filter((h) => App.status(h) === "Renewing soon");
     const upcoming = d.events.filter((e) => e.status === "sanctioned" && e.date >= t);
     const fees = d.sanctions.reduce((s, x) => s + x.fee, 0);
-    const late = d.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && e.date < t).sort(byDate);
+    const late = d.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !B.reportReceived(e) && e.date < t).sort(byDate);
     const reqPaid = d.events.filter((e) => e.status === "requested" && e.paid);
     const reqUnpaid = d.events.filter((e) => e.status === "requested" && !e.paid);
     const orphans = d.orphanReports.filter((r) => !r.resolved);
@@ -31,7 +31,7 @@
     if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
     const applications = B.clubApplications(d, "breed").filter((a) => a.status === "Pending review");
     if (applications.length) todo.push(["var(--warn)", `${applications.length} breed-club membership applications`, "Only this club's applicants · awaiting dues confirmation and approval", "Review", "reviewapplications"]);
-    const received = d.events.filter((e) => e.reportDelivery && e.report !== "processed");
+    const received = d.events.filter((e) => B.reportReceived(e) && e.report !== "processed");
     if (received.length) todo.push(["var(--ok)", `${received.length} reports handed off for review`, "HostClubHub handoff · no results imported or points calculated", "Review", "sanctions"]);
 
     const recent = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
@@ -259,16 +259,24 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
     const hostFilter = App.breedHostFilter();
     const sanc = d.events.filter((e) => e.status === "sanctioned" && App.matchesBreedHost(e));
     const sanctions = d.sanctions.filter((s) => App.matchesBreedHost(App.event(s.eventId)));
-    const waiting = sanc.filter((e) => e.report !== "processed" && (e.reportDelivery || (e.report === "pending" && e.date < t))).sort(byDate);
+    const waiting = sanc.filter((e) => e.report !== "processed" && (e.reportDelivery || e.reportHandoffOverride || (e.report === "pending" && e.date < t))).sort(byDate);
     const upcoming = sanc.filter((e) => e.date >= t).sort(byDate);
     const processed = sanc.filter((e) => e.report === "processed").sort(byDate).reverse();
     const requests = d.events.filter((e) => e.status === "requested");
     const fees = sanctions.reduce((s, x) => s + x.fee, 0);
     const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${sanctions.length})`]];
     const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
+    const confirmationForm = (e) => `<details><summary>Confirm delivery</summary><form data-id="${esc(e.id)}" data-source="breed" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><input type="hidden" name="status" value="received"><label>Confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Confirm delivery</button></form></details>`;
+    const manualDetails = (e) => {
+      const manual = e.reportHandoffOverride, state = App.ui.reportHandoffStates?.[e.id];
+      if (!manual) return "";
+      if (state === "saving") return "<small>Saving manual update</small>";
+      if (state === "save-error") return "<small>Manual update not saved</small>";
+      return `<span class="chip ${manual.status === "issue" ? "warn" : "info"}">${manual.status === "issue" ? "Handoff issue reported" : "Delivery manually confirmed"}</span><br><small>${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</small>`;
+    };
     let body = "";
     if (tab === "waiting") {
-      const overdue = waiting.filter((e) => !e.reportDelivery && App.days(e.date, t) > 30);
+      const overdue = waiting.filter((e) => !B.reportReceived(e) && App.days(e.date, t) > 30);
       const remSummary = (e) => {
         const r = e.reminders || [];
         if (!r.length) return `<small style="color:var(--muted)">None yet</small>`;
@@ -279,8 +287,8 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
       body = `<p class="demo-instruction">A show report is the results (who won and placed). The host club's show secretary hands it off from HostClubHub. Review received reports before marking processed; points are not calculated here. Reminders and report handoffs are simulated, not emailed.</p>
 ${overdue.length ? `<div class="toolbar"><a class="btn" data-act="nudgeAll">✉ Remind all overdue (${overdue.length})</a><span class="sub" style="margin:0;font-size:13px">Sends one reminder to each show secretary more than 30 days late.</span></div>` : ""}
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club · show secretary</th><th>${esc(d.club.abbr)} sanction #</th><th>Waiting</th><th>Reminders</th><th></th></tr></thead><tbody>
-${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td>${e.reportDelivery ? `<span class="chip info">Report handed off</span><br><small>${esc(e.reportDelivery.filename)}<br>${App.fmt(e.reportDelivery.on)} · awaiting review<br>Metadata only; no file uploaded</small>` : `<span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span>`}</td><td>${remSummary(e)}</td>
-<td style="white-space:nowrap">${!e.reportDelivery ? `<a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> ` : ""}<a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Mark processed</a></td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
+${waiting.map((e) => { const w = App.days(e.date, t); return `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state} · ${esc(e.secretary)}</small></td><td>${nums(e)}</td><td>${e.reportHandoffOverride ? manualDetails(e) : e.reportDelivery ? `<span class="chip info">Report handed off</span><br><small>${esc(e.reportDelivery.filename)}<br>${App.fmt(e.reportDelivery.on)} · awaiting review<br>Metadata only; no file uploaded</small>` : `<span class="chip ${w > 30 ? "bad" : "warn"}">${w} days</span>`}</td><td>${remSummary(e)}</td>
+<td>${!B.reportReceived(e) ? `<a class="btn sm ghost" data-act="nudge" data-id="${e.id}">✉ Remind</a> ` : ""}<a class="btn sm ghost" data-act="reportIn" data-id="${e.id}">Mark processed</a>${confirmationForm(e)}</td></tr>`; }).join("") || `<tr><td colspan="6" class="sub">No reports waiting.</td></tr>`}</tbody></table></div>
 ${sample ? `<details class="card" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Preview the reminder email</summary>
 <div style="font-size:14px;margin-top:10px;white-space:pre-line"><b>To:</b> ${esc(sample.secretary)} &lt;${esc(sample.secEmail)}&gt;
 <b>Subject:</b> Show report needed: ${esc(sample.club)}, ${App.fmt(sample.date)}
@@ -298,7 +306,7 @@ ${esc(d.club.secretary.name)}, ${esc(d.club.abbr)} Secretary</div></details>` : 
     if (tab === "upcoming") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>${esc(d.club.abbr)} sanction #</th><th>Requested by</th><th>Came in by</th></tr></thead><tbody>
 ${upcoming.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${esc(e.requestedBy)}</td><td>${App.sourceChip(e.source)}</td></tr>`).join("") || `<tr><td colspan="5" class="sub">Nothing upcoming.</td></tr>`}</tbody></table></div>`;
     if (tab === "processed") body = `<div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Show date</th><th>Host club</th><th>${esc(d.club.abbr)} sanction #</th><th>Report processed</th></tr></thead><tbody>
-${processed.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${App.fmt(e.reportOn)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">None yet.</td></tr>`}</tbody></table></div>`;
+${processed.map((e) => `<tr><td>${App.fmt(e.date)}</td><td><b>${esc(e.club)}</b><br><small style="color:var(--muted)">${esc(e.city)}, ${e.state}</small></td><td>${nums(e)}</td><td>${App.fmt(e.reportOn)}${e.reportHandoffOverride ? `<br>${manualDetails(e)}` : ""}${confirmationForm(e)}</td></tr>`).join("") || `<tr><td colspan="4" class="sub">None yet.</td></tr>`}</tbody></table></div>`;
     if (tab === "all") body = `<div class="toolbar"><input placeholder="Search sanction #, ARBA #, club, show name…" oninput="App.filterRows('#srowsAll', this.value)"><a class="btn ghost" data-go="records/sanctions">⬇ Download${App.ui.breedHostClub ? " all" : ""}</a></div>
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>${esc(d.club.abbr)} #</th><th>Show</th><th>Host club · date</th><th>Fee</th><th>Came in by</th><th>Issued</th></tr></thead><tbody id="srowsAll">
 ${sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {}; return `<tr class="${App.ui.highlight.includes(s.id) ? "hl" : ""}"><td class="mono"><b>${s.number}</b></td><td>${esc(s.show)} <small style="color:var(--muted)">${s.type}</small></td><td>${esc(e.club)}<br><small style="color:var(--muted)">${App.fmt(e.date)}</small></td><td>${s.fee ? App.money(s.fee) : "free"}</td><td>${App.sourceChip(e.source)}</td><td>${App.fmt(s.issuedOn)}</td></tr>`; }).join("")}</tbody></table></div>`;
@@ -315,14 +323,14 @@ ${body}`, { title: "Shows & Sanctions" });
   };
   App.actions.nudge = (el) => {
     const e = App.event(el.dataset.id);
-    if (e.reportDelivery || e.report === "processed") return App.toast("This report is already handed off or processed.");
+    if (B.reportReceived(e) || e.report === "processed") return App.toast("This report is already handed off or processed.");
     remind(e);
     App.toast("Reminder recorded for " + e.secretary + "; no email sent.");
     App.render();
   };
   App.actions.nudgeAll = () => {
     const t = App.today();
-    const late = App.db.events.filter((e) => App.matchesBreedHost(e) && e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && App.days(e.date, t) > 30);
+    const late = App.db.events.filter((e) => App.matchesBreedHost(e) && e.status === "sanctioned" && e.report === "pending" && !B.reportReceived(e) && App.days(e.date, t) > 30);
     if (!confirm(`Record a simulated reminder for ${late.length} show secretar${late.length > 1 ? "ies" : "y"}? No email will be sent.`)) return;
     late.forEach(remind);
     App.toast(`${late.length} reminders recorded; no email sent.`);

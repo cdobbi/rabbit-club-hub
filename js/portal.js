@@ -185,7 +185,7 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
 
   V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
     const e = db().events.find((r) => r.id === s.eventId);
-    return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td>${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportDelivery ? "Received; awaiting review" : "Not received")}</td></tr>`;
+    return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td>${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Received; awaiting review" : "Not received")}</td></tr>`;
   }).join("") || empty(7, "No issued sanctions."), "sanction-history")}`);
 
   V.showmembers = () => {
@@ -256,7 +256,7 @@ ${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations",
       const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
       const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
       const report = db().events.filter((e) => e.club === c.name && e.date === date);
-      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${report.map((e) => e.report === "processed" ? "Processed" : e.reportDelivery ? "Handed off" : "Not received").join(", ") || "No handoff record"}</td></tr>`;
+      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${report.map((e) => e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received").join(", ") || "No handoff record"}</td></tr>`;
     }).join("") || empty(5, "No shows published yet."))}
 <p>${link("showentries", "Review this club's entries")} · <a href="mailto:${esc(db().club.secretary.email)}">Email ${esc(db().club.abbr)} breed-club secretary</a></p>`);
   };

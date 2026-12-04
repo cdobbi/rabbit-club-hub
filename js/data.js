@@ -532,6 +532,15 @@
     if ((db.memberResults !== undefined && (!Array.isArray(db.memberResults) || db.memberResults.some((r) => !r || typeof r.ex !== "string" || !Array.isArray(r.list) || !Array.isArray(r.rabbits)))) ||
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
     ensureWorkspaces(db);
+    for (const e of db.events) {
+      const r = e.reportHandoffOverride;
+      if (r !== undefined) {
+        if (!r || !["issue", "received"].includes(r.status) || !["host", "breed"].includes(r.source) || (r.source === "breed" && r.status !== "received")) throw new Error("Invalid manual report handoff status.");
+        officeDate(r.on);
+        officeText(r.by, "who updated the handoff", 200);
+        officeText(r.note, "a handoff note", 1000);
+      }
+    }
     validateClubOffice(db);
     validateRegistrations(db);
     validatePortalRecords(db);
@@ -792,7 +801,26 @@
     if (event.report === "processed" || event.reportDelivery) throw new Error("This report is already received or processed.");
     if (!file || !file.name.trim() || !Number.isFinite(file.size) || file.size <= 0) throw new Error("Choose a nonempty show report file.");
     event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: db.club.abbr, filename: file.name, size: file.size, simulated: true };
+    delete event.reportHandoffOverride;
     return event.reportDelivery;
+  }
+
+  function reportReceived(event) {
+    if (event.reportHandoffOverride) return event.reportHandoffOverride.status === "received";
+    return !!event.reportDelivery || event.report === "processed";
+  }
+
+  function setReportHandoffStatus(db, eventId, clubId, status, note, onDate) {
+    const event = db.events.find((e) => e.id === eventId);
+    const club = clubId === "breed" ? null : db.showClubs.find((c) => c.id === clubId);
+    if (!event || (clubId !== "breed" && (!club || event.club !== club.name))) throw new Error("This show does not belong to the selected host club.");
+    if (event.status !== "sanctioned" || !event.paid || !db.sanctions.some((s) => s.eventId === event.id) || event.date > onDate) throw new Error("A paid, issued sanction and completed show are required.");
+    if (!["issue", "received"].includes(status) || (clubId === "breed" && status !== "received")) throw new Error("Choose a valid handoff status.");
+    const update = { status, source: club ? "host" : "breed", on: officeDate(onDate),
+      by: officeText(club ? club.secretary : db.club.adminName, "who updated the handoff", 200),
+      note: officeText(note, "a handoff note", 1000) };
+    event.reportHandoffOverride = update;
+    return update;
   }
 
   function buildSeed() {
@@ -954,7 +982,7 @@
     return db;
   }
 
-  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

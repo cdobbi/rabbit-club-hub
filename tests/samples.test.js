@@ -172,7 +172,7 @@ test("host handoff status follows validation, saving and simulated delivery", as
   assert.match(App.views.showadmin().html, /In progress/);
   finishSave();
   await sending;
-  assert.match(App.views.showadmin().html, /Processed and received/);
+  assert.match(App.views.showadmin().html, />Sent/);
   assert.equal(event.report, "pending");
   assert.equal(event.reportDelivery.simulated, true);
 });
@@ -189,7 +189,7 @@ test("host handoff reports a save failure instead of successful delivery", async
   await App.actions.handoffReport({ dataset: { id: event.id } });
   const html = App.views.showadmin().html;
   assert.match(html, /Issue in sending/);
-  assert.doesNotMatch(html, /Processed and received<\/td>/);
+  assert.doesNotMatch(html, />Sent<\/td>/);
 });
 
 test("legacy desk and minutes routes cannot render their saved contents", () => {

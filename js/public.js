@@ -152,7 +152,7 @@
     }).join("")}</article>`;
     const statusRow = (e) => {
       const days = App.days(e.date, t);
-      const chip = e.report === "processed" ? `<span class="chip ok">In · ${App.fmtShort(e.reportOn)}</span>` : e.reportDelivery ? '<span class="chip info">Handoff · awaiting review</span>' : `<span class="chip ${days > 30 ? "bad" : "warn"}">Waiting ${days} days</span>`;
+      const chip = e.report === "processed" ? `<span class="chip ok">In · ${App.fmtShort(e.reportOn)}</span>` : e.reportHandoffOverride?.status === "issue" ? '<span class="chip warn">Handoff issue reported</span>' : B.reportReceived(e) ? '<span class="chip info">Handoff · awaiting review</span>' : `<span class="chip ${days > 30 ? "bad" : "warn"}">Waiting ${days} days</span>`;
       return `<div class="status-row"><div><b>${esc(e.club)}</b><small>${esc(e.city)}, ${esc(e.state)} · ${App.fmt(e.date)} · ${typeCounts(e)}</small></div>${chip}</div>`;
     };
     const body = ui.tab === "upcoming" ? `<div class="tile-grid">${up.map(showTile).join("") || `<p class="sub">No upcoming shows.</p>`}</div>`

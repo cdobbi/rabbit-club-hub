@@ -52,7 +52,7 @@
       for (const id of Object.keys(App.ui.reportHandoffStates)) {
         if (App.ui.reportHandoffStates[id] === "save-error") delete App.ui.reportHandoffStates[id];
       }
-      if (location.hash.split("/")[0] === "#showadmin") App.render();
+      if (["#showadmin", "#sanctions"].includes(location.hash.split("/")[0])) App.render();
     }
   };
   App.actions.downloadUnsaved = () => {

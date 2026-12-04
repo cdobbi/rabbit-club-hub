@@ -52,3 +52,22 @@ test("report handoff rejects another club, unpaid requests, future shows and mis
   e.status = "requested";
   assert.throws(() => B.handoffReport(db, e.id, club.id, file, B.TODAY), /paid and issued/);
 });
+
+test("manual handoff corrections require a note and keep receipt separate from report processing", () => {
+  const db = B.buildSeed(), event = db.events.find((e) => e.report === "pending");
+  const club = db.showClubs.find((c) => c.name === event.club);
+  B.handoffReport(db, event.id, club.id, { name: "report.csv", size: 10 }, B.TODAY);
+  assert.throws(() => B.setReportHandoffStatus(db, event.id, club.id, "issue", "  ", B.TODAY), /handoff note/);
+  assert.throws(() => B.setReportHandoffStatus(db, event.id, "breed", "issue", "Problem", B.TODAY), /valid handoff status/);
+  assert.throws(() => B.setReportHandoffStatus(db, event.id, db.showClubs[1].id, "received", "Confirmed", B.TODAY), /selected host club/);
+  B.setReportHandoffStatus(db, event.id, club.id, "issue", "Delivery needs checking", B.TODAY);
+  assert.equal(B.reportReceived(event), false);
+  assert.ok(I.runChecks(db, B.TODAY).find((c) => c.id === "reports-overdue").items.some((item) => item.startsWith(event.club + ", ")));
+  B.setReportHandoffStatus(db, event.id, "breed", "received", "Confirmed with host", B.TODAY);
+  assert.equal(B.reportReceived(event), true);
+  assert.equal(event.report, "pending");
+  assert.equal(event.reportHandoffOverride.source, "breed");
+  assert.doesNotThrow(() => B.validateDatabase(db));
+  event.reportHandoffOverride.note = "";
+  assert.throws(() => B.validateDatabase(db), /handoff note/);
+});
