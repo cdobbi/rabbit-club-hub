@@ -9,7 +9,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   const isolated = sampleMode || ((protocol === "http:" || protocol === "https:") && !["localhost", "127.0.0.1"].includes(hostname));
   const elements = new Map();
   const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {} });
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {}, querySelectorAll: () => [] });
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
@@ -191,6 +191,7 @@ test("host handoff status follows validation, saving and simulated delivery", as
   const sending = App.actions.handoffReport();
   assert.match(App.views.showadmin().html, /In progress/);
   finishSave();
+  context.finishTransfer();
   await sending;
   assert.match(App.views.showadmin().html, />Sent/);
   assert.equal(event.report, "pending");
@@ -207,7 +208,9 @@ test("host handoff reports a save failure instead of successful delivery", async
   App.dataSaveFailed = () => true;
   App.actions.openReportUpload({ dataset: { id: event.id } });
   await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] });
-  await App.actions.handoffReport();
+  const sending = App.actions.handoffReport();
+  context.finishTransfer();
+  await sending;
   const html = App.views.showadmin().html;
   assert.match(html, /Issue in sending/);
   assert.doesNotMatch(html, />Sent<\/td>/);
