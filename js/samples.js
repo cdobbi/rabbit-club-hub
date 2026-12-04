@@ -7,6 +7,7 @@
     { name: "Alex Rowan", rabbitry: "Rowan Valley Rabbitry", city: "Zanesville", state: "OH", email: "valley@example.com", phone: "" },
   ];
   function populateClubSamples(db) {
+    B.addHostReportExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     if (db.portalSampleVersion === 3) return db;
     for (const c of db.showClubs) {
