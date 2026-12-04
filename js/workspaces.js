@@ -56,7 +56,6 @@ ${events.flatMap((e) => {
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" onclose="App.ui.reportUpload=null"></dialog>
-<p class="sub">Demo only: no report file is sent or stored. Automatic and manual statuses simulate delivery, not actual file delivery or review.</p>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
@@ -72,7 +71,6 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
-<p class="sub">Demo only: OCR is simulated, report contents are not imported, and no file is sent or stored.</p>
 <button id="report-upload-send" type="button" class="btn" data-act="handoffReport" disabled>Send to ${esc(db().club.abbr)}</button>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
@@ -109,7 +107,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
       upload.file = file;
       upload.ready = true;
-      App.$("#report-upload-status").textContent = kind === "ocr" ? `${file.name} loaded. OCR is simulated; no text was extracted.` : `${file.name} loaded. CSV contents are not imported in this demo.`;
+      App.$("#report-upload-status").textContent = kind === "ocr" ? `${file.name} loaded. OCR is simulated; no text was extracted.` : `${file.name} loaded. CSV contents are not imported.`;
       App.$("#report-upload-send").disabled = false;
     } catch (error) {
       if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
@@ -141,7 +139,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       states[eventId] = "save-error";
     } else {
       delete states[eventId];
-      App.toast("Simulated handoff saved. No report file was sent.");
+      App.toast("Handoff recorded.");
     }
     if (location.hash.split("/")[0] === "#showadmin") App.render();
   };
@@ -169,7 +167,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       states[form.dataset.id] = "save-error";
     } else {
       delete states[form.dataset.id];
-      App.toast("Manual handoff update saved; no report file was sent.");
+      App.toast("Handoff status saved.");
     }
     if (["#showadmin", "#sanctions"].includes(location.hash.split("/")[0])) App.render();
   };

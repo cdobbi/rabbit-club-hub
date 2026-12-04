@@ -38,6 +38,8 @@ There is no banner at the top; limitations are explained in each page's help dia
 
 Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Sample data** on the compact welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
 
+The Great Lakes and Golden Bear host demo accounts each have two fictional published events with Open and Youth or additional Open shows. Existing sample-mode data receives these examples once; existing working JSON files are not changed. Fresh working databases also include them.
+
 On GitHub Pages or another non-local HTTP(S) host, the app automatically opens the fictional sample demo without a data service. Changes are saved only in the visitor's browser, are not shared with other visitors, and may be lost if browser storage is cleared. This public preview is not secure authentication and must not be used for real private member information. The local JSON service continues to run only on the local computer.
 
 The entry page uses versioned URLs for its hosted-preview scripts to avoid reusing older cached scripts after this update. GitHub Pages may temporarily cache the entry page itself; if an older page persists after deployment, refresh it with Ctrl+F5 or allow the cache to expire.

@@ -7,6 +7,7 @@
     { name: "Alex Rowan", rabbitry: "Rowan Valley Rabbitry", city: "Zanesville", state: "OH", email: "valley@example.com", phone: "" },
   ];
   function populateClubSamples(db) {
+    if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     if (db.portalSampleVersion === 3) return db;
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
@@ -83,7 +84,7 @@
       { id: "J-SAMPLE", date: B.TODAY, action: "new", plan: "Individual", years: 1, region: "Domestic", payment: "Check", amount: B.membershipFee("Individual", 1, "new", "Domestic"), people: [{ name: "Casey Morgan", division: "Adult", dob: "" }], email: "casey@example.com", phone: "555-0100", address: "100 Maple Lane", state: "UT", country: "USA", rabbitry: "Morgan Rabbitry", status: "Pending review" },
       { id: "J-SAMPLE2", date: B.TODAY, action: "renew", plan: "Youth", years: 1, region: "Domestic", payment: "PayPal", amount: B.membershipFee("Youth", 1, "renew", "Domestic"), people: [{ name: "Robin Keller", division: "Youth", dob: "2013-05-10" }], email: "robin@example.com", phone: "555-0101", address: "200 Cedar Lane", state: "WY", country: "USA", rabbitry: "", status: "Pending review" },
     ];
-    for (const e of db.showCatalog) {
+    for (const e of db.showCatalog.filter((e) => !e.id.startsWith("CATD"))) {
       const person = h.people[0];
       B.submitRegistration(db, e.id, { householdId: h.id, exhibitorId: person.id, email: h.email,
         rabbits: [{ ear: "AV-3" + e.id.slice(3), breed: "Rhinelander", variety: "Black", sex: "Doe", className: "Senior", shows: [e.shows[0].arba] }] }, B.TODAY);

@@ -706,6 +706,40 @@
     event.entriesOpen = open;
     return event;
   }
+  function addDemoPublishedShows(db) {
+    const examples = [
+      ["CATD1", "Great Lakes Rabbit & Cavy Club", "Coldwater", "MI", "2026-12-19", [["Open A", "Open", "GLA9101"], ["Youth A", "Youth", "GLY9102"]]],
+      ["CATD2", "Great Lakes Rabbit & Cavy Club", "Kalamazoo", "MI", "2027-02-13", [["Open A", "Open", "GLA9201"], ["Open B", "Open", "GLA9202"]]],
+      ["CATD3", "Golden Bear Rabbit Fanciers", "Dixon", "CA", "2026-12-05", [["Open A", "Open", "GBA9101"], ["Youth A", "Youth", "GBY9102"]]],
+      ["CATD4", "Golden Bear Rabbit Fanciers", "Sacramento", "CA", "2027-01-30", [["Open A", "Open", "GBA9201"], ["Open B", "Open", "GBA9202"]]],
+    ];
+    const used = new Set([...db.events, ...db.showCatalog].flatMap((e) => e.shows.map((s) => s.arba)));
+    let complete = true;
+    for (const [id, name, city, state, date, shows] of examples) {
+      if (db.showCatalog.some((e) => e.id === id)) continue;
+      const club = db.showClubs.find((c) => c.name === name);
+      if (!club) {
+        console.warn("Cannot add demo shows: host club not found:", name);
+        complete = false;
+        continue;
+      }
+      const newShows = shows.map(([show, type, preferred]) => {
+        let arba = preferred;
+        for (let i = 0; used.has(arba) && i < 10000; i++) arba = preferred.slice(0, 3) + String(i).padStart(4, "0");
+        if (used.has(arba)) return null;
+        used.add(arba);
+        return { name: show, type, arba };
+      });
+      if (newShows.some((show) => !show)) {
+        console.warn("Cannot add demo shows: no sample ARBA numbers available for", name);
+        complete = false;
+        continue;
+      }
+      db.showCatalog.push({ id, club: name, city, state, date, secretary: club.secretary, secEmail: club.email,
+        showClubId: club.id, entriesOpen: true, shows: newShows });
+    }
+    return complete;
+  }
   function registrationFields(db, event, input) {
     if (!input || typeof input !== "object") throw new Error("Enter an exhibitor and rabbits.");
     const household = db.households.find((h) => h.id === input.householdId);
@@ -979,10 +1013,11 @@
       const club = db.showClubs.find((c) => c.name === event.club);
       if (club) setEntriesOpen(db, event.id, club.id, true, TODAY);
     }
+    addDemoPublishedShows(db);
     return db;
   }
 
-  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, addDemoPublishedShows, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -36,12 +36,30 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
 test("populated sample seed validates and keeps fictional breeders out of actual-public records", () => {
   const db = samples.buildSampleSeed();
   assert.ok(db.applications.length >= 2);
-  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).length);
+  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).filter((e) => !e.id.startsWith("CATD")).length);
   assert.equal(db.breeders.length, 0);
   assert.ok(samples.SAMPLE_BREEDERS.length >= 3);
   assert.ok(samples.SAMPLE_BREEDERS.every((r) => r.email.endsWith("@example.com")));
   assert.deepEqual(B.validateDatabase(JSON.parse(JSON.stringify(db))), db);
   assert.equal(B.buildSeed().registrations.length, 0);
+});
+
+test("sample host accounts have published shows and existing samples gain them once", () => {
+  const db = B.buildSeed();
+  for (const club of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
+    const shows = db.showCatalog.filter((e) => e.club === club);
+    assert.equal(shows.length, 2);
+    assert.ok(shows.every((e) => e.entriesOpen && e.showClubId && e.shows.length >= 2));
+  }
+  db.showCatalog = db.showCatalog.filter((e) => !e.id.startsWith("CATD"));
+  db.portalSampleVersion = 3;
+  samples.populateClubSamples(db);
+  const event = db.showCatalog.find((e) => e.id === "CATD1");
+  event.entriesOpen = false;
+  samples.populateClubSamples(db);
+  assert.equal(db.showCatalog.filter((e) => e.id.startsWith("CATD")).length, 4);
+  assert.equal(event.entriesOpen, false);
+  assert.doesNotThrow(() => B.validateDatabase(db));
 });
 
 test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
