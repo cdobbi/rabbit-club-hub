@@ -21,10 +21,33 @@
       ["Golden Bear Rabbit Fanciers", "2026-03-07", 72, 23, 24, "RRCA: Processed"],
     ].map(([club, date, rabbits, exhibitors, registrations, reports]) => ({ club, date, rabbits, exhibitors, registrations, reports }));
   }
+  function addHostEntryExamples(db) {
+    if (db.sampleHostEntriesVersion === 1) return;
+    const event = B.openEntryEvents(db, B.TODAY).find((e) => e.id === "CATD1" && e.club === "Great Lakes Rabbit & Cavy Club");
+    const show = event?.shows.find((s) => s.type === "Open");
+    const households = ["H2", "H3", "H5"].map((id) => db.households.find((h) => h.id === id));
+    const people = households.map((h) => h?.people.find((p) => p.division === "Adult"));
+    if (!event || !show || households.some((h) => !h) || people.some((p) => !p)) {
+      console.warn("Cannot add sample exhibitor entries: the Great Lakes demo show or exhibitors are unavailable.");
+      return;
+    }
+    for (let i = 0; i < households.length; i++) {
+      const household = households[i], person = people[i];
+      let ear = `GL-DEMO-${i + 1}`;
+      while (db.registrations.some((r) => r.catalogId === event.id && r.householdId === household.id && r.exhibitorId === person.id &&
+        r.status !== "Withdrawn" && r.rabbits.some((rabbit) => rabbit.ear.toUpperCase() === ear && rabbit.shows.includes(show.arba)))) ear += "A";
+      const row = B.submitRegistration(db, event.id, { householdId: household.id, exhibitorId: person.id, email: `exhibitor${i + 1}@example.com`,
+        rabbits: [{ ear, breed: i === 1 ? "Holland Lop" : "Rhinelander", variety: i === 1 ? "Broken" : "Black", sex: i === 2 ? "Buck" : "Doe", className: "Senior", shows: [show.arba] }] }, B.TODAY);
+      if (i === 1) B.reviewRegistration(db, event.showClubId, row.id, "Reviewed (demo)", "");
+      if (i === 2) B.reviewRegistration(db, event.showClubId, row.id, "Needs correction", "Please confirm the rabbit's variety.");
+    }
+    db.sampleHostEntriesVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
+    addHostEntryExamples(db);
     if (!db.sampleHostPresidentVersion) {
       for (const [clubName, name, email] of [
         ["Great Lakes Rabbit & Cavy Club", "Alex Hart", "glrcc.president@example.com"],

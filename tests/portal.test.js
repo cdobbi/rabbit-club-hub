@@ -226,6 +226,24 @@ test("host show history displays five past example summaries and prioritizes rec
   assert.match(html, /Oct 17, 2026<\/td><td class="num">2<\/td><td class="num">1<\/td><td class="num">1<\/td><td>MRBC: Not received/);
 });
 
+test("Great Lakes exhibitor entries provide searchable demo rows", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  const html = App.views.showentries().html;
+  assert.match(html, /Ellis Hartwell/);
+  assert.match(html, /Tess Calder/);
+  assert.match(html, /Nora Quill/);
+  assert.match(html, /App\.filterRows\('#host-entry-rows',this\.value\)/);
+  const rows = ["Ellis Hartwell GL-DEMO-1 Pending review", "Tess Calder GL-DEMO-2 Reviewed", "Nora Quill GL-DEMO-3 Needs correction"].map((search) => ({ dataset: { search }, textContent: search + " Needs correction Reviewed", style: {} }));
+  App.$$ = (selector) => selector === "#host-entry-rows > tr" ? rows : [];
+  App.filterRows("#host-entry-rows", "tess");
+  assert.deepEqual(rows.map((row) => row.style.display), ["none", "", "none"]);
+  App.filterRows("#host-entry-rows", "GL-DEMO-3");
+  assert.deepEqual(rows.map((row) => row.style.display), ["none", "none", ""]);
+  App.filterRows("#host-entry-rows", "needs correction");
+  assert.deepEqual(rows.map((row) => row.style.display), ["none", "none", ""]);
+});
+
 test("member pages do not show other households, and club reviews never include another club's applicant", () => {
   const App = browser(), db = App.db, c = db.showClubs[0];
   const host = B.submitMembership(db, { ...application(db, c.id), email: "host-only@example.com" }, B.TODAY);

@@ -81,7 +81,7 @@
 ${list.map((h) => `<tr class="click" data-go="m/${h.id}"><td><b>${esc(h.name)}</b><br><small style="color:var(--muted)">${esc(h.email)}</small></td><td>${h.people.map((p) => esc(p.name)).join(", ")}</td><td>${esc(h.plan)}</td><td>${esc(h.state)}</td><td>${h.expires ? App.fmt(h.expires) : "Lifetime"}</td><td>${App.statusChip(App.status(h))}</td></tr>`).join("") || `<tr><td colspan="6" class="sub">Nobody here.</td></tr>`}
 </tbody></table></div>`, { title: "Members" });
   };
-  App.filterRows = (sel, v) => App.$$(sel + " tr").forEach((r) => (r.style.display = r.textContent.toLowerCase().includes(v.toLowerCase()) ? "" : "none"));
+  App.filterRows = (sel, v) => App.$$(sel + " > tr").forEach((r) => (r.style.display = (r.dataset.search ?? r.textContent).toLowerCase().includes(v.toLowerCase()) ? "" : "none"));
 
   V.m = (id) => {
     const h = App.household(id);

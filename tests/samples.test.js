@@ -37,7 +37,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
 test("populated sample seed validates and keeps fictional breeders out of actual-public records", () => {
   const db = samples.buildSampleSeed();
   assert.ok(db.applications.length >= 2);
-  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).filter((e) => !e.id.startsWith("CATD")).length);
+  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).filter((e) => !e.id.startsWith("CATD")).length + 3);
   assert.equal(db.breeders.length, 0);
   assert.ok(samples.SAMPLE_BREEDERS.length >= 3);
   assert.ok(samples.SAMPLE_BREEDERS.every((r) => r.email.endsWith("@example.com")));
@@ -73,6 +73,22 @@ test("existing samples gain host history summaries without replacing saved examp
   samples.populateClubSamples(db);
   assert.equal(db.hostHistoryExamples.length, 10);
   assert.equal(db.hostHistoryExamples[0].rabbits, 91);
+  assert.doesNotThrow(() => B.validateDatabase(db));
+});
+
+test("sample Great Lakes entries are added once without replacing existing registrations", () => {
+  const db = B.buildSeed();
+  db.portalSampleVersion = 3;
+  samples.populateClubSamples(db);
+  const event = db.showCatalog.find((e) => e.id === "CATD1");
+  const rows = db.registrations.filter((r) => r.catalogId === event.id);
+  assert.equal(rows.length, 3);
+  assert.equal(new Set(rows.map((r) => r.exhibitorId)).size, 3);
+  assert.deepEqual(rows.map((r) => r.status), ["Pending review", "Reviewed (demo)", "Needs correction"]);
+  B.reviewRegistration(db, event.showClubId, rows[0].id, "Reviewed (demo)", "Checked.");
+  samples.populateClubSamples(db);
+  assert.equal(db.registrations.filter((r) => r.catalogId === event.id).length, 3);
+  assert.equal(rows[0].reviewNote, "Checked.");
   assert.doesNotThrow(() => B.validateDatabase(db));
 });
 
