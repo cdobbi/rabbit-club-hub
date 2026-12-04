@@ -7,9 +7,14 @@
 <meta name="author" content="HopNcode and Warren Ledger">
 <title>Breed Club Hub</title>
 <link rel="icon" type="image/png" href="assets/rabbitclubhub-logo.png?v=blue-1">
-<link rel="stylesheet" href="css/styles.css?v=email-links-1">
+<link rel="stylesheet" href="css/styles.css?v=bunnies-1">
 </head>
 <body>
+<div id="app-error" class="app-error" role="alert" hidden>
+  <strong>🐇 The bunnies got into the server!</strong> We're sorting it out.
+  <span id="app-error-detail"></span>
+  <button type="button" aria-label="Dismiss error" onclick="document.getElementById('app-error').hidden=true">×</button>
+</div>
 <div id="storage-problem" class="err" role="alert" hidden>Keep this page open to preserve unsaved edits.
   <button class="btn sm ghost" data-act="downloadUnsaved">Download unsaved data</button>
   <button class="btn sm ghost" data-act="retryDataSave">Retry / reload data service</button></div>
@@ -58,15 +63,15 @@
 <script src="js/data.js?v=published-examples-1"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
 <script src="js/samples.js?v=published-examples-1"></script>
-<script src="js/core.js?v=breed-host-filter-1"></script>
+<script src="js/core.js?v=bunnies-1"></script>
 <script src="js/email.js"></script>
 <script src="js/admin.js?v=handoff-wording-1"></script>
 <script src="js/records.js?v=manual-handoff-1"></script>
 <script src="js/public.js?v=manual-handoff-1"></script>
-<script src="js/workspaces.js?v=report-upload-2"></script>
+<script src="js/workspaces.js?v=bunnies-1"></script>
 <script src="js/entries.js?v=host-login-1"></script>
 <script src="js/portal.js?v=manual-handoff-1"></script>
-<script src="js/storage.js?v=manual-handoff-1"></script>
+<script src="js/storage.js?v=bunnies-1"></script>
 <script>App.start();</script>
 </body>
 </html>

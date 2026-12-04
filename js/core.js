@@ -122,6 +122,17 @@
     clearTimeout(t._h);
     t._h = setTimeout(() => (t.style.display = "none"), 2600);
   };
+  App.reportError = (error) => {
+    console.error("Application error:", error);
+    const banner = App.$("#app-error"), detail = App.$("#app-error-detail");
+    const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+    detail.textContent = message ? ` ${message}` : " Please try again.";
+    banner.hidden = false;
+  };
+  window.addEventListener("error", (event) => {
+    App.reportError(event.error || (event.target !== window ? "A required resource could not be loaded." : event.message));
+  }, true);
+  window.addEventListener("unhandledrejection", (event) => App.reportError(event.reason));
   App.go = (route) => { if (location.hash === "#" + route) App.render(); else location.hash = route; };
 
   App.download = (filename, text, type) => {

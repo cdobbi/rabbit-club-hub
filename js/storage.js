@@ -12,6 +12,7 @@
   const fail = (error) => {
     blocked = true;
     status("NOT SAVED: " + error.message, true);
+    App.reportError(error);
     App.toast("Data is not saved to the file. See the save error at the top.");
   };
   async function drain() {

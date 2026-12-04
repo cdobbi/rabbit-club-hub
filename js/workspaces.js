@@ -55,7 +55,7 @@ ${events.flatMap((e) => {
       });
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
 </tbody></table></div>
-<dialog id="report-upload-dialog" aria-labelledby="report-upload-title" onclose="App.ui.reportUpload=null"></dialog>
+<dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.ui.reportUpload=null"></dialog>
 <div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
@@ -71,7 +71,8 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
-<button id="report-upload-send" type="button" class="btn" data-act="handoffReport" disabled>Send to ${esc(db().club.abbr)}</button>` : ""}
+<button id="report-upload-send" type="button" class="btn" data-act="handoffReport" disabled>Send to ${esc(db().club.abbr)}</button>
+<span id="report-transfer" role="status" aria-live="polite" hidden>Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
 <button type="button" class="btn ghost" data-act="closeReportUpload">Close</button>`;
@@ -120,6 +121,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
   };
   App.actions.handoffReport = async () => {
     const upload = App.ui.reportUpload, c = currentClub();
+    if (upload?.sending) return;
     if (!upload?.ready || !upload.file) return App.toast("Load a report before sending.");
     const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
     let delivery;
@@ -130,17 +132,29 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
       return;
     }
     const eventId = upload.eventId;
-    App.ui.reportUpload = null;
+    upload.sending = true;
     states[eventId] = "saving";
-    App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
-    App.render();
-    await App.flushData();
+    const dialog = App.$("#report-upload-dialog");
+    dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = true; });
+    App.$("#report-upload-send").hidden = true;
+    App.$("#report-transfer").hidden = false;
+    try {
+      App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
+      await Promise.all([App.flushData(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    } catch (error) {
+      states[eventId] = "save-error";
+      App.reportError(error);
+      if (App.ui.reportUpload === upload) App.ui.reportUpload = null;
+      if (location.hash.split("/")[0] === "#showadmin") App.render();
+      return;
+    }
     if (App.dataSaveFailed()) {
       states[eventId] = "save-error";
     } else {
       delete states[eventId];
       App.toast("Handoff recorded.");
     }
+    if (App.ui.reportUpload === upload) App.ui.reportUpload = null;
     if (location.hash.split("/")[0] === "#showadmin") App.render();
   };
 
