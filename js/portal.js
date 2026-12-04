@@ -205,18 +205,25 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
     const title = kind === "judges" ? "Judges" : "Officers & directors";
     const edit = App.ui.hostContact?.clubId === c.id && App.ui.hostContact.kind === kind ? c[kind].find((r) => r.id === App.ui.hostContact.id) : null;
     const contact = edit || { name: "", email: "", phone: "", bio: "" };
-    const judgeCounts = kind === "judges" ? c.judges.map((judge) => ({ judge, count: c.judgingHistory.filter((r) => r.judgeId === judge.id).length })) : [];
-    const judgeMax = Math.max(1, ...judgeCounts.map((r) => r.count));
-    const judgeChart = kind === "judges" ? `<section class="judge-chart"><h2>Judging assignments</h2>${judgeCounts.map(({ judge, count }) => `<div class="judge-chart-row"><span>${esc(judge.name)}</span><div class="judge-chart-track"><div class="judge-chart-bar" style="width:${Math.round(count / judgeMax * 100)}%"></div></div><b>${count}</b></div>`).join("")}<button class="btn ghost sm" type="button" data-act="openJudgeEmail">Email all judges</button></section>` : "";
     return view("show", "hostcontacts", title, `<h1>${title}</h1><p class="demo-instruction">Contacts are private to this host-club workspace.</p><div class="tabs">${link("hostcontacts/judges", "Judges")}${link("hostcontacts/officers", "Officers &amp; directors")}${link("judgehistory", "Judging dates")}</div>
-<details class="card" ${edit ? "open" : ""}><summary>${edit ? "Edit contact" : "Add contact"}</summary><form data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">${edit ? "Save contact" : "Add contact"}</button></form></details>
-${judgeChart}
+<details class="card" ${edit ? "open" : ""}><summary>${edit ? "Edit contact" : "Add contact"}</summary><form data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone (optional, 10 digits)", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">${edit ? "Save contact" : "Add contact"}</button></form></details>
+${kind === "judges" ? '<p><button class="btn ghost sm" type="button" data-act="openJudgeEmail">Email all judges</button></p>' : ""}
 ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / role", kind === "judges" ? "Last judged here" : "Edit"], c[kind].map((r) => {
       const last = c.judgingHistory.filter((h) => h.judgeId === r.id && h.date <= App.today()).map((h) => h.date).sort().pop();
-      return `<tr><td>${esc(r.name)}<br><a data-act="editHostContact" data-kind="${kind}" data-id="${esc(r.id)}">Edit</a></td><td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(r.phone || "-")}</td><td>${esc(r.bio)}</td><td>${kind === "judges" ? last ? App.fmt(last) : "Not recorded" : "-"}</td></tr>`;
+      return `<tr><td>${esc(r.name)}<br><a data-act="editHostContact" data-kind="${kind}" data-id="${esc(r.id)}">Edit</a></td><td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a>${kind === "judges" ? `<br><small>${r.demoEmailVerified ? "Demo verification complete; email not actually verified" : "Email not verified"}</small>${r.demoEmailVerified ? "" : `<br><button class="btn sm ghost" type="button" data-act="simulateJudgeVerification" data-id="${esc(r.id)}">Simulate email verification</button>`}` : ""}</td><td>${esc(r.phone || "-")}</td><td>${esc(r.bio)}</td><td>${kind === "judges" ? last ? App.fmt(last) : "Not recorded" : "-"}</td></tr>`;
     }).join("") || empty(5, "No contacts entered yet."))}`);
   };
   App.actions.editHostContact = (el) => { App.ui.hostContact = { clubId: host().id, kind: el.dataset.kind, id: el.dataset.id }; App.render(); };
+  App.actions.simulateJudgeVerification = (el) => {
+    const judge = host()?.judges.find((j) => j.id === el.dataset.id);
+    if (!judge) return App.toast("Judge not found for this host club.");
+    try { B.contactEmail(judge.email); }
+    catch (error) { return App.toast(error.message); }
+    judge.demoEmailVerified = true;
+    App.audit("Judge email verification simulated", `${host().id} · ${judge.id} · no email sent`);
+    App.toast("Demo verification complete. No email was sent or actually verified.");
+    App.render();
+  };
   App.actions.saveHostContact = (form) => {
     try {
       const row = B.saveHostContact(db(), host().id, form.dataset.kind, Object.fromEntries(new FormData(form)), form.dataset.id || undefined);

@@ -47,6 +47,14 @@
       let name = choice === "self" ? App.household(ME).people[0].name : form.elements.name.value.trim();
       const existing = choice === "other" && kind === "join" ? form.elements.existing.value : "";
       const lookup = memberLookup(form);
+      if (choice === "other") {
+        try {
+          B.personName(name);
+          if (kind === "join") { B.contactEmail(lookup.email, true); B.contactPhone(lookup.phone, true); }
+        } catch (error) {
+          const el = App.$("#recipient-error"); el.textContent = error.message; el.hidden = false; return;
+        }
+      }
       const membershipMatches = choice === "other" && kind === "join" ? B.findMembershipMatches(db(), draft.clubKey, lookup) : [];
       const error = !name ? "Enter the person's name." : choice === "other" && kind === "join" && !existing && membershipMatches.length !== 1 ? "Choose whether this person is already a member." : choice === "other" && kind === "join" && membershipMatches.length !== 1 && name.trim().split(/\s+/).length < 2 ? "Enter a full name, or add matching details to identify one person." : "";
       if (error) { const el = App.$("#recipient-error"); el.textContent = error; el.hidden = false; return; }
@@ -265,7 +273,8 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const r = App.ui.rq, d = App.db;
     const shows = r.shows.filter((s) => s.name.trim() && s.arba.trim());
     if (!r.club || !shows.length) return App.toast("Choose a show and list at least one sanction with its ARBA #");
-    if (!r.name.trim() || !/^\S+@\S+\.\S+$/.test(r.email)) return App.toast("Enter your name and a valid email");
+    try { B.personName(r.name); B.contactEmail(r.email); }
+    catch (error) { return App.toast(error.message); }
     if (!r.beneficiary?.trim() || r.beneficiary.trim().length > 200) return App.toast("Enter who the sanction payment is for (up to 200 characters).");
     const taken = shows.find((s) => d.sanctions.some((x) => x.arba === s.arba) || d.events.some((e) => e.status === "requested" && e.shows.some((y) => y.arba === s.arba)));
     if (taken) return App.toast(`${taken.arba} is already sanctioned or requested`);
@@ -289,6 +298,12 @@ ${r.shows.map((s, i) => `<div class="srow"><input placeholder="e.g. Open A" valu
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
     const email = workspace === "show" ? hostDemoAccounts[0].email : App.sampleMode ? sampleEmail : "demo@example.com";
+    const pending = App.ui.signinVerification;
+    if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
+<h1>Verify email</h1><p>Demo verification for ${esc(pending.email)}.</p>
+<p>No email was sent. This simulation does not verify ownership or secure the account.</p>
+<button class="btn block" type="button" data-act="completeDemoSignIn">Complete simulated verification</button>
+<button class="btn ghost" type="button" data-act="cancelDemoSignIn">Change email</button></div>` };
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
 ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul><p>Mock sign-in only; data is not secured or private.</p>` : ""}
@@ -301,20 +316,39 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
     const workspace = form.dataset.workspace;
+    let email;
+    try { email = B.contactEmail(App.$("#signin-email").value).toLowerCase(); }
+    catch (error) { return App.toast(error.message); }
+    let clubId;
     if (workspace === "show") {
-      const email = App.$("#signin-email").value.trim().toLowerCase();
       const account = hostDemoAccounts.find((item) => item.email === email);
       const club = account && db().showClubs.find((item) => item.name === account.club);
       if (!club) {
         App.toast(account ? "This demo club is not available in the current data." : "Use one of the listed host-club demo email addresses.");
         return;
       }
-      App.ui.showClubId = club.id;
+      clubId = club.id;
+    }
+    App.ui.signinVerification = { workspace, email, clubId };
+    App.render();
+  };
+  App.actions.cancelDemoSignIn = () => {
+    delete App.ui.signinVerification;
+    App.render();
+  };
+  App.actions.completeDemoSignIn = () => {
+    const pendingVerification = App.ui.signinVerification;
+    if (!pendingVerification) return App.toast("Start sign-in before completing demo verification.");
+    const { workspace, clubId } = pendingVerification;
+    if (workspace === "show") {
+      if (!db().showClubs.some((club) => club.id === clubId)) return App.toast("This demo club is no longer available.");
+      App.ui.showClubId = clubId;
       delete App.ui.hostBreedClubId;
       App.ui.publish = null;
       App.ui.hostContact = null;
       delete App.ui.steps["publish-steps"];
     }
+    delete App.ui.signinVerification;
     App.demoSessions[workspace] = true;
     const pending = App.ui.signinNext;
     App.ui.signinNext = null;

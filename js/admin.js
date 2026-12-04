@@ -191,7 +191,11 @@ ${App.stepClose(true)}
     const nm = App.ui.nm, d = App.db;
     const people = nm.people.filter((p) => p[0].trim());
     if (!people.length) { nm.err = "Add at least one person's name."; return App.render(); }
-    if (!/^\S+@\S+\.\S+$/.test(nm.email)) { nm.err = "Enter a valid email address."; return App.render(); }
+    try {
+      people.forEach((p) => B.personName(p[0]));
+      B.contactEmail(nm.email);
+      B.contactPhone(nm.phone, true);
+    } catch (error) { nm.err = error.message; return App.render(); }
     const err = B.membershipPeopleError(nm.plan, people.map(([name, division]) => ({ name, division })));
     if (err) { nm.err = err; return App.render(); }
     try {
@@ -500,7 +504,9 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
     m.shows = m.shows.filter((s) => s.name.trim() || s.arba.trim());
     if (!m.club.trim()) errors.push("Enter the host club putting on the show.");
     if (!m.date) errors.push("Enter the show date.");
-    if (!m.secretary.trim()) errors.push("Enter the show secretary's name.");
+    try { B.personName(m.secretary); } catch (error) { errors.push(error.message); }
+    try { B.personName(m.requestedBy, true); } catch (error) { errors.push(error.message); }
+    try { B.contactEmail(m.secEmail, true); B.contactEmail(m.requesterEmail, true); } catch (error) { errors.push(error.message); }
     if (!m.shows.length) errors.push("Add at least one sanction.");
     const existing = new Set(d.sanctions.map((s) => s.number));
     const seen = new Set();

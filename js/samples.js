@@ -62,14 +62,14 @@
     if (db.sampleHostJudgesVersion === 1) return;
     for (const [clubName, judges, history] of [
       ["Great Lakes Rabbit & Cavy Club",
-        [["Taylor Whitfield", "judge@example.com", "555-0120", "Full-arch breed experience; enjoys teaching new exhibitors."],
-         ["Renee Alvarado", "renee.alvarado@example.com", "555-0122", "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds."],
-         ["Marcus Tolliver", "marcus.tolliver@example.com", "555-0123", "Longtime breeder and judge; mentors youth exhibitors."]],
+        [["Taylor Whitfield", "judge@example.com", "202-555-0120", "Full-arch breed experience; enjoys teaching new exhibitors."],
+         ["Renee Alvarado", "renee.alvarado@example.com", "202-555-0122", "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds."],
+         ["Marcus Tolliver", "marcus.tolliver@example.com", "202-555-0123", "Longtime breeder and judge; mentors youth exhibitors."]],
         [["2026-09-19", "Late Summer Show", 1], ["2026-06-13", "Spring Classic", 2], ["2026-03-14", "Spring Classic", 0]]],
       ["Golden Bear Rabbit Fanciers",
-        [["Dana Mercer", "dana.mercer@example.com", "555-0140", "ARBA-licensed judge for fancy and commercial breeds."],
-         ["Samuel Ortiz", "samuel.ortiz@example.com", "555-0141", "Experienced rabbit breeder and youth show judge."],
-         ["Leah Kim", "leah.kim@example.com", "555-0142", "All-breed judge with specialty show experience."]],
+        [["Dana Mercer", "dana.mercer@example.com", "202-555-0140", "ARBA-licensed judge for fancy and commercial breeds."],
+         ["Samuel Ortiz", "samuel.ortiz@example.com", "202-555-0141", "Experienced rabbit breeder and youth show judge."],
+         ["Leah Kim", "leah.kim@example.com", "202-555-0142", "All-breed judge with specialty show experience."]],
         [["2026-10-03", "Fall Show", 0], ["2026-08-22", "Summer Show", 1], ["2026-05-16", "Spring Show", 2]]],
     ]) {
       const club = db.showClubs.find((c) => c.name === clubName);
@@ -112,22 +112,22 @@
     if (sampleClub && sampleClub.members.length < 6) {
       for (const [name, role, expires] of [["Hannah Brooks", "Member", "2027-06-30"], ["Dale Whitaker", "Member", "2027-06-30"], ["Priya Nair", "Youth", "2027-06-30"],
         ["Eli Thornton", "Member", "2026-10-31"], ["Marcy Lowell", "Member", "2027-06-30"], ["Owen Pratt", "Family", "2027-06-30"]]) {
-        sampleClub.members.push({ id: `${sampleClub.id}-${sampleClub.members.length + 1}`, name, email: name.toLowerCase().replace(/ /g, ".") + "@example.com", phone: "555-0130", role, expires });
+        sampleClub.members.push({ id: `${sampleClub.id}-${sampleClub.members.length + 1}`, name, email: name.toLowerCase().replace(/ /g, ".") + "@example.com", phone: "202-555-0130", role, expires });
       }
     }
     const c = db.showClubs.find((r) => r.id === db.showCatalog[0].showClubId);
     if (c && !c.judges.length) {
-      const judge = B.saveHostContact(db, c.id, "judges", { name: "Taylor Whitfield", email: "judge@example.com", phone: "555-0120", bio: "Full-arch breed experience; enjoys teaching new exhibitors." });
+      const judge = B.saveHostContact(db, c.id, "judges", { name: "Taylor Whitfield", email: "judge@example.com", phone: "202-555-0120", bio: "Full-arch breed experience; enjoys teaching new exhibitors." });
       B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-03-14", show: "Spring Classic" });
       B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2025-11-08", show: "Fall Show" });
       B.addJudgingDate(db, c.id, { judgeId: judge.id, date: "2026-12-12", show: "Winter Show" });
-      const second = B.saveHostContact(db, c.id, "judges", { name: "Renee Alvarado", email: "renee.alvarado@example.com", phone: "555-0122", bio: "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds." });
+      const second = B.saveHostContact(db, c.id, "judges", { name: "Renee Alvarado", email: "renee.alvarado@example.com", phone: "202-555-0122", bio: "ARBA-licensed all-breed judge; specializes in commercial and fancy breeds." });
       B.addJudgingDate(db, c.id, { judgeId: second.id, date: "2026-09-19", show: "Late Summer Show" });
       B.addJudgingDate(db, c.id, { judgeId: second.id, date: "2025-12-06", show: "Winter Show" });
-      const third = B.saveHostContact(db, c.id, "judges", { name: "Marcus Tolliver", email: "marcus.tolliver@example.com", phone: "555-0123", bio: "Longtime breeder and judge; mentors youth exhibitors." });
+      const third = B.saveHostContact(db, c.id, "judges", { name: "Marcus Tolliver", email: "marcus.tolliver@example.com", phone: "202-555-0123", bio: "Longtime breeder and judge; mentors youth exhibitors." });
       B.addJudgingDate(db, c.id, { judgeId: third.id, date: "2026-06-13", show: "Spring Classic" });
       for (const [name, role] of [["Morgan Hale", "President"], ["Casey Lindgren", "Vice President"], ["Riley Chen", "Director"]]) {
-        B.saveHostContact(db, c.id, "officers", { name, email: role.toLowerCase().replace(/ /g, "") + "@example.com", phone: "555-0121", bio: role });
+        B.saveHostContact(db, c.id, "officers", { name, email: role.toLowerCase().replace(/ /g, "") + "@example.com", phone: "202-555-0121", bio: role });
       }
     }
     const examples = [
@@ -194,7 +194,7 @@
       email: h.email, phone: h.phone, address: h.address, state: h.state, country: "USA", rabbitry: "Morgan Rabbitry",
     });
     if (name === "addmember" && !App.ui.nm.people[0][0]) Object.assign(App.ui.nm, {
-      people: [["Casey Morgan", "Adult"]], email: "casey@example.com", phone: "555-0100", address: "100 Maple Lane", state: "UT", ref: "CHK-1004",
+      people: [["Casey Morgan", "Adult"]], email: "casey@example.com", phone: "202-555-0100", address: "100 Maple Lane", state: "UT", ref: "CHK-1004",
     });
     if (name === "showpublish" && !App.ui.publish.city) Object.assign(App.ui.publish, {
       date: "2027-02-20", city: "Logan", state: "WY", shows: [{ name: "Open A", type: "Open", arba: "YOA9001" }, { name: "Youth A", type: "Youth", arba: "YYA9002" }],
