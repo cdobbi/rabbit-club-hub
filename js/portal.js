@@ -191,7 +191,7 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
   V.showmembers = () => {
     const c = host();
     if (!c) return view("show", "showmembers", "Members", "<h1>No host clubs on file</h1>");
-    return view("show", "showmembers", "Host club memberships", `<h1>${esc(c.name)} members</h1><p class="sub"><a href="#join/${esc(c.id)}" data-go="join/${esc(c.id)}">Join link to share</a></p><p class="demo-instruction">Only memberships to this host club. Breed-club rosters and dues are not shown. Members apply through this club's own join page.</p>${hostPicker()}<p>${link("showapplications", `Review applications (${B.clubApplications(db(), c.id).filter((a) => a.status === "Pending review").length} pending)`)} · ${link("hostsettings", "Membership dues / voting link")}</p>${search("host-members", "Search this club's members")}${sheet(["Member", "Email", "Phone", "Division / role", "Good through", "Status"], c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.phone || "-")}</td><td>${esc(m.division || m.role)}</td><td>${App.fmt(m.expires)}</td><td>${m.expires < App.today() ? "Expired" : "Current"}</td></tr>`).join("") || empty(6, "No members for this club."), "host-members")}`);
+    return view("show", "showmembers", "Host club memberships", `<div class="row"><h1>Members</h1><button class="btn ghost" type="button" data-act="openMembershipReminder" data-scope="host">Email renewal reminder</button></div><p class="sub"><a href="#join/${esc(c.id)}" data-go="join/${esc(c.id)}">Join link to share</a></p><p class="demo-instruction">Only memberships to this host club. Breed-club rosters and dues are not shown. Members apply through this club's own join page.</p><p>${link("showapplications", `Review applications (${B.clubApplications(db(), c.id).filter((a) => a.status === "Pending review").length} pending)`)} · ${link("hostsettings", "Membership dues / voting link")}</p>${search("host-members", "Search this club's members")}${sheet(["Member", "Email", "Phone", "Division / role", "Good through", "Status"], c.members.map((m) => `<tr><td>${esc(m.name)}</td><td><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></td><td>${esc(m.phone || "-")}</td><td>${esc(m.division || m.role)}</td><td>${App.fmt(m.expires)}</td><td>${m.expires < App.today() ? "Expired" : "Current"}</td></tr>`).join("") || empty(6, "No members for this club."), "host-members")}`);
   };
   V.hostcontacts = (kind = "judges") => {
     const c = host();
@@ -200,12 +200,12 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
     const title = kind === "judges" ? "Judges" : "Officers & directors";
     const edit = App.ui.hostContact?.clubId === c.id && App.ui.hostContact.kind === kind ? c[kind].find((r) => r.id === App.ui.hostContact.id) : null;
     const contact = edit || { name: "", email: "", phone: "", bio: "" };
-    return view("show", "hostcontacts", title, `<h1>${title}</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Contacts are private to this host-club workspace.</p>${hostPicker()}<div class="tabs">${link("hostcontacts/judges", "Judges")}${link("hostcontacts/officers", "Officers &amp; directors")}${link("judgehistory", "Judging dates")}</div>
+    return view("show", "hostcontacts", title, `<h1>${title}</h1><p class="demo-instruction">Contacts are private to this host-club workspace.</p><div class="tabs">${link("hostcontacts/judges", "Judges")}${link("hostcontacts/officers", "Officers &amp; directors")}${link("judgehistory", "Judging dates")}</div>
+<details class="card" ${edit ? "open" : ""}><summary>${edit ? "Edit contact" : "Add contact"}</summary><form data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">${edit ? "Save contact" : "Add contact"}</button></form></details>
 ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / role", kind === "judges" ? "Last judged here" : "Edit"], c[kind].map((r) => {
       const last = c.judgingHistory.filter((h) => h.judgeId === r.id && h.date <= App.today()).map((h) => h.date).sort().pop();
       return `<tr><td>${esc(r.name)}<br><a data-act="editHostContact" data-kind="${kind}" data-id="${esc(r.id)}">Edit</a></td><td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td><td>${esc(r.phone || "-")}</td><td>${esc(r.bio)}</td><td>${kind === "judges" ? last ? App.fmt(last) : "Not recorded" : "-"}</td></tr>`;
-    }).join("") || empty(5, "No contacts entered yet."))}
-<h2 class="section-title">${edit ? "Edit contact" : "Add contact"}</h2><form class="card" data-kind="${kind}" data-id="${esc(edit?.id || "")}" onsubmit="event.preventDefault();App.actions.saveHostContact(this)"><div class="grid g3">${[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([name, label, type]) => `<label>${label}<input name="${name}" type="${type}" maxlength="200" ${name !== "phone" ? "required" : ""} value="${esc(contact[name])}"></label>`).join("")}</div><label>${kind === "judges" ? "Short biography" : "Office / director role"}<textarea name="bio" maxlength="1000" rows="2">${esc(contact.bio)}</textarea></label><button class="btn sm" type="submit">Save contact</button></form>`);
+    }).join("") || empty(5, "No contacts entered yet."))}`);
   };
   App.actions.editHostContact = (el) => { App.ui.hostContact = { clubId: host().id, kind: el.dataset.kind, id: el.dataset.id }; App.render(); };
   App.actions.saveHostContact = (form) => {
@@ -252,7 +252,25 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
     const examples = App.sampleMode ? (db().hostHistoryExamples || []).filter((r) => r.club === c.name) : [];
     let dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date)), ...examples.map((r) => r.date)])].sort().reverse();
     if (examples.length) dates = dates.filter((date) => date <= App.today()).slice(0, 5);
-    return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.${examples.length ? " Historical example totals are shown where no registrations are recorded." : ""}</p>${hostPicker()}
+    const rows = dates.map((date) => {
+      const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
+      const registrations = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId));
+      const entries = registrations.filter((r) => r.status !== "Withdrawn");
+      const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
+      const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
+      const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => `${esc(b.abbr)}: ${e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received"}`));
+      const example = examples.find((r) => r.date === date);
+      return {
+        date,
+        rabbits: example && !registrations.length ? example.rabbits : ids.size ? rabbits.size : 0,
+        exhibitors: example && !registrations.length ? example.exhibitors : ids.size ? exhibitors.size : 0,
+        registrations: example && !registrations.length ? example.registrations : ids.size ? entries.length : 0,
+      };
+    });
+    const max = (key) => Math.max(1, ...rows.map((r) => r[key]));
+    const chart = (title, key, color) => `<section class="history-chart"><h2>${title}</h2>${rows.map((r) => `<div class="history-chart-row"><span>${App.fmt(r.date)}</span><div class="history-chart-track"><div class="history-chart-bar" style="width:${Math.round(r[key] / max(key) * 100)}%;background:${color}"></div></div><b>${r[key]}</b></div>`).join("")}</section>`;
+    return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.${examples.length ? " Historical example totals are shown where no registrations are recorded." : ""}</p>
+<div class="history-charts">${chart("Rabbits registered", "rabbits", "var(--brand)")}${chart("Exhibitors registered", "exhibitors", "#7a5a35")}${chart("Registrations", "registrations", "#66758a")}</div>
 ${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {
       const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
       const registrations = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId));

@@ -40,11 +40,29 @@
     const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
     const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
-    return showView("showadmin", `<h1>${esc(c.name)}</h1>
+    const cutoff = App.addYears(App.today(), -1);
+    const sort = App.ui.showSort || "date";
+    const direction = App.ui.showSortDirection === "asc" ? 1 : -1;
+    const sortEvent = (a, b) => {
+      let av, bv;
+      if (sort === "location") { av = `${a.city}, ${a.state}`; bv = `${b.city}, ${b.state}`; }
+      else if (sort === "shows") { av = a.shows.map((s) => s.name).join(", "); bv = b.shows.map((s) => s.name).join(", "); }
+      else if (sort === "entries") { av = db().registrations.filter((r) => r.catalogId === a.id && r.status !== "Withdrawn").length; bv = db().registrations.filter((r) => r.catalogId === b.id && r.status !== "Withdrawn").length; }
+      else { av = a.date; bv = b.date; }
+      if (typeof av === "number") return (av - bv) * direction;
+      return av.localeCompare(bv) * direction;
+    };
+    const recent = published.filter((e) => e.date >= cutoff).sort(sortEvent);
+    const history = published.filter((e) => e.date < cutoff).sort(sortEvent);
+    const eventRows = (events) => events.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${db().registrations.filter((r) => r.catalogId === e.id && r.status !== "Withdrawn").length}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("");
+    const sortToolbar = `<div class="toolbar"><label for="show-sort">Sort by</label><select id="show-sort" onchange="App.ui.showSort=this.value;App.render()">${[["date", "Date"], ["location", "Location"], ["shows", "Shows"], ["entries", "Entries"]].map(([value, label]) => `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}</select><button type="button" class="btn ghost sm" onclick="App.ui.showSortDirection=App.ui.showSortDirection==='asc'?'desc':'asc';App.render()">Direction: ${App.ui.showSortDirection === "asc" ? "Ascending" : "Descending"}</button></div>`;
+    return showView("showadmin", `
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
-<div class="row section-heading"><h2>Published shows available to members</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
-<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>
+<div class="row section-heading"><h2>Shows &amp; Entries</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
+${sortToolbar}
+<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Entries</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${eventRows(recent) || '<tr><td colspan="6">No shows published for the last year.</td></tr>'}</tbody></table></div>
+<details class="card" style="margin-top:12px"><summary><strong>Show history</strong></summary>${sortToolbar}<div class="card scroll sheet" style="margin-top:8px"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Entries</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${eventRows(history) || '<tr><td colspan="6">No older show history.</td></tr>'}</tbody></table></div></details>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 <div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
 ${breed ? `<p>${[["Secretary", breed.secretary], ["President", breed.president]].map(([role, contact]) => `${role}: ${esc(contact?.name || "Not available")} · ${contact?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : "Email not available"}`).join("<br>")}</p>` : ""}

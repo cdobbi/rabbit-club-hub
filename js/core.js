@@ -299,6 +299,51 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
   });
 
   App.actions = {
+    openMembershipReminder(el) {
+      const scope = el.dataset.scope;
+      const host = scope === "host" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
+      const members = scope === "host"
+        ? host.members.map((m) => ({ id: m.id, name: m.name, email: m.email, expires: m.expires }))
+        : App.db.households.filter((h) => h.active).map((h) => ({ id: h.id, name: h.name, email: h.email, expires: h.expires }));
+      const clubName = scope === "host" ? host.name : App.db.club.name;
+      const due = members.filter((m) => m.expires && (m.expires <= App.today() || App.days(App.today(), m.expires) <= 60));
+      App.ui.membershipEmail = { scope, clubName, members, due };
+      const select = App.$("#membership-email-member");
+      select.innerHTML = due.map((m) => `<option value="${App.esc(m.id)}">${App.esc(m.name)} — ${App.esc(m.email)}</option>`).join("");
+      App.$("#membership-email-subject").value = `${clubName} membership renewal reminder`;
+      App.$("#membership-email-body").value = `Hello,\n\nThis is a reminder that your ${clubName} membership dues may be due for renewal. Please renew or contact the club secretary for current payment and renewal instructions.\n\nThank you,\n${clubName}`;
+      App.$("#membership-email-dialog").showModal();
+    },
+    closeMembershipEmail() {
+      App.$("#membership-email-dialog").close();
+    },
+    sendAllMembershipReminders() {
+      const state = App.ui.membershipEmail;
+      if (!state?.due.length) return App.toast("No due members are on file.");
+      const form = App.$("#membership-email-form");
+      const subject = form.elements.subject.value.trim();
+      const body = form.elements.body.value.trim();
+      const recipient = state.due.map((m) => m.email).filter((email) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)).join(",");
+      if (!recipient) return App.toast("No valid member email addresses are on file.");
+      const anchor = document.createElement("a");
+      anchor.href = `mailto:${recipient}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    },
+    sendMembershipReminder(form) {
+      const state = App.ui.membershipEmail;
+      if (!state) return;
+      const member = state.due.find((m) => m.id === form.elements.member.value);
+      if (!member || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(member.email)) return App.toast("Choose a member with a valid email address.");
+      const subject = form.elements.subject.value.trim();
+      const body = form.elements.body.value.trim();
+      const anchor = document.createElement("a");
+      anchor.href = `mailto:${member.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    },
     showHelp() {
       if (!App.ui.help) return;
       App.$("#help-title").innerHTML = App.ui.help.title;

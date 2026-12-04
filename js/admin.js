@@ -74,7 +74,7 @@
     }).sort((a, b) => a.name.localeCompare(b.name));
     const tabs = [["all", "All"], ["current", "Current"], ["soon", "Renewing soon"], ["expired", "Expired"]];
     return admin("members", `
-<div class="row"><div><h1>Members</h1><p class="sub">One row per membership. Families and partnerships are a single membership.</p></div><a class="btn" data-go="addmember">+ Add member</a></div>
+<div class="row"><div><h1>Members</h1><p class="sub">One row per membership. Families and partnerships are a single membership.</p></div><div class="quick-actions"><button class="btn ghost" type="button" data-act="openMembershipReminder" data-scope="breed">Email renewal reminder</button><a class="btn" data-go="addmember">+ Add member</a></div></div>
 <div class="toolbar"><input id="msearch" placeholder="Search name, email, state…" oninput="App.filterRows('#mrows', this.value)"><a class="btn ghost" data-go="records/households">⬇ Download list</a></div>
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.memberTab='${k}';App.render()">${l}</a>`).join("")}</div>
 <div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Membership</th><th>People</th><th>Plan</th><th>State</th><th>Expires</th><th>Status</th></tr></thead><tbody id="mrows">
