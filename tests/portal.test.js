@@ -266,6 +266,9 @@ test("judging views and show sorting retain their requested controls", () => {
   const contacts = App.views.hostcontacts("judges").html, history = App.views.judgehistory().html;
   assert.match(contacts, /Taylor Whitfield/);
   assert.match(contacts, /data-act="openJudgeEmail"/);
+  assert.match(contacts, /data-sort-table="host-judges"/);
+  assert.equal((contacts.match(/data-act="sortTable"/g) || []).length, 5);
+  assert.doesNotMatch(App.views.hostcontacts("officers").html, /data-sort-table="host-judges"/);
   assert.doesNotMatch(contacts, /judge-chart|Judging assignments/);
   assert.match(contacts, /Simulate email verification/);
   assert.match(history, /Completed assignments/);
