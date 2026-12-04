@@ -71,6 +71,17 @@
     }
     db.sampleHostJudgesVersion = 1;
   }
+  function addMembershipReminderExamples(db) {
+    if (db.sampleMembershipRemindersVersion === 1) return;
+    const household = db.households.find((h) => h.id === "H1");
+    if (household && household.expires && household.expires > AppTodayPlaceholder) {
+      // Left unchanged when a later saved sample already has a due household.
+    }
+    if (household && !db.households.some((h) => h.active && h.expires && (h.expires <= B.TODAY || B.daysBetween(B.TODAY, h.expires) <= 60))) {
+      household.expires = "2026-12-31";
+    }
+    db.sampleMembershipRemindersVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);

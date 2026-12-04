@@ -330,6 +330,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
+      App.$("#membership-email-dialog").close();
     },
     sendMembershipReminder(form) {
       const state = App.ui.membershipEmail;
@@ -343,6 +344,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
+      App.$("#membership-email-dialog").close();
     },
     showHelp() {
       if (!App.ui.help) return;
