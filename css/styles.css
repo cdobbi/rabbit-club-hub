@@ -12,6 +12,7 @@ a:hover{text-decoration:underline}
 
 #storage-problem{margin:0;border-radius:0}
 header{background:radial-gradient(circle at 94% -70%,rgba(217,164,65,.32),transparent 50%),linear-gradient(115deg,var(--brand-dark),var(--brand));color:#fff;padding:0 24px;display:flex;align-items:center;gap:24px;min-height:60px}
+.app-logo{display:block;width:44px;height:44px;border-radius:50%;flex:none}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;color:#fff}.logo span{background:#fff;color:var(--brand);border-radius:8px;padding:2px 8px;font-size:14px}
 .logo:hover{text-decoration:none}
 .workspace-brand{font-weight:700;color:#fff;white-space:nowrap;font-size:15px}
