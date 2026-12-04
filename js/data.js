@@ -712,6 +712,7 @@
           if (!r || typeof r.id !== "string") throw new Error("Invalid host contact.");
           for (const field of ["name", "email", "phone", "bio"]) officeText(r[field], "host contact details", field === "bio" ? 1000 : 254, field === "bio" || field === "phone");
           if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(r.email)) throw new Error("Invalid host contact email.");
+          if (r.demoEmailVerified !== undefined && typeof r.demoEmailVerified !== "boolean") throw new Error("Invalid demo email verification status.");
         }
       }
       for (const r of c.judgingHistory) {

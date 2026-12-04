@@ -183,8 +183,11 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
     assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));
     element("#demo-signin").dataset.workspace = workspace;
-    if (workspace === "show") element("#signin-email").value = "glrcc.secretary@example.com";
+    element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "member@example.com";
     App.actions.demoSignIn();
+    assert.ok(!App.demoSessions[workspace]);
+    assert.match(App.views.signin(workspace).html, /No email was sent/);
+    App.actions.completeDemoSignIn();
     assert.equal(context.location.hash, dashboard);
     assert.equal(App.demoSessions[workspace], true);
     App.actions.demoSignOut(element("#demo-signin"));
@@ -196,6 +199,7 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     assert.equal(context.location.hash, "signin/" + workspace);
     assert.equal(App.ui.signinNext.route, dashboard);
     App.actions.demoSignIn();
+    App.actions.completeDemoSignIn();
     assert.equal(context.location.hash, dashboard);
   }
 });
@@ -211,6 +215,7 @@ test("host mock accounts show their own club and an available report handoff", (
   ]) {
     element("#signin-email").value = email;
     App.actions.demoSignIn();
+    App.actions.completeDemoSignIn();
     let html = App.views.showadmin().html;
     assert.match(html, new RegExp(name));
     assert.doesNotMatch(html, new RegExp(other));

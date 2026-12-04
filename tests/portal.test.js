@@ -141,7 +141,7 @@ test("19-year-olds cannot enter Youth shows even when their old division still s
 
 test("judge contacts, judging dates and voting settings are scoped and survive backup", () => {
   const db = B.buildSeed(), c = db.showClubs[0], other = db.showClubs[1];
-  const j = B.saveHostContact(db, c.id, "judges", { name: "Demo Judge", email: "judge@example.com", phone: "555-0123", bio: "Short sample bio." });
+  const j = B.saveHostContact(db, c.id, "judges", { name: "Demo Judge", email: "judge@example.com", phone: "202-555-0123", bio: "Short sample bio." });
   assert.equal(other.judges.length, 0);
   assert.throws(() => B.saveHostContact(db, other.id, "judges", j, j.id), /does not belong/);
   B.addJudgingDate(db, c.id, { judgeId: j.id, date: B.TODAY, show: "Demo show" });
@@ -244,6 +244,8 @@ test("judging views and show sorting retain their requested controls", () => {
   const contacts = App.views.hostcontacts("judges").html, history = App.views.judgehistory().html;
   assert.match(contacts, /Taylor Whitfield/);
   assert.match(contacts, /data-act="openJudgeEmail"/);
+  assert.doesNotMatch(contacts, /judge-chart|Judging assignments/);
+  assert.match(contacts, /Simulate email verification/);
   assert.match(history, /Completed assignments/);
   assert.doesNotMatch(history, /Host club:|Great Lakes Rabbit/);
   App.ui.showHistoryOpen = true;
