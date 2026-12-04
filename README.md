@@ -183,7 +183,7 @@ These are verified advertised capabilities, not a hands-on review of an installe
 HostClubHub's **Show workflow** page exposes this plan without presenting future features as working. The simplest next step is to examine an authorized, redacted ShowPro exhibitor report and breed-club report, establish the exact output fields and ARBA reporting requirements, then build an original import/review workflow around those outcomes. Keep the existing show software in use until output reconciliation passes. Do not assume ShowPro awards, ARBA display points and RRCA sweepstakes use identical formulas.
 
 **Admin**
-- **Dashboard**: a to-do list (held show reports, paid requests to approve, overdue reports, exhibitors to match, renewals) and a records-check summary.
+- **Dashboard**: a to-do list (held show reports, paid requests to approve, overdue reports, show names to review, renewals) and a records-check summary. Linking a show name identifies a membership in the demo; it does not import a report or calculate points.
 - **Members**: one row per membership (households and partnerships together), renewals with payments, deactivate or reactivate.
 - **Shows & Sanctions**: reports waiting, upcoming, processed, and every sanction number issued.
 - **Requests**: portal and mailed-in requests; record the payment, then approve and email the show secretary.

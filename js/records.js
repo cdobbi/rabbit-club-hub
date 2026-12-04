@@ -14,7 +14,7 @@
       ["ID", (r) => r.id], ["Member", (r) => hName(r.householdId)], ["Person ID", (r) => r.personId], ["Date", (r) => r.date], ["Show", (r) => r.show],
       ["Sanction", (r) => r.sanctionNumber], ["Ear", (r) => r.ear], ["Division", (r) => r.division], ["Variety", (r) => r.variety], ["Category", (r) => r.category],
       ["Event type", (r) => r.eventType], ["Award", (r) => r.award], ["Points", (r) => r.points], ["Running total", (r) => r.runningTotal],
-      ["Rabbits in breed", (r) => r.rabbitCount], ["Exhibitors in breed", (r) => r.exhibitorCount], ["Source", (r) => r.source], ["Status", (r) => r.status === "Draft" ? "Needs review" : r.status]] },
+      ["Rabbits in breed", (r) => r.rabbitCount], ["Show exhibitors in breed", (r) => r.exhibitorCount], ["Source", (r) => r.source], ["Status", (r) => r.status === "Draft" ? "Needs review" : r.status]] },
     registrations: { label: "Rabbit show registrations", rows: () => db().registrations, cols: [
       ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Host club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
@@ -39,9 +39,9 @@
       ["Host club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
     reports: { label: "Held reports", rows: () => db().orphanReports, cols: [
       ["ID", (r) => r.id], ["Host club", (r) => r.club], ["Show date", (r) => r.date], ["Received", (r) => r.receivedOn], ["Shows", (r) => r.shows], ["Status", (r) => (r.resolved ? "Released" : "Held: no sanction on file")]] },
-    exhibitors: { label: "Exhibitors", rows: () => db().exhibitors, cols: [
-      ["Exhibitor name", (x) => x.name], ["State", (x) => x.state], ["Shows", (x) => x.shows], ["Last shown", (x) => x.lastShown],
-      ["Linked member", (x) => (x.householdId ? hName(x.householdId) : x.nonMember ? "Non-member" : "Not matched")]] },
+    exhibitors: { label: "Show names", rows: () => db().exhibitors, cols: [
+      ["Show name", (x) => x.name], ["State", (x) => x.state], ["Shows", (x) => x.shows], ["Last shown", (x) => x.lastShown],
+      ["Linked membership", (x) => (x.householdId ? hName(x.householdId) : x.nonMember ? "Non-member" : "Not matched")]] },
     audit: { label: "Audit log", rows: () => db().audit, cols: [
       ["When", (a) => a.at.replace("T", " ").slice(0, 16)], ["Who", (a) => a.who], ["Action", (a) => a.action], ["Details", (a) => a.detail]] },
   };

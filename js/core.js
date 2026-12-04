@@ -189,7 +189,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     members: "Search or filter memberships, then select a row to open its details.",
     m: "Review the membership details and use the available actions to edit or renew.",
     addmember: "Complete the membership and contact fields to add a member.",
-    match: "Choose a member for an unmatched exhibitor, or mark them as a non-member.",
+    match: "Review each show name, choose its breed-club membership, or mark it as not a member. Linking does not import reports or calculate points.",
     sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions.",
     requests: "Open a request and record the payment before approving or declining it.",
     newsanction: "Enter the request, show and sanction details, then save the record.",

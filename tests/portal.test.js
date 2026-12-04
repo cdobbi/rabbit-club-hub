@@ -221,6 +221,17 @@ test("member pages do not show other households, and club reviews never include 
   assert.ok(!App.views.home().html.includes("Gideon Marsh"));
 });
 
+test("breed-club show names and points refer to memberships and members", () => {
+  const App = browser();
+  assert.match(App.views.match().html, /Review show names/);
+  assert.match(App.views.match().html, /does not import show reports or calculate points/);
+  assert.doesNotMatch(App.views.match().html, /Match exhibitors to members/);
+  assert.match(App.views.admin().html, /show names to review/);
+  assert.match(App.views.m("H1").html, /Linked show names/);
+  assert.match(App.views.clubpoints().html, /<th scope="col">Member<\/th>/);
+  assert.match(App.views.pointentry().html, /<label>Member<select name="personId">/);
+});
+
 test("payment settings and demo payment options appear where applicable", () => {
   const App = browser(), db = App.db;
   assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Venmo", "Zelle", "Check"]);

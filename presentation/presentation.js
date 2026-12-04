@@ -23,7 +23,7 @@
     previous.disabled = current === 0;
     next.disabled = current === slides.length - 1;
     $("image-error").hidden = true;
-    const imageUrl = slide.image + "?v=navy-refresh-2";
+    const imageUrl = slide.image + "?v=show-names-1";
     image.src = imageUrl;
     image.alt = `${slide.section}: ${slide.title} - demo screenshot`;
     $("full-image").href = imageUrl;

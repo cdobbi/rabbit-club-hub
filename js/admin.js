@@ -27,7 +27,7 @@
     reqPaid.forEach((e) => todo.push(["var(--warn)", `Sanction request paid, ready to approve`, `${esc(e.club)} · ${esc(e.city)}, ${e.state} · ${App.fmtShort(e.date)} · ${App.money(App.total(e))}`, "Approve", "requests"]));
     if (reqUnpaid.length) todo.push(["var(--warn)", `${reqUnpaid.length} sanction request${reqUnpaid.length > 1 ? "s" : ""} waiting on payment`, reqUnpaid.map((e) => `${esc(e.club)} (${esc(e.source)})`).join(" · "), "View", "requests"]);
     if (late.length) todo.push(["var(--warn)", `${late.length} show reports not in yet`, `Oldest: ${esc(late[0].club)} (${App.days(late[0].date, t)} days) · reminders available`, "View", "sanctions"]);
-    if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} exhibitors to match`, "Their points don't count toward a membership until they're matched", "Match", "match"]);
+    if (unlinked.length) todo.push(["var(--warn)", `${unlinked.length} show names to review`, "Check whether these names belong to a membership", "Review", "match"]);
     if (soon.length) todo.push(["var(--ok)", `${soon.length} renewals coming up`, "Review memberships nearing expiry", "View", "members"]);
     const applications = B.clubApplications(d, "breed").filter((a) => a.status === "Pending review");
     if (applications.length) todo.push(["var(--warn)", `${applications.length} breed-club membership applications`, "Only this club's applicants · awaiting dues confirmation and approval", "Review", "reviewapplications"]);
@@ -112,7 +112,7 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
  <div class="grid">
   <div class="card"><h2>People on this membership</h2>
    ${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div style="flex:1"><b>${esc(p.name)}</b><br><small style="color:var(--muted)">${esc(p.division)}${p.dob ? " · born " + App.fmt(p.dob) : ""}</small></div></div>`).join("")}</div>
-  <div class="card"><h2>Show names (exhibitors)</h2>${ex.length ? ex.map((x) => `<div class="person"><div style="flex:1">${esc(x.name)} <small style="color:var(--muted)">· ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div><span class="chip ok">points counting</span></div>`).join("") : `<p class="sub" style="margin:0">No show results yet. A likely match is suggested when this name shows up in a report.</p>`}</div>
+  <div class="card"><h2>Linked show names</h2>${ex.length ? ex.map((x) => `<div class="person"><div style="flex:1">${esc(x.name)} <small style="color:var(--muted)">· ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div><span class="chip ok">linked to membership</span></div>`).join("") : `<p class="sub" style="margin:0">No show names are linked to this membership.</p>`}</div>
   <div class="card scroll"><h2>Payments</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>For</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${App.fmt(p.date)}</td><td>${esc(p.note)}</td><td>${esc(p.method)}</td><td class="mono">${esc(p.ref)}</td><td style="text-align:right">${App.money(p.amount)}</td></tr>`).join("")}</tbody></table>` : `<p class="sub" style="margin:0">${h.plan === "Complimentary" ? "Complimentary membership, no payment due." : "⚠ No payment on file."}</p>`}</div>
  </div>
  <div class="card" style="align-self:start"><h2>Contact</h2><div class="kv"><div>Email</div><div>${esc(h.email)}</div><div>Phone</div><div>${esc(h.phone)}</div><div>Address</div><div>${esc(h.address)}</div><div>Joined</div><div>${App.fmt(h.joined)}</div><div>Record ID</div><div class="mono">${h.id}</div></div></div>
@@ -212,7 +212,7 @@ ${App.stepClose(true)}
     App.go("m/" + id);
   };
 
-  /* ---------- Match exhibitors ---------- */
+  /* ---------- Match show names ---------- */
   function suggest(name) {
     const parts = name.toLowerCase().replace(/&.*$/, "").trim().split(/\s+/);
     const first = parts[0], last = parts[parts.length - 1];
@@ -226,30 +226,30 @@ ${App.stepClose(true)}
     const list = db().exhibitors.filter((x) => !x.householdId && !x.nonMember);
     const opts = db().households.slice().sort((a, b) => a.name.localeCompare(b.name)).map((h) => `<option value="${h.id}">${esc(h.name)}</option>`).join("");
     return admin("members", `
-<a data-go="admin">← Dashboard</a><h1 style="margin-top:12px">Match exhibitors to members</h1><p class="sub">These names placed at club shows but aren't tied to a membership, so their points aren't counting.</p>
+<a data-go="admin">← Dashboard</a><h1 style="margin-top:12px">Review show names</h1><p class="sub">Review names from host shows and link them to the right breed-club membership, or mark them as not a member. This demo does not import show reports or calculate points.</p>
 ${list.map((x, i) => { const s = suggest(x.name); return `<div class="match"><div style="flex:1;min-width:200px"><b>${esc(x.name)}</b> <small style="color:var(--muted)">· ${esc(x.state)} · ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div>
 ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class="btn sm ok" data-act="link" data-name="${esc(x.name)}" data-hid="${s.h.id}">Yes, link</a>` : ""}
-<select id="ms${i}" style="max-width:200px"><option value="">Choose a member…</option>${opts}</select><a class="btn sm ghost" data-act="linkPick" data-name="${esc(x.name)}" data-sel="ms${i}">Link</a>
-<a class="btn sm ghost" data-act="nonMember" data-name="${esc(x.name)}">Not a member</a></div>`; }).join("") || `<div class="card"><p class="sub" style="margin:0">✓ Every exhibitor is matched.</p></div>`}`, { title: "Match exhibitors" });
+<select id="ms${i}" style="max-width:200px"><option value="">Select membership…</option>${opts}</select><a class="btn sm ghost" data-act="linkPick" data-name="${esc(x.name)}" data-sel="ms${i}">Link</a>
+<a class="btn sm ghost" data-act="nonMember" data-name="${esc(x.name)}">Not a member</a></div>`; }).join("") || `<div class="card"><p class="sub" style="margin:0">✓ All show names have been reviewed.</p></div>`}`, { title: "Review show names" });
   };
   const exhibitor = (name) => db().exhibitors.find((x) => x.name === name);
   App.actions.link = (el) => {
     const x = exhibitor(el.dataset.name), h = App.household(el.dataset.hid);
     x.householdId = h.id;
-    App.audit("Exhibitor linked", `${x.name} → ${h.name}`);
+    App.audit("Show name linked to membership", `${x.name} → ${h.name}`);
     App.toast(`Linked ${x.name} to ${h.name}`);
     App.render();
   };
   App.actions.linkPick = (el) => {
     const hid = App.$("#" + el.dataset.sel).value;
-    if (!hid) return App.toast("Choose a member first");
+    if (!hid) return App.toast("Choose a membership first");
     el.dataset.hid = hid;
     App.actions.link(el);
   };
   App.actions.nonMember = (el) => {
     const x = exhibitor(el.dataset.name);
     x.nonMember = true;
-    App.audit("Exhibitor marked non-member", x.name);
+    App.audit("Show name marked non-member", x.name);
     App.render();
   };
 
@@ -534,7 +534,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  </div>
  <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2><p class="sub" style="font-size:13px"><a href="https://rhinelanderrabbits.com/join-the-rrca/" target="_blank" rel="noopener">RRCA fee source</a> · New / renewal. Historical payments are not repriced. Life and Complimentary remain legacy records, not priced offers.</p>${Object.entries(B.MEMBERSHIP_FEES).map(([region, plans]) => `<h3>${region}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${p}</td><td>$${fees[0]} / $${fees[1]}</td><td>$${fees[2]} / $${fees[3]}</td></tr>`).join("")}</tbody></table>`).join("")}</div>
  <div class="card"><h2>Payments</h2>
-  <p class="sub" style="font-size:13px">Members and exhibitors pay through these links. Leave a link blank to hide that option; checks are always offered.</p>
+  <p class="sub" style="font-size:13px">Payment links for club dues and sanctions. Leave a link blank to hide that option; checks are always offered.</p>
   <div class="grid g3">
    <div class="field"><label>PayPal link</label><input id="setPayPal" type="url" placeholder="https://" value="${esc(c.payLinks?.PayPal || "")}"></div>
    <div class="field"><label>Venmo link</label><input id="setVenmo" type="url" placeholder="https://" value="${esc(c.payLinks?.Venmo || "")}"></div>

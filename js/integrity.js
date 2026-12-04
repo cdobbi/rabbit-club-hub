@@ -67,8 +67,8 @@
       orphanR.length ? orphanR.length + " report(s) held: points don't count until the sanction is entered" : "No reports waiting on a sanction", orphanR);
 
     const unlinked = db.exhibitors.filter((x) => !x.householdId && !x.nonMember).map((x) => x.name + " (" + x.shows + " shows)");
-    add("unlinked-exhibitors", "Every exhibitor is matched to a member or marked non-member", unlinked.length ? "warn" : "ok",
-      unlinked.length ? unlinked.length + " exhibitor name(s) not matched" : "All exhibitors are matched", unlinked);
+    add("unlinked-exhibitors", "Every show name is linked to a membership or marked non-member", unlinked.length ? "warn" : "ok",
+      unlinked.length ? unlinked.length + " show name(s) need review" : "All show names are reviewed", unlinked);
 
     const late = db.events.filter((e) => e.status === "sanctioned" && e.report === "pending" && !e.reportDelivery && daysBetween(e.date, today) > 30)
       .map((e) => e.club + ", " + e.date + " (" + daysBetween(e.date, today) + " days, " + (e.reminders || []).length + " reminder(s) sent)");

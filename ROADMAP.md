@@ -39,7 +39,7 @@ Do not implement the rest of these earlier notes until the user resumes the work
 |---|---|---|
 | One show sanction checklist | Chasing breed clubs for payment status and issued numbers | Build on shared records; multiple connected breed clubs and real payment verification are not implemented. |
 | Direct breed-specific report delivery | Exhibitors acting as messengers and secretaries manually splitting/emailing results | Establish report formats and recipients before generation or delivery. |
-| Automatic membership checks | Manually matching exhibitors to memberships | Flag uncertain matches for review; do not assume public breeders are current members. |
+| Automatic membership checks | Manually matching show names to memberships | Flag uncertain matches for review; do not assume public breeders are current members. |
 | Approved points calculations | Rebuilding standings in spreadsheets | Use each breed club's approved rules; RRCA's formula is still unverified. |
 | Shared status and targeted reminders | Repeated entry/payment/report follow-up messages | Remind only whoever needs to act; actual email delivery and scheduling are not implemented. |
 | Treasurer reconciliation exports | Repeated preparation of payment summaries | Assist reconciliation without replacing the treasurer's bank ledger or financial authority. |
