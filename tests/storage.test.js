@@ -89,7 +89,7 @@ test("invalid data and cross-origin writes are rejected; private files are not s
   for (const resource of ["/private-data/club-data.json", "/private-data/club-data.json.bak", "/.git/config", "/server.js"]) {
     assert.equal((await fetch(f.url + resource)).status, 404);
   }
-  for (const resource of ["/presentation/", "/presentation/slides.js", "/presentation/presentation.css", "/presentation/presentation.js", "/presentation/screenshots/welcome.png"]) {
+  for (const resource of ["/assets/favicon.png", "/presentation/", "/presentation/slides.js", "/presentation/presentation.css", "/presentation/presentation.js", "/presentation/screenshots/welcome.png"]) {
     assert.equal((await fetch(f.url + resource)).status, 200);
   }
   for (const [script, version] of [["data", "host-brand-2"], ["core", "host-brand-2"], ["admin", "host-brand-2"], ["records", "host-brand-2"], ["public", "host-brand-2"], ["workspaces", "host-brand-2"], ["entries", "host-brand-2"], ["portal", "club-ledgers-1"], ["storage", "hosted-preview-1"]]) {

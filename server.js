@@ -12,6 +12,7 @@ const MAX_DATA_BYTES = 10 * 1024 * 1024;
 const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
+  ["/assets/favicon.png", [path.join("assets", "favicon.png"), "image/png"]],
   ["/css/styles.css", [path.join("css", "styles.css"), "text/css"]],
   ["/presentation/", [path.join("presentation", "index.html"), "text/html"]],
   ["/presentation/index.html", [path.join("presentation", "index.html"), "text/html"]],
