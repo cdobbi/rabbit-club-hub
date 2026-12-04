@@ -125,7 +125,7 @@ MemberClubHub's **Enter a show** page has a compact list searchable by club, cit
 
 Exhibitors select a person from the demo household, a contact email and one or more rabbits (ear/tattoo, breed, variety, sex and class per the show catalog), selecting the individual Open/Youth/specialty shows for each rabbit. Youth shows require a Youth exhibitor. Duplicate rabbit/show entries for an exhibitor are rejected while the earlier registration is active. Neither breed-club membership nor an area-club membership is automatically created or required by this demo.
 
-Submission saves **Pending review** to `registrations` in the local JSON database. The host club secretary records **Reviewed (demo)** or **Needs correction** with a note; the member sees the same status. Reviewed does not mean accepted into a real show. Exhibitors can withdraw; a correction is made by withdrawing and submitting a replacement while entries remain open. Closing entries blocks new submissions without deleting existing registrations or preventing review.
+Submission saves **Pending review** to `registrations` in the local JSON database. HostClubHub groups entries into searchable, collapsible exhibitor rows, with payment and review controls inside each row. The host club secretary records **Reviewed (demo)** or **Needs correction** with a note; the member sees the same status. Reviewed does not mean accepted into a real show. Exhibitors can withdraw; a correction is made by withdrawing and submitting a replacement while entries remain open. Closing entries blocks new submissions without deleting existing registrations or preventing review.
 
 This is distinct from buying/requesting a breed sanction. Manual entry receipts and youth age checks are available, but payment processing, automatic emails, complete official breed/class eligibility validation, entry deadlines and real-show acceptance are not implemented. Use fictional data until permissions and each club's rules are configured. Local JSON backup/restore and Records & Audit CSV exports include registrations and their rabbit/show selections. Demo reset is blocked while registrations exist to protect their linked household/catalog records; use a separate demo data file rather than erasing entries.
 
@@ -209,7 +209,7 @@ HostClubHub's **Show workflow** page exposes this plan without presenting future
 **Public & members**
 - Compact home, spreadsheet-style sample standings, upcoming show tiles, and report status.
 - **Breeders**: searchable, compact tiles, only on the dedicated directory page.
-- Plain navigation links; smaller screens use a keyboard-accessible Menu disclosure. The RRCA logo opens the official club website.
+- HostClubHub navigation links sit below the header and wrap on smaller screens. Other workspaces use a keyboard-accessible Menu disclosure on smaller screens. The RRCA logo opens the official club website.
 - **Request a sanction**: 5 steps with hover explanations; compact two-column layout on desktop. Smaller screens scroll naturally rather than clipping fields.
 - **Member account** and **Admin dashboard**: compact cards and tables for first-screen essentials.
 - **Join / Renew**: one page, with people, contact details, fee and payment preference together. Applications are saved locally for demo review, included in the data file/JSON backups, and linked from admin Quick actions. They do not activate membership, send email or collect payment. Use fictional data only.

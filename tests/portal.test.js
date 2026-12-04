@@ -326,15 +326,30 @@ test("Great Lakes exhibitor entries provide searchable demo rows", () => {
   assert.match(html, /Tess Calder/);
   assert.match(html, /Nora Quill/);
   assert.match(html, /Gideon Marsh/);
-  assert.match(html, /App\.filterRows\('#host-entry-rows',this\.value\)/);
-  const rows = ["Ellis Hartwell GL-DEMO-1 Pending review", "Tess Calder GL-DEMO-2 Reviewed", "Nora Quill GL-DEMO-3 Needs correction"].map((search) => ({ dataset: { search }, textContent: search + " Needs correction Reviewed", style: {} }));
-  App.$$ = (selector) => selector === "#host-entry-rows > tr" ? rows : [];
-  App.filterRows("#host-entry-rows", "tess");
-  assert.deepEqual(rows.map((row) => row.style.display), ["none", "", "none"]);
-  App.filterRows("#host-entry-rows", "GL-DEMO-3");
-  assert.deepEqual(rows.map((row) => row.style.display), ["none", "none", ""]);
-  App.filterRows("#host-entry-rows", "needs correction");
-  assert.deepEqual(rows.map((row) => row.style.display), ["none", "none", ""]);
+  assert.match(html, /App\.filterHostEntries\(this\.value\)/);
+  const rows = ["Ellis Hartwell GL-DEMO-1 Pending review", "Tess Calder GL-DEMO-2 Reviewed", "Nora Quill GL-DEMO-3 Needs correction"].map((search) => ({ dataset: { search }, hidden: false }));
+  App.$$ = (selector) => selector === "#host-entry-rows > details" ? rows : [];
+  App.filterHostEntries("tess");
+  assert.deepEqual(rows.map((row) => row.hidden), [true, false, true]);
+  App.filterHostEntries("GL-DEMO-3");
+  assert.deepEqual(rows.map((row) => row.hidden), [true, true, false]);
+  App.filterHostEntries("needs correction");
+  assert.deepEqual(rows.map((row) => row.hidden), [true, true, false]);
+});
+
+test("host entries group each exhibitor's registrations and exclude withdrawals from totals", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = club.id;
+  const first = App.db.registrations.find((r) => r.showClubId === club.id);
+  App.db.registrations.push({ ...structuredClone(first), id: "ANOTHER-ENTRY" });
+  App.db.registrations.push({ ...structuredClone(first), id: "WITHDRAWN-ENTRY", status: "Withdrawn" });
+  const html = App.views.showentries().html;
+  assert.equal((html.match(new RegExp(`<strong>${first.exhibitor}</strong>`, "g")) || []).length, 1);
+  assert.match(html, new RegExp(`<strong>${first.exhibitor}</strong><span>2 rabbit-show entries</span><span>Due \\$8\\.00`));
+  assert.match(html, /ANOTHER-ENTRY/);
+  assert.match(html, /WITHDRAWN-ENTRY/);
+  assert.match(html, /Record received payment/);
+  assert.match(html, /Save review/);
 });
 
 test("member pages do not show other households, and club reviews never include another club's applicant", () => {
@@ -508,7 +523,7 @@ test("member account and memberships are breed-club only; what is owed is listed
 
   const e = App.db.showCatalog[0];
   assert.match(html, new RegExp(`What I owe[\\s\\S]*${App.esc(e.club)}[\\s\\S]*Show entries`));
-  assert.match(App.views.showentries().html, /Totals by exhibitor/);
+  assert.match(App.views.showentries().html, /host-exhibitor/);
   delete club.entryFee;
   assert.match(App.views.showentries().html, /Set an entry fee/);
 });
@@ -554,6 +569,13 @@ test("demos have separate navigation and service pricing is hidden", () => {
   App.render();
   assert.match(App.$("#workspace-switcher").innerHTML, /Choose a workspace/);
   assert.doesNotMatch(App.$("#workspace-switcher").innerHTML, /signin\/|pricing/i);
+  assert.doesNotMatch(App.$("#hdr").innerHTML, /Shows &amp; sanctions|Shows & sanctions/);
+  assert.match(App.$("#host-navigation").innerHTML, /Shows & sanctions/);
+  assert.match(App.$("#host-navigation").innerHTML, /Entries/);
+  App.demoSessions.member = true;
+  App.testLocation.hash = "#me";
+  App.render();
+  assert.equal(App.$("#host-navigation").innerHTML, "");
   App.testLocation.hash = "#pricing";
   App.render();
   assert.equal(App.testLocation.hash, "welcome");

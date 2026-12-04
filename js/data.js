@@ -3,6 +3,25 @@
 (function (root) {
   const TODAY = "2026-11-07";
   const PAYMENT_METHODS = ["PayPal", "Venmo", "Zelle", "Check", "Card (demo)"];
+  function personName(value, optional = false) {
+    const name = officeText(value ?? "", "a person's name", 200, optional);
+    if (name && (!/[\p{L}]/u.test(name) || !/^[\p{L}\p{M}\s.'’\-]+$/u.test(name))) throw new Error("Enter a person's name using letters, spaces, apostrophes, hyphens or periods; no numbers.");
+    return name;
+  }
+  function contactEmail(value, optional = false) {
+    const email = officeText(value ?? "", "an email address", 254, optional);
+    if (email) {
+      const parts = email.split("@");
+      if (parts.length !== 2 || !/^[^\s@<>,;]+$/.test(parts[0]) || parts[0].startsWith(".") || parts[0].endsWith(".") || parts[0].includes("..") ||
+          !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(parts[1])) throw new Error("Enter a valid email address.");
+    }
+    return email;
+  }
+  function contactPhone(value, optional = false) {
+    const phone = officeText(value ?? "", "a phone number", 100, optional);
+    if (phone && (!/^[\d\s().-]+$/.test(phone) || phone.replace(/\D/g, "").length !== 10)) throw new Error("Enter a phone number with exactly 10 digits.");
+    return phone;
+  }
   const DEFAULT_PAY_LINKS = { PayPal: "https://www.paypal.com/", Venmo: "https://venmo.com/", Zelle: "https://www.zellepay.com/" };
   const SERVICE_PRICING = { breedPercent: 12.5, breedStandardPercent: 20, breedIntroYears: 1, showEvent: 49, showStandardEvent: 110, showIntroYears: 3, launchInMonths: 6, member: 0, currency: "USD", status: "Introductory production pricing" };
   function breedServiceFee(amount) {
@@ -124,9 +143,9 @@
     if (forOther && input.recipientExisting === "no" && input.action === "renew") throw new Error("Choose a new membership for someone who is not already a member.");
     if (!Array.isArray(input.people) || !input.people.length) throw new Error("Add the people covered by this membership.");
     const people = input.people.map((p) => ({
-      name: officeText(p.name, "each person's name", 200), division: p.division, dob: p.dob || "",
+      name: personName(p.name), division: p.division, dob: p.dob || "",
     }));
-    const recipientName = forOther ? officeText(input.recipientName, "who the membership is for", 200) : "";
+    const recipientName = forOther ? personName(input.recipientName) : "";
     if (forOther && !people.some((p) => p.name.toLowerCase() === recipientName.toLowerCase())) throw new Error("Include the named recipient among the people covered.");
     const extension = forOther && input.recipientExisting !== "no" && (input.action === "renew" || !!input.matchEvidence);
     const err = extension ? "" : input.clubKey === "breed" ? membershipPeopleError(input.plan, people) :
@@ -138,14 +157,13 @@
     if (ageError) throw new Error(ageError);
     if (input.clubKey === "breed" && input.consent !== true) throw new Error("Acknowledge the RRCA rules and Code of Conduct before applying.");
     if (!forOther && clubApplications(db, input.clubKey, input.householdId).some((a) => a.status === "Pending review")) throw new Error("You already have an application waiting for this club. View it under Memberships.");
-    const email = officeText(input.email, "a contact email", 254);
-    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) throw new Error("Enter a valid contact email.");
+    const email = contactEmail(input.email);
     if (!PAYMENT_METHODS.includes(input.payment)) throw new Error("Select a payment preference.");
     const row = {
       clubKey: input.clubKey, householdId: forOther ? (input.matchEvidence ? input.currentMembershipId : null) : input.householdId, requesterHouseholdId: requesterId, date, people, email,
       ...(forOther ? { recipientName, recipientExisting: input.recipientExisting, recipientNumber: officeText(input.recipientNumber ?? "", "the membership number", 200, true), currentMembershipId: input.currentMembershipId || "", ...(input.matchEvidence ? { matchEvidence: input.matchEvidence } : {}) } : {}),
       action: input.action, plan: input.plan, years: input.years, region: input.region,
-      phone: officeText(input.phone, "a phone number", 100, true),
+      phone: contactPhone(input.phone, true),
       address: officeText(input.address, "a shared mailing address", 500),
       state: officeText(input.state, "a state or province", 100),
       country: officeText(input.country, "a country", 100),
@@ -240,7 +258,7 @@
 
   function simulateCardPayment(db, kind, id, payer, beneficiary, date) {
     officeDate(date);
-    payer = officeText(payer, "the payer's name", 200);
+    payer = personName(payer);
     beneficiary = officeText(beneficiary, "who the payment is for", 200);
     if (kind === "Membership") {
       const a = clubApplications(db, "breed").find((row) => row.id === id);
@@ -347,13 +365,16 @@
   function saveHostContact(db, key, kind, input, id) {
     const c = db.showClubs.find((r) => r.id === key);
     if (!c || !["judges", "officers"].includes(kind)) throw new Error("Choose a host club and Judges or Officers.");
-    const fields = { name: officeText(input.name, "a name", 200), email: officeText(input.email, "an email", 254),
-      phone: officeText(input.phone, "a phone number", 100, true),
+    const fields = { name: personName(input.name), email: contactEmail(input.email),
+      phone: contactPhone(input.phone, true),
       bio: officeText(input.bio, kind === "judges" ? "a short judge bio" : "an officer role", 1000, true) };
-    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(fields.email)) throw new Error("Enter a valid contact email.");
     const existing = id && c[kind].find((r) => r.id === id);
     if (id && !existing) throw new Error("That contact does not belong to this club.");
-    if (existing) { Object.assign(existing, fields); return existing; }
+    if (existing) {
+      if (kind === "judges" && existing.email.toLowerCase() !== fields.email.toLowerCase()) existing.demoEmailVerified = false;
+      Object.assign(existing, fields);
+      return existing;
+    }
     const row = Object.assign({ id: nextId(db, "HC") }, fields);
     c[kind].push(row);
     return row;
@@ -882,6 +903,7 @@
   function submitRegistration(db, eventId, input, date) {
     const event = entryEvent(db, eventId);
     if (!event.entriesOpen || event.date < date) throw new Error("Entries are closed for this show.");
+    contactEmail(input.email);
     const fields = registrationFields(db, event, input);
     const previous = db.registrations.filter((r) => r.catalogId === eventId && r.exhibitorId === fields.exhibitorId && r.householdId === fields.householdId && r.status !== "Withdrawn");
     if (fields.rabbits.some((rabbit) => previous.some((r) => r.rabbits.some((old) => old.ear.trim().toUpperCase() === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show. Withdraw the earlier registration before replacing it.");
@@ -996,7 +1018,7 @@
     };
 
     const H = (id, name, plan, joined, expires, email, phone, address, state, people, notes) =>
-      db.households.push({ id, name, plan, joined, expires, email, phone, address, state, notes: notes || "", active: true,
+      db.households.push({ id, name, plan, joined, expires, email, phone: "202-" + phone, address, state, notes: notes || "", active: true,
         people: people.map((p, i) => ({ id: id + "-" + (i + 1), name: p[0], division: p[1], dob: p[2] || "" })) });
 
     H("H1", "Avery household", "Family", "2025-09-30", "2027-06-30", "avery.family@example.com", "555-0101", "12 Juniper Ln, Logan, UT 84321", "UT",

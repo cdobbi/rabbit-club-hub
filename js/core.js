@@ -172,10 +172,13 @@ ${navigation(ADMIN_NAV, on)}
 ${navigation(nav, on)}
 <div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }
-  function showHeader(on) {
+  function showHeader() {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">HostClubHub</a>
-${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["showmembers", "Memberships"], ["hostcontacts", "Judges / officers"], ["showhistory", "Show history"]], on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="show">Sign out</a></div>`;
+  }
+  function showNavigation(on) {
+    const items = [["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["showmembers", "Memberships"], ["hostcontacts", "Judges / officers"], ["showhistory", "Show history"]];
+    return `<nav aria-label="Main navigation">${items.map(([r, l]) => `<a href="#${r}" data-go="${r}" class="${on === r ? "on" : ""}" ${on === r ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   }
 
   const demoGuides = {
@@ -197,7 +200,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     showadmin: "View your host club's shows, sanctions and report handoffs.",
     showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
-    showentries: "Expand an entry to review rabbits or record a receipt.",
+    showentries: "Search and expand an exhibitor to review entries or record a receipt.",
     showmembers: "Search your club's members, or open Review applications.",
     showapplications: "Expand a pending application to review it.",
     hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts.",
@@ -259,7 +262,8 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
-    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     const guide = demoGuides[name];
     const notes = [];
