@@ -37,6 +37,28 @@ test("paid, issued show reports are handed off on the shared record without proc
   assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "again.csv", size: 20 }, B.TODAY), /already/);
 });
 
+test("fictional breed-club handoffs stay separate from RRCA and survive a data reload", () => {
+  const db = B.buildSeed();
+  const host = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  const rrca = db.events.find((e) => e.club === host.name);
+  const meadow = db.demoBreedClubs.find((b) => b.id === "demo-meadow");
+  const highland = db.demoBreedClubs.find((b) => b.id === "demo-highland");
+  const event = meadow.events.find((e) => e.club === host.name);
+  assert.equal(event.date, rrca.date);
+  assert.equal(event.shows[0].arba, rrca.shows[0].arba);
+  const delivery = B.handoffReport(db, event.id, host.id, { name: "report.csv", size: 12 }, B.TODAY);
+  assert.equal(delivery.toClub, meadow.abbr);
+  assert.equal(rrca.reportDelivery, undefined);
+  assert.equal(highland.events.find((e) => e.club === host.name).reportDelivery, undefined);
+  assert.throws(() => B.setReportHandoffStatus(db, event.id, "breed", "received", "Confirmed", B.TODAY), /selected host club/);
+  B.setReportHandoffStatus(db, event.id, host.id, "issue", "Check delivery", B.TODAY);
+  assert.equal(B.reportReceived(event), false);
+  assert.equal(rrca.reportHandoffOverride, undefined);
+  const reloaded = B.validateDatabase(JSON.parse(JSON.stringify(db)));
+  assert.equal(B.reportContext(reloaded, event.id).event.reportDelivery.toClub, meadow.abbr);
+  assert.equal(B.reportContext(reloaded, event.id).event.reportHandoffOverride.status, "issue");
+});
+
 test("report handoff rejects another club, unpaid requests, future shows and missing files", () => {
   const db = B.buildSeed(), e = db.events.find((x) => x.report === "pending");
   const club = db.showClubs.find((c) => c.name === e.club);

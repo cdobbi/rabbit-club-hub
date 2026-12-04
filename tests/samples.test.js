@@ -207,6 +207,25 @@ test("host handoff status follows validation, saving and simulated delivery", as
   assert.equal(event.reportDelivery.simulated, true);
 });
 
+test("host breed-club selection shows its own seeded sanctions and report recipient", () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club").id;
+  let html = App.views.showadmin().html;
+  assert.match(html, /RHYOA0951/);
+  assert.doesNotMatch(html, /Email RRCA breed-club secretary/);
+  App.ui.hostBreedClubId = "demo-meadow";
+  html = App.views.showadmin().html;
+  assert.match(html, /MDYOA0951/);
+  assert.doesNotMatch(html, /RHYOA0951/);
+  const event = App.db.demoBreedClubs.find((b) => b.id === "demo-meadow").events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.actions.openReportUpload({ dataset: { id: event.id } });
+  assert.match(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
+  App.ui.hostBreedClubId = "demo-highland";
+  assert.match(App.views.showadmin().html, /HLYOA0951/);
+});
+
 test("host handoff reports a save failure instead of successful delivery", async () => {
   const { context, element } = browser();
   const { App } = context;

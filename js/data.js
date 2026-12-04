@@ -576,8 +576,10 @@
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
     ensureWorkspaces(db);
     const reportClubs = reportBreedClubs(db);
+    const exampleEvents = db.demoBreedClubs.flatMap((c) => c.events);
     if (new Set(reportClubs.map((c) => c.id)).size !== reportClubs.length ||
-        new Set(reportClubs.flatMap((c) => c.events.map((e) => e.id))).size !== reportClubs.reduce((n, c) => n + c.events.length, 0)) throw new Error("Duplicate breed-club or report event IDs.");
+        new Set(exampleEvents.map((e) => e.id)).size !== exampleEvents.length ||
+        exampleEvents.some((e) => db.events.some((existing) => existing.id === e.id))) throw new Error("Duplicate breed-club or report event IDs.");
     for (const e of reportClubs.flatMap((c) => c.events)) {
       const r = e.reportHandoffOverride;
       if (r !== undefined) {
