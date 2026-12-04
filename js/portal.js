@@ -301,8 +301,8 @@ ${sheet(["Date", "BreedClub", "Rabbits registered", "Exhibitors registered", "Re
       const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === row.date).map((e) => ({ abbr: b.abbr, status: e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received" })));
       const example = examples.find((r) => r.date === row.date);
       const reportRows = reports.length ? reports : example?.reports ? [{ abbr: example.reports.split(":")[0], status: example.reports.split(":").slice(1).join(":").trim() + " (example)" }] : [{ abbr: "No BreedClub report", status: "No handoff record" }];
-      return reportRows.map((report) => `<tr><td>${App.fmt(row.date)}</td><td>${esc(report.abbr)}</td>${[row.rabbits, row.exhibitors, row.registrations].map((total) => `<td class="num">${total ?? "Not recorded"}</td>`).join("")}<td>${esc(report.status)}</td></tr>`);
-    }).join("") || empty(6, "No shows published yet."))}
+      return reportRows.map((report) => `<tr><td data-sort-value="${esc(row.date)}">${App.fmt(row.date)}</td><td>${esc(report.abbr)}</td>${[row.rabbits, row.exhibitors, row.registrations].map((total) => `<td class="num" data-sort-value="${esc(total ?? "")}">${total ?? "Not recorded"}</td>`).join("")}<td>${esc(report.status)}</td></tr>`);
+    }).join("") || empty(6, "No shows published yet."), "", ["text", "text", "number", "number", "number", "text"], "show-history-totals")}
 <p>${link("showentries", "Review this club's entries")}</p>`);
   };
 })();

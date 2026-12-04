@@ -232,7 +232,7 @@ test("host show history displays five past example summaries and prioritizes rec
     App.ui.showClubId = club.id;
     const html = App.views.showhistory().html;
     const table = html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)[1];
-    assert.equal(new Set([...table.matchAll(/<tr><td>([^<]+)/g)].map((match) => match[1])).size, 5);
+    assert.equal(new Set([...table.matchAll(/<tr><td[^>]*>([^<]+)/g)].map((match) => match[1])).size, 5);
     assert.doesNotMatch(table, /Not recorded/);
     assert.doesNotMatch(html, /2027|Dec \d+, 2026/);
   }
@@ -244,9 +244,11 @@ test("host show history displays five past example summaries and prioritizes rec
     { showClubId: club.id, catalogId: "history-live", status: "Withdrawn", householdId: "H2", exhibitorId: "H2-1", rabbits: [{ ear: "C" }] },
   );
   const html = App.views.showhistory().html;
-  assert.match(html, /Oct 17, 2026<\/td><td>MRBC<\/td><td class="num">2<\/td><td class="num">1<\/td><td class="num">1<\/td><td>Not received/);
+  assert.match(html, /data-sort-value="2026-10-17">Oct 17, 2026<\/td><td>MRBC<\/td><td class="num" data-sort-value="2">2<\/td><td class="num" data-sort-value="1">1<\/td><td class="num" data-sort-value="1">1<\/td><td>Not received/);
   assert.match(html, /Jul 11, 2026<\/td><td>RRCA<\/td>/);
   assert.match(html, /Jul 11, 2026<\/td><td>MRBC<\/td>/);
+  assert.match(html, /data-sort-table="show-history-totals"/);
+  assert.equal((html.match(/data-act="sortTable"/g) || []).length, 6);
   App.ui.historyRange = 3;
   const chart = App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0];
   assert.match(chart, /Oct 17, 2026/);
