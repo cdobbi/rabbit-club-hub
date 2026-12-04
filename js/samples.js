@@ -74,10 +74,8 @@
   function addMembershipReminderExamples(db) {
     if (db.sampleMembershipRemindersVersion === 1) return;
     const household = db.households.find((h) => h.id === "H1");
-    if (household && household.expires && household.expires > AppTodayPlaceholder) {
-      // Left unchanged when a later saved sample already has a due household.
-    }
-    if (household && !db.households.some((h) => h.active && h.expires && (h.expires <= B.TODAY || B.daysBetween(B.TODAY, h.expires) <= 60))) {
+    if (household && !db.households.some((h) => h.active && h.expires && (h.expires <= B.TODAY ||
+      (new Date(h.expires + "T12:00:00") - new Date(B.TODAY + "T12:00:00")) / 86400000 <= 60))) {
       household.expires = "2026-12-31";
     }
     db.sampleMembershipRemindersVersion = 1;
@@ -85,6 +83,7 @@
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
+    addMembershipReminderExamples(db);
     if (!db.samplePublishedShowsVersion && B.addDemoPublishedShows(db)) db.samplePublishedShowsVersion = 1;
     addHostEntryExamples(db);
     addHostJudgeExamples(db);
