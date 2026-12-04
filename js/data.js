@@ -567,7 +567,7 @@
         typeof e.city !== "string" || typeof e.state !== "string" || !Array.isArray(e.shows) ||
         e.shows.some((s) => !s || typeof s.name !== "string" || typeof s.type !== "string" || typeof s.arba !== "string")) ||
       c.sanctions.some((s) => !s || typeof s.eventId !== "string" || typeof s.arba !== "string" || typeof s.number !== "string" ||
-        !c.events.some((e) => e.id === s.eventId && e.shows.some((show) => show.arba === s.arba))) ))) throw new Error("Invalid fictional breed-club show records.");
+        !c.events.some((e) => e.id === s.eventId && e.shows.some((show) => show.arba === s.arba)))))) throw new Error("Invalid fictional breed-club show records.");
     if (db.breeders !== undefined && (!Array.isArray(db.breeders) || db.breeders.some((b) => !b ||
         ["id", "name", "rabbitry", "city", "state", "email", "phone", "source", "importedOn"].some((k) => typeof b[k] !== "string") ||
         b.origin !== "actual-public" || !b.name.trim() || !/^\S+@\S+\.\S+$/.test(b.email)) ||
@@ -893,7 +893,7 @@
   function setReportHandoffStatus(db, eventId, clubId, status, note, onDate) {
     const context = reportContext(db, eventId), event = context?.event;
     const club = clubId === "breed" ? null : db.showClubs.find((c) => c.id === clubId);
-    if (!event || (clubId === "breed" ? context.breed.id !== "breed" : !club || event.club !== club.name)) throw new Error("This show does not belong to the selected club.");
+    if (!event || (clubId === "breed" ? context.breed.id !== "breed" : !club || event.club !== club.name)) throw new Error("This show does not belong to the selected host club.");
     if (event.status !== "sanctioned" || !event.paid || !context.breed.sanctions.some((s) => s.eventId === event.id) || event.date > onDate) throw new Error("A paid, issued sanction and completed show are required.");
     if (!["issue", "received"].includes(status) || (clubId === "breed" && status !== "received")) throw new Error("Choose a valid handoff status.");
     const update = { status, source: club ? "host" : "breed", on: officeDate(onDate),

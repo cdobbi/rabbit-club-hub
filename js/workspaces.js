@@ -36,21 +36,25 @@
   V.showadmin = () => {
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
-    const events = db().events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
+    const breedClubs = B.reportBreedClubs(db());
+    const breed = breedClubs.find((b) => b.id === (App.ui.hostBreedClubId || "breed"));
+    if (!breed) return showView("showadmin", "<h1>Breed club not found</h1>", "My shows");
+    const events = breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date));
     const published = db().showCatalog.filter((e) => e.club === c.name);
     return showView("showadmin", `<h1>${esc(c.name)}</h1><p class="sub">Show operations · ${esc(c.secretary)} · <a href="mailto:${esc(c.email)}">Email secretary</a></p>${clubPicker()}
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
-<p class="showadmin-links"><a href="mailto:${esc(db().club.secretary.email)}">Email ${esc(db().club.abbr)} breed-club secretary</a> · <a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
+<p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
+<div class="toolbar"><label for="host-breed-club">Breed club</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()">${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>
 <div class="card scroll sheet" tabindex="0" aria-label="Sanctions"><table><thead><tr><th>Date / location</th><th>Show</th><th>Division</th><th>ARBA #</th><th>Breed sanction #</th><th>Breed club</th><th>Report handoff</th></tr></thead><tbody>
 ${events.flatMap((e) => {
-      const sanctions = db().sanctions.filter((s) => s.eventId === e.id);
+      const sanctions = breed.sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
       const state = App.ui.reportHandoffStates?.[e.id];
       const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.reportHandoffOverride?.status === "issue" ? "Issue in sending" : e.reportDelivery || e.reportHandoffOverride?.status === "received" ? "Sent" : e.report === "processed" ? "Processed" : "In progress";
       return e.shows.map((s, i) => {
         const issued = sanctions.find((n) => n.arba === s.arba);
-        return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(db().club.abbr)}</td>
+        return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.arba)}</td><td class="mono">${issued ? esc(issued.number) : "Pending approval"}</td><td>${esc(breed.abbr)}</td>
 <td>${status}${eligible && i === 0 ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
       });
     }).join("") || '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>'}
@@ -60,7 +64,7 @@ ${events.flatMap((e) => {
 <div class="card scroll sheet"><table><thead><tr><th>Date</th><th>Location</th><th>Shows / ARBA numbers</th><th>Rabbit entries</th><th>Action</th></tr></thead><tbody>${published.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("") || '<tr><td colspan="5">No shows published yet.</td></tr>'}</tbody></table></div>`, "My shows");
   };
   App.actions.openReportUpload = (el) => {
-    const event = App.event(el.dataset.id), club = currentClub();
+    const context = B.reportContext(db(), el.dataset.id), event = context?.event, club = currentClub();
     if (!event || !club || event.club !== club.name) return App.toast("This show does not belong to the selected host club.");
     const canSend = !event.reportDelivery && event.report !== "processed" && !B.reportReceived(event);
     App.ui.reportUpload = { eventId: event.id, file: null, ready: false };
@@ -71,7 +75,7 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
-<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to ${esc(db().club.abbr)}</button>
+<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to ${esc(context.breed.abbr)}</button>
 <span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
@@ -192,7 +196,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     }
     const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
     states[form.dataset.id] = "saving";
-    App.audit("Report handoff status updated", `${App.event(form.dataset.id).club} · ${update.status} · ${update.source} · ${update.note}`, update.by);
+    App.audit("Report handoff status updated", `${B.reportContext(db(), form.dataset.id).event.club} · ${update.status} · ${update.source} · ${update.note}`, update.by);
     App.render();
     await App.flushData();
     if (App.dataSaveFailed()) {
