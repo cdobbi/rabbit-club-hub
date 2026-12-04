@@ -34,6 +34,6 @@ test("refreshed presentation images use a new cache version", () => {
   const presentationDir = path.join(__dirname, "..", "presentation");
   const html = fs.readFileSync(path.join(presentationDir, "index.html"), "utf8");
   const script = fs.readFileSync(path.join(presentationDir, "presentation.js"), "utf8");
-  assert.match(html, /presentation\.js\?v=show-names-1/);
-  assert.match(script, /\?v=show-names-1/);
+  assert.match(html, /presentation\.js\?v=workspace-colors-1/);
+  assert.match(script, /\?v=workspace-colors-1/);
 });

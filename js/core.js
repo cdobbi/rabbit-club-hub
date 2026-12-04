@@ -133,7 +133,7 @@
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "HostClubHub", route: "showadmin", label: "Host club secretary" },
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
-    entry: { name: "Club Hub", route: "welcome", label: "Choose your workspace" },
+    entry: { name: "Rabbit Club Hub", route: "welcome", label: "Choose your workspace" },
   };
   function workspaceLinks(workspace) {
     return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Choose a workspace</a></div>';
@@ -240,7 +240,7 @@ ${navigation([["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
-    App.$("#hdr").innerHTML = '<img class="app-logo" src="assets/rabbitclubhub-logo.png?v=blue-1" alt="Rabbit ClubHub">' + (workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${result.signin ? WORKSPACES[workspace].name : "Club Hub"}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area));
+    App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader(area) : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     const guide = demoGuides[name];
     const notes = [];

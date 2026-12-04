@@ -23,12 +23,12 @@
     previous.disabled = current === 0;
     next.disabled = current === slides.length - 1;
     $("image-error").hidden = true;
-    const imageUrl = slide.image + "?v=show-names-1";
+    const imageUrl = slide.image + "?v=workspace-colors-1";
     image.src = imageUrl;
     image.alt = `${slide.section}: ${slide.title} - demo screenshot`;
     $("full-image").href = imageUrl;
     $("full-image").scrollTop = 0;
-    document.title = `${slide.title} - Club Hub walkthrough`;
+    document.title = `${slide.title} - Rabbit Club Hub walkthrough`;
     window.scrollTo(0, 0);
   }
   function go(index) {

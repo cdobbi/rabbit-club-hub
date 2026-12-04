@@ -28,7 +28,7 @@ npm test   # record-integrity tests (Node 18+)
 
 Open [the browser slideshow](presentation/index.html) directly, or visit `http://127.0.0.1:4173/presentation/` while the local service is running. The welcome page also links to it. Use Back/Next, left/right arrows or the page selector; Home/End jump to the first/last slide. Screenshots can be opened full-size, and fullscreen is available where supported.
 
-The 35-slide presentation covers the demo workspaces, including recipient matching, renewals, payment and application review, sanctions, points and the email chooser. It is a dated screenshot snapshot, not a live app or clickable workflow. Captures use fictional sample data, including applications, rabbit registrations, breeder cards and prefilled form examples. Actual public breeder contact data and the ignored local JSON database are not included. Minutes and inquiries are not shown. Captions identify unfinished features rather than claiming production functionality.
+The 35-slide presentation covers the demo workspaces, including recipient matching, renewals, payment and application review, sanctions, points and the email chooser. Its screenshots reflect the current landing page and workspace colors. It is a dated screenshot snapshot, not a live app or clickable workflow. Captures use fictional sample data, including applications, rabbit registrations, breeder cards and prefilled form examples. Actual public breeder contact data and the ignored local JSON database are not included. Minutes and inquiries are not shown. Captions identify unfinished features rather than claiming production functionality.
 
 ### Sign-in and populated sample mode
 
