@@ -221,9 +221,29 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   assert.doesNotMatch(html, /RHYOA0951/);
   const event = App.db.demoBreedClubs.find((b) => b.id === "demo-meadow").events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.actions.openReportUpload({ dataset: { id: event.id } });
-  assert.match(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
+  assert.match(element("#report-upload-dialog").innerHTML, /Send to BreedClub/);
+  assert.doesNotMatch(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
   App.ui.hostBreedClubId = "demo-highland";
   assert.match(App.views.showadmin().html, /HLYOA0951/);
+});
+
+test("choosing CSV or OCR enables a simulated send without a file", async () => {
+  for (const kind of ["csv", "ocr"]) {
+    const { context, element } = browser();
+    const { App } = context;
+    vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+    const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+    App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+    App.actions.openReportUpload({ dataset: { id: event.id } });
+    App.actions.chooseReportFile({ dataset: { kind } });
+    const sending = App.actions.handoffReport();
+    assert.equal(element("#report-transfer-progress").hidden, false);
+    context.finishTransfer();
+    await sending;
+    assert.equal(element("#report-transfer-result").textContent, "Successfully sent.");
+    assert.equal(event.reportDelivery.kind, kind);
+    assert.equal(event.reportDelivery.filename, undefined);
+  }
 });
 
 test("host handoff reports a save failure instead of successful delivery", async () => {

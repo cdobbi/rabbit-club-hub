@@ -881,8 +881,10 @@
     if (event.date > onDate) throw new Error("Reports can be handed off after the show date.");
     if (!event.paid || event.status !== "sanctioned" || !context.breed.sanctions.some((s) => s.eventId === event.id)) throw new Error("The breed sanction must be paid and issued before this handoff.");
     if (event.report === "processed" || event.reportDelivery) throw new Error("This report is already received or processed.");
-    if (!file || !file.name.trim() || !Number.isFinite(file.size) || file.size <= 0) throw new Error("Choose a nonempty show report file.");
-    event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: context.breed.abbr, filename: file.name, size: file.size, simulated: true };
+    const selectionOnly = file && ["csv", "ocr"].includes(file.kind) && file.name === undefined && file.size === undefined;
+    if (!selectionOnly && (!file || typeof file.name !== "string" || !file.name.trim() || !Number.isFinite(file.size) || file.size <= 0)) throw new Error("Choose a nonempty show report file.");
+    event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: context.breed.abbr,
+      ...(selectionOnly ? { kind: file.kind } : { filename: file.name, size: file.size }), simulated: true };
     delete event.reportHandoffOverride;
     return event.reportDelivery;
   }

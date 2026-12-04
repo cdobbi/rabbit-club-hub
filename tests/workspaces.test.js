@@ -66,6 +66,7 @@ test("report handoff rejects another club, unpaid requests, future shows and mis
   assert.throws(() => B.handoffReport(db, e.id, db.showClubs.find((c) => c.id !== club.id).id, file, B.TODAY), /selected host club/);
   assert.throws(() => B.handoffReport(db, e.id, club.id, null, B.TODAY), /nonempty/);
   assert.throws(() => B.handoffReport(db, e.id, club.id, { name: "empty.csv", size: 0 }, B.TODAY), /nonempty/);
+  assert.throws(() => B.handoffReport(db, e.id, club.id, { kind: "other" }, B.TODAY), /nonempty/);
   const future = db.events.find((x) => x.date > B.TODAY && x.status === "sanctioned");
   assert.throws(() => B.handoffReport(db, future.id, db.showClubs.find((c) => c.name === future.club).id, file, B.TODAY), /after the show/);
   e.paid = false;

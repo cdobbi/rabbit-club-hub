@@ -67,7 +67,7 @@ ${events.flatMap((e) => {
     const context = B.reportContext(db(), el.dataset.id), event = context?.event, club = currentClub();
     if (!event || !club || event.club !== club.name) return App.toast("This show does not belong to the selected host club.");
     const canSend = !event.reportDelivery && event.report !== "processed" && !B.reportReceived(event);
-    App.ui.reportUpload = { eventId: event.id, file: null, ready: false };
+    App.ui.reportUpload = { eventId: event.id, file: null, kind: null, ready: false };
     const dialog = App.$("#report-upload-dialog"), manual = event.reportHandoffOverride;
     dialog.innerHTML = `<h2 id="report-upload-title">${canSend ? "Upload report" : "Update handoff"}</h2><p>${esc(event.club)} · ${App.fmt(event.date)}</p>
 ${canSend ? `<p>Choose how to upload the report.</p>
@@ -75,7 +75,7 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
-<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to ${esc(context.breed.abbr)}</button>
+<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to BreedClub</button>
 <span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
@@ -87,8 +87,9 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     if (!upload || !["csv", "ocr"].includes(el.dataset.kind)) return;
     upload.selection = (upload.selection || 0) + 1;
     upload.file = null;
-    upload.ready = false;
-    App.$("#report-upload-status").textContent = "";
+    upload.kind = el.dataset.kind;
+    upload.ready = true;
+    App.$("#report-upload-status").textContent = upload.kind === "csv" ? "CSV selected." : "Image or PDF (OCR) selected.";
     App.$("#report-transfer").hidden = true;
     const input = App.$("#report-" + el.dataset.kind);
     input.value = "";
@@ -99,6 +100,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     if (!upload || !file) return;
     const selection = upload.selection = (upload.selection || 0) + 1;
     upload.file = null;
+    upload.kind = kind;
     upload.ready = false;
     App.$("#report-upload-status").textContent = "Loading report…";
     try {
@@ -131,9 +133,10 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     if (!upload || upload.sending) return;
     const states = App.ui.reportHandoffStates || (App.ui.reportHandoffStates = {});
     let delivery;
-    if (upload.ready && upload.file) {
+    if (upload.ready && (upload.file || upload.kind)) {
       try {
-        delivery = B.handoffReport(db(), upload.eventId, c.id, { name: upload.file.name, size: upload.file.size }, App.today());
+        const report = upload.file ? { name: upload.file.name, size: upload.file.size } : { kind: upload.kind };
+        delivery = B.handoffReport(db(), upload.eventId, c.id, report, App.today());
       } catch (e) {
         App.reportError(e);
         App.$("#report-transfer").hidden = false;
@@ -155,7 +158,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     const minimumTime = new Promise((resolve) => setTimeout(resolve, 5000));
     let failed = false;
     try {
-      if (delivery) App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
+      if (delivery) App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename || (delivery.kind === "csv" ? "CSV selected" : "OCR selected")} · no file uploaded or email sent`);
       await Promise.all([delivery ? App.flushData() : Promise.resolve(), minimumTime]);
     } catch (error) {
       App.reportError(error);
