@@ -465,8 +465,43 @@
     return pay;
   }
 
+  function seedHostBreedClubs() {
+    const shows = [
+      { key: "GL", club: "Great Lakes Rabbit & Cavy Club", city: "Coldwater", state: "MI", date: "2026-07-11",
+        shows: [{ name: "Open A", type: "Open", arba: "YOA0951" }, { name: "Youth A", type: "Youth", arba: "YYA0952" }, { name: "Youth B", type: "Youth", arba: "YYA0954" }] },
+      { key: "GB", club: "Golden Bear Rabbit Fanciers", city: "Dixon", state: "CA", date: "2026-10-03",
+        shows: [{ name: "Open A", type: "Open", arba: "XOA2817" }, { name: "Open B", type: "Open", arba: "XOA2819" }, { name: "Youth A", type: "Youth", arba: "XYA2818" }] },
+    ];
+    return [
+      { id: "demo-meadow", name: "Meadow Rabbit Breed Club", abbr: "MRBC", prefix: "MD" },
+      { id: "demo-highland", name: "Highland Rabbit Breed Club", abbr: "HRBC", prefix: "HL" },
+    ].map((breed) => {
+      const events = shows.map((show) => ({
+        id: `${breed.id}-${show.key}`, club: show.club, city: show.city, state: show.state, date: show.date,
+        shows: show.shows.map((s) => ({ ...s })), status: "sanctioned", paid: true, report: "pending", reportOn: null,
+      }));
+      const sanctions = events.flatMap((event) => event.shows.map((show) => ({
+        eventId: event.id, arba: show.arba, number: breed.prefix + show.arba,
+      })));
+      return { ...breed, events, sanctions };
+    });
+  }
+
+  function reportBreedClubs(db) {
+    return [{ id: "breed", name: db.club.name, abbr: db.club.abbr, events: db.events, sanctions: db.sanctions }, ...db.demoBreedClubs];
+  }
+
+  function reportContext(db, eventId) {
+    for (const breed of reportBreedClubs(db)) {
+      const event = breed.events.find((e) => e.id === eventId);
+      if (event) return { breed, event };
+    }
+    return null;
+  }
+
   function ensureWorkspaces(db) {
     if (db.club && !db.club.payLinks) Object.assign(db.club, { payLinks: { ...DEFAULT_PAY_LINKS }, checkTo: db.club.name });
+    if (db.demoBreedClubs === undefined) db.demoBreedClubs = seedHostBreedClubs();
     if (!db.showClubs) {
       const clubs = [...new Map(db.events.map((e) => [e.club, e])).values()];
       db.showClubs = clubs.map((e, i) => ({
@@ -525,6 +560,14 @@
     if ((db.showClubs !== undefined && (!Array.isArray(db.showClubs) || db.showClubs.some((c) => !c || typeof c.id !== "string" || typeof c.name !== "string" || !Array.isArray(c.members)))) ||
         (db.showCatalog !== undefined && (!Array.isArray(db.showCatalog) || db.showCatalog.some((e) => !e || typeof e.id !== "string" || !Array.isArray(e.shows)))) ||
         (db.applications !== undefined && !Array.isArray(db.applications))) throw new Error("The data file contains invalid workspace records.");
+    if (db.demoBreedClubs !== undefined && (!Array.isArray(db.demoBreedClubs) || db.demoBreedClubs.some((c) =>
+      !c || typeof c.id !== "string" || !c.id || c.id === "breed" || typeof c.name !== "string" || !c.name ||
+      typeof c.abbr !== "string" || !c.abbr || !Array.isArray(c.events) || !Array.isArray(c.sanctions) ||
+      c.events.some((e) => !e || typeof e.id !== "string" || typeof e.club !== "string" || typeof e.date !== "string" ||
+        typeof e.city !== "string" || typeof e.state !== "string" || !Array.isArray(e.shows) ||
+        e.shows.some((s) => !s || typeof s.name !== "string" || typeof s.type !== "string" || typeof s.arba !== "string")) ||
+      c.sanctions.some((s) => !s || typeof s.eventId !== "string" || typeof s.arba !== "string" || typeof s.number !== "string" ||
+        !c.events.some((e) => e.id === s.eventId && e.shows.some((show) => show.arba === s.arba))) ))) throw new Error("Invalid fictional breed-club show records.");
     if (db.breeders !== undefined && (!Array.isArray(db.breeders) || db.breeders.some((b) => !b ||
         ["id", "name", "rabbitry", "city", "state", "email", "phone", "source", "importedOn"].some((k) => typeof b[k] !== "string") ||
         b.origin !== "actual-public" || !b.name.trim() || !/^\S+@\S+\.\S+$/.test(b.email)) ||
@@ -532,7 +575,10 @@
     if ((db.memberResults !== undefined && (!Array.isArray(db.memberResults) || db.memberResults.some((r) => !r || typeof r.ex !== "string" || !Array.isArray(r.list) || !Array.isArray(r.rabbits)))) ||
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
     ensureWorkspaces(db);
-    for (const e of db.events) {
+    const reportClubs = reportBreedClubs(db);
+    if (new Set(reportClubs.map((c) => c.id)).size !== reportClubs.length ||
+        new Set(reportClubs.flatMap((c) => c.events.map((e) => e.id))).size !== reportClubs.reduce((n, c) => n + c.events.length, 0)) throw new Error("Duplicate breed-club or report event IDs.");
+    for (const e of reportClubs.flatMap((c) => c.events)) {
       const r = e.reportHandoffOverride;
       if (r !== undefined) {
         if (!r || !["issue", "received"].includes(r.status) || !["host", "breed"].includes(r.source) || (r.source === "breed" && r.status !== "received")) throw new Error("Invalid manual report handoff status.");
@@ -827,14 +873,14 @@
   }
 
   function handoffReport(db, eventId, showClubId, file, onDate) {
-    const event = db.events.find((e) => e.id === eventId);
+    const context = reportContext(db, eventId), event = context?.event;
     const club = db.showClubs.find((c) => c.id === showClubId);
     if (!event || !club || event.club !== club.name) throw new Error("This show does not belong to the selected host club.");
     if (event.date > onDate) throw new Error("Reports can be handed off after the show date.");
-    if (!event.paid || event.status !== "sanctioned" || !db.sanctions.some((s) => s.eventId === event.id)) throw new Error("The breed sanction must be paid and issued before this handoff.");
+    if (!event.paid || event.status !== "sanctioned" || !context.breed.sanctions.some((s) => s.eventId === event.id)) throw new Error("The breed sanction must be paid and issued before this handoff.");
     if (event.report === "processed" || event.reportDelivery) throw new Error("This report is already received or processed.");
     if (!file || !file.name.trim() || !Number.isFinite(file.size) || file.size <= 0) throw new Error("Choose a nonempty show report file.");
-    event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: db.club.abbr, filename: file.name, size: file.size, simulated: true };
+    event.reportDelivery = { on: onDate, by: club.secretary, fromClubId: club.id, toClub: context.breed.abbr, filename: file.name, size: file.size, simulated: true };
     delete event.reportHandoffOverride;
     return event.reportDelivery;
   }
@@ -845,10 +891,10 @@
   }
 
   function setReportHandoffStatus(db, eventId, clubId, status, note, onDate) {
-    const event = db.events.find((e) => e.id === eventId);
+    const context = reportContext(db, eventId), event = context?.event;
     const club = clubId === "breed" ? null : db.showClubs.find((c) => c.id === clubId);
-    if (!event || (clubId !== "breed" && (!club || event.club !== club.name))) throw new Error("This show does not belong to the selected host club.");
-    if (event.status !== "sanctioned" || !event.paid || !db.sanctions.some((s) => s.eventId === event.id) || event.date > onDate) throw new Error("A paid, issued sanction and completed show are required.");
+    if (!event || (clubId === "breed" ? context.breed.id !== "breed" : !club || event.club !== club.name)) throw new Error("This show does not belong to the selected club.");
+    if (event.status !== "sanctioned" || !event.paid || !context.breed.sanctions.some((s) => s.eventId === event.id) || event.date > onDate) throw new Error("A paid, issued sanction and completed show are required.");
     if (!["issue", "received"].includes(status) || (clubId === "breed" && status !== "received")) throw new Error("Choose a valid handoff status.");
     const update = { status, source: club ? "host" : "breed", on: officeDate(onDate),
       by: officeText(club ? club.secretary : db.club.adminName, "who updated the handoff", 200),
@@ -1017,7 +1063,7 @@
     return db;
   }
 
-  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, addDemoPublishedShows, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { TODAY, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, addDemoPublishedShows, validateDatabase, entryEvent, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

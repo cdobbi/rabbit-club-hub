@@ -22,7 +22,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     localStorage: { getItem: (key) => isolated && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
-    setTimeout(callback, delay) { if (delay === 6000) context.finishTransfer = callback; },
+    setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
     clearTimeout() {},
     addEventListener(name, callback) { listeners[name] = callback; },
     fetch: () => { fetches++; throw new Error("Data service unavailable"); },
@@ -186,9 +186,10 @@ test("host handoff status follows validation, saving and simulated delivery", as
   assert.equal(element("#report-upload-send").hidden, true);
   context.finishTransfer();
   await preview;
-  assert.equal(element("#report-transfer").hidden, true);
+  assert.equal(element("#report-transfer-progress").hidden, true);
+  assert.equal(element("#report-transfer-result").hidden, false);
   assert.equal(element("#report-upload-send").hidden, false);
-  assert.match(element("#report-upload-status").textContent, /Load a report/);
+  assert.match(element("#report-transfer-result").textContent, /Not sent.*Load a report/);
   assert.equal(event.reportDelivery, undefined);
   const input = { id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] };
   await App.actions.reportFileSelected(input);
@@ -199,7 +200,7 @@ test("host handoff status follows validation, saving and simulated delivery", as
   finishSave();
   context.finishTransfer();
   await sending;
-  assert.equal(element("#report-transfer").textContent, "Successfully sent.");
+  assert.equal(element("#report-transfer-result").textContent, "Successfully sent.");
   assert.equal(element("#report-upload-close").disabled, false);
   assert.match(App.views.showadmin().html, />Sent/);
   assert.equal(event.report, "pending");
@@ -219,12 +220,30 @@ test("host handoff reports a save failure instead of successful delivery", async
   const sending = App.actions.handoffReport();
   context.finishTransfer();
   await sending;
+  assert.equal(element("#report-transfer-result").textContent, "Failed to send.");
+  assert.equal(element("#report-upload-close").disabled, false);
   const html = App.views.showadmin().html;
   assert.match(html, /Issue in sending/);
   assert.doesNotMatch(html, />Sent<\/td>/);
 });
 
-test("sending stays visible until both the six-second timer and save finish", async () => {
+test("a rejected save displays a failure after the bunnies finish", async () => {
+  const { context, element } = browser();
+  const { App } = context;
+  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
+  const event = App.db.events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
+  App.ui.showClubId = App.db.showClubs.find((c) => c.name === event.club).id;
+  App.flushData = () => Promise.reject(new Error("Save failed"));
+  App.actions.openReportUpload({ dataset: { id: event.id } });
+  await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] });
+  const sending = App.actions.handoffReport();
+  context.finishTransfer();
+  await sending;
+  assert.equal(element("#report-transfer-result").textContent, "Failed to send.");
+  assert.match(App.views.showadmin().html, /Issue in sending/);
+});
+
+test("sending stays visible until both the five-second timer and save finish", async () => {
   const { context, element } = browser();
   const { App } = context;
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);

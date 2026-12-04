@@ -72,7 +72,7 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
 <button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to ${esc(db().club.abbr)}</button>
-<span id="report-transfer" role="status" aria-live="polite" hidden>Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span>` : ""}
+<span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
 <button id="report-upload-close" type="button" class="btn ghost" data-act="closeReportUpload">Close</button>`;
@@ -85,6 +85,7 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     upload.file = null;
     upload.ready = false;
     App.$("#report-upload-status").textContent = "";
+    App.$("#report-transfer").hidden = true;
     const input = App.$("#report-" + el.dataset.kind);
     input.value = "";
     input.click();
@@ -117,9 +118,9 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     App.$("#report-upload-dialog").close();
   };
   App.actions.reportUploadClosed = () => {
-    const sent = App.ui.reportUpload?.sent;
+    const refresh = App.ui.reportUpload?.refreshOnClose;
     App.ui.reportUpload = null;
-    if (sent && location.hash.split("/")[0] === "#showadmin") App.render();
+    if (refresh && location.hash.split("/")[0] === "#showadmin") App.render();
   };
   App.actions.handoffReport = async () => {
     const upload = App.ui.reportUpload, c = currentClub();
@@ -131,7 +132,10 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
         delivery = B.handoffReport(db(), upload.eventId, c.id, { name: upload.file.name, size: upload.file.size }, App.today());
       } catch (e) {
         App.reportError(e);
-        App.toast(e.message);
+        App.$("#report-transfer").hidden = false;
+        App.$("#report-transfer-progress").hidden = true;
+        App.$("#report-transfer-result").hidden = false;
+        App.$("#report-transfer-result").textContent = "Failed to send: " + e.message;
         return;
       }
     }
@@ -142,35 +146,32 @@ ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Bree
     dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = true; });
     App.$("#report-upload-send").hidden = true;
     App.$("#report-transfer").hidden = false;
+    App.$("#report-transfer-progress").hidden = false;
+    App.$("#report-transfer-result").hidden = true;
+    const minimumTime = new Promise((resolve) => setTimeout(resolve, 5000));
+    let failed = false;
     try {
       if (delivery) App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename} · no file uploaded or email sent`);
-      await Promise.all([delivery ? App.flushData() : Promise.resolve(), new Promise((resolve) => setTimeout(resolve, 6000))]);
+      await Promise.all([delivery ? App.flushData() : Promise.resolve(), minimumTime]);
     } catch (error) {
-      states[eventId] = "save-error";
       App.reportError(error);
-      if (App.ui.reportUpload === upload) App.ui.reportUpload = null;
-      if (location.hash.split("/")[0] === "#showadmin") App.render();
-      return;
+      failed = true;
+      await minimumTime;
     }
-    if (!delivery) {
-      upload.sending = false;
-      dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = false; });
-      App.$("#report-upload-send").hidden = false;
-      App.$("#report-transfer").hidden = true;
-      App.$("#report-upload-status").textContent = "Load a report before sending.";
-      return;
-    }
-    if (App.dataSaveFailed()) {
-      states[eventId] = "save-error";
-      if (App.ui.reportUpload === upload) App.ui.reportUpload = null;
-      if (location.hash.split("/")[0] === "#showadmin") App.render();
-      return;
-    }
-    delete states[eventId];
+    if (delivery && (failed || App.dataSaveFailed())) states[eventId] = "save-error";
+    else if (delivery) delete states[eventId];
     if (App.ui.reportUpload !== upload || App.$("#report-upload-dialog") !== dialog) return;
     upload.sending = false;
-    upload.sent = true;
-    App.$("#report-transfer").textContent = "Successfully sent.";
+    App.$("#report-transfer-progress").hidden = true;
+    App.$("#report-transfer-result").hidden = false;
+    if (!delivery) {
+      dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = false; });
+      App.$("#report-upload-send").hidden = false;
+      App.$("#report-transfer-result").textContent = "Not sent. Load a report before sending.";
+      return;
+    }
+    upload.refreshOnClose = true;
+    App.$("#report-transfer-result").textContent = failed || App.dataSaveFailed() ? "Failed to send." : "Successfully sent.";
     App.$("#report-upload-close").disabled = false;
   };
 
