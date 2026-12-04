@@ -261,9 +261,10 @@ test("report dialog offers the webmaster and the selected host club's president"
     App.ui.showClubId = App.db.showClubs.find((c) => c.name === clubName).id;
     App.actions.openReportUpload({ dataset: { id: event.id } });
     const html = element("#report-upload-dialog").innerHTML;
-    assert.match(html, /href="mailto:HopNcode@gmail\.com">HopNcode@gmail\.com/);
-    assert.ok(html.includes(`href="mailto:${encodeURIComponent(email)}"`));
-    assert.ok(html.includes(`href="mailto:HopNcode@gmail.com,${encodeURIComponent(email)}"`));
+    assert.match(html, /href="mailto:HopNcode@gmail\.com\?subject=Issue%20in%20sending">HopNcode@gmail\.com/);
+    assert.ok(html.includes(`href="mailto:${encodeURIComponent(email)}?subject=Issue%20in%20sending"`));
+    assert.ok(html.includes(`href="mailto:HopNcode@gmail.com,${encodeURIComponent(email)}?subject=Issue%20in%20sending"`));
+    assert.doesNotMatch(html, /Update handoff status|Manually confirmed delivered/);
   }
   const club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
   club.officers = [];

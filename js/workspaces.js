@@ -59,7 +59,7 @@ ${events.map((e) => {
         return issued ? esc(issued.number) : "Pending approval";
       });
       return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${e.shows.map((s) => esc(s.name)).join("<br>")}</td><td>${e.shows.map((s) => esc(s.type)).join("<br>")}</td><td class="mono">${e.shows.map((s) => esc(s.arba)).join("<br>")}</td><td class="mono">${numbers.join("<br>")}</td><td>${esc(breed.abbr)}</td>
-<td>${status}${eligible ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Update handoff"}</button>` : ""}</td></tr>`;
+<td>${status}${eligible ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Report an issue"}</button>` : ""}</td></tr>`;
     }).join("") || (breed ? '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>' : '<tr><td colspan="7">Choose a BreedClub to view sanctions and report handoffs.</td></tr>')}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>
@@ -73,7 +73,7 @@ ${events.map((e) => {
     const canSend = !event.reportDelivery && event.report !== "processed" && !B.reportReceived(event);
     App.ui.reportUpload = { eventId: event.id, file: null, kind: null, ready: false };
     const dialog = App.$("#report-upload-dialog"), manual = event.reportHandoffOverride;
-    dialog.innerHTML = `<h2 id="report-upload-title">${canSend ? "Upload report" : "Update handoff"}</h2><p>${esc(event.club)} · ${App.fmt(event.date)}</p>
+    dialog.innerHTML = `<h2 id="report-upload-title">${canSend ? "Upload report" : "Report an issue"}</h2><p>${esc(event.club)} · ${App.fmt(event.date)}</p>
 ${canSend ? `<p>Choose how to upload the report.</p>
 <div class="quick-actions"><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="csv">CSV</button><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="ocr">Image or PDF (OCR)</button></div>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
@@ -82,10 +82,9 @@ ${canSend ? `<p>Choose how to upload the report.</p>
 <button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to BreedClub</button>
 <span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
-<details><summary>Update handoff status</summary><form data-id="${esc(event.id)}" data-source="host" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><label>Status<select name="status"><option value="issue">Issue in sending</option><option value="received">Manually confirmed delivered</option></select></label><label>Reason or confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Save status</button></form></details>
 <button id="report-upload-close" type="button" class="btn ghost" data-act="closeReportUpload">Close</button>
-<p>Webmaster: <a href="mailto:HopNcode@gmail.com">HopNcode@gmail.com</a><br>
-${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${esc(encodeURIComponent(president.email))}">${esc(president.email)}</a><br><a href="mailto:HopNcode@gmail.com,${esc(encodeURIComponent(president.email))}">Email both</a>` : presidents.length > 1 ? "Multiple host club presidents are on file; update Officers &amp; directors." : "Host club president email is not on file."}</p>`;
+<p>Webmaster: <a href="mailto:HopNcode@gmail.com?subject=Issue%20in%20sending">HopNcode@gmail.com</a><br>
+${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${esc(encodeURIComponent(president.email))}?subject=Issue%20in%20sending">${esc(president.email)}</a><br><a href="mailto:HopNcode@gmail.com,${esc(encodeURIComponent(president.email))}?subject=Issue%20in%20sending">Email both</a>` : presidents.length > 1 ? "Multiple host club presidents are on file; update Officers &amp; directors." : "Host club president email is not on file."}</p>`;
     dialog.showModal();
   };
   App.actions.chooseReportFile = (el) => {
