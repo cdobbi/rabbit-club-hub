@@ -248,16 +248,17 @@ ${sheet(["Name", "Email", "Phone", kind === "judges" ? "Short bio" : "Office / r
   V.showhistory = () => {
     const c = host();
     if (!c) return view("show", "showhistory", "Show history", "<h1>No host clubs on file</h1>");
-    const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...db().events.filter((e) => e.club === c.name).map((e) => e.date)])].sort().reverse();
+    const breedClubs = B.reportBreedClubs(db());
+    const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date))])].sort().reverse();
     return view("show", "showhistory", "Show history", `<h1>Show history &amp; entry totals</h1><p class="sub">${esc(c.name)}</p><p class="demo-instruction">Registration totals, not attendance counts. Withdrawn registrations are excluded; the same rabbit or exhibitor is counted once per event date.</p>${hostPicker()}
 ${sheet(["Date", "Rabbits registered", "Exhibitors registered", "Registrations", "Reports"], dates.map((date) => {
       const ids = new Set(db().showCatalog.filter((e) => e.club === c.name && e.date === date).map((e) => e.id));
       const entries = db().registrations.filter((r) => r.showClubId === c.id && ids.has(r.catalogId) && r.status !== "Withdrawn");
       const rabbits = new Set(entries.flatMap((r) => r.rabbits.map((rabbit) => [r.householdId, r.exhibitorId, rabbit.ear.toUpperCase()].join("|"))));
       const exhibitors = new Set(entries.map((r) => [r.householdId, r.exhibitorId].join("|")));
-      const report = db().events.filter((e) => e.club === c.name && e.date === date);
-      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${report.map((e) => e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received").join(", ") || "No handoff record"}</td></tr>`;
+      const reports = breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name && e.date === date).map((e) => `${esc(b.abbr)}: ${e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Handed off" : "Not received"}`));
+      return `<tr><td>${App.fmt(date)}</td><td class="num">${ids.size ? rabbits.size : "Not recorded"}</td><td class="num">${ids.size ? exhibitors.size : "Not recorded"}</td><td class="num">${ids.size ? entries.length : "Not recorded"}</td><td>${reports.join("<br>") || "No handoff record"}</td></tr>`;
     }).join("") || empty(5, "No shows published yet."))}
-<p>${link("showentries", "Review this club's entries")} · <a href="mailto:${esc(db().club.secretary.email)}">Email ${esc(db().club.abbr)} breed-club secretary</a></p>`);
+<p>${link("showentries", "Review this club's entries")}</p>`);
   };
 })();
