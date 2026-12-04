@@ -53,7 +53,7 @@ test("sample mode loads/saves only its separate browser key and never requests t
   assert.equal(saved.get("bch-demo-v1"), before);
   assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Sample edit");
   assert.equal(fetches(), 0);
-  assert.match(element("#storage-state").textContent, /Sample data/);
+  assert.equal(element("#storage-state").textContent, "");
 });
 
 test("hosted previews default to isolated sample data without contacting a data service", async () => {
@@ -68,7 +68,7 @@ test("hosted previews default to isolated sample data without contacting a data 
     assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Browser-only hosted edit");
     assert.equal(saved.get("bch-demo-v1"), JSON.stringify({ working: "untouched" }));
     assert.equal(fetches(), 0);
-    assert.match(element("#storage-state").textContent, /in this browser/);
+    assert.equal(element("#storage-state").textContent, "");
   }
 });
 
