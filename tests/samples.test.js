@@ -102,6 +102,23 @@ test("member examples support simulated payments and host review without replaci
   assert.ok(!db.pointEntries.some((p) => p.ear === "MEM-DEMO-3"));
 });
 
+test("existing sample databases gain member examples without changing saved applications", () => {
+  const db = samples.buildSampleSeed();
+  const application = db.applications.find((a) => a.recipientName === "Jamie Sample");
+  db.applications = db.applications.filter((a) => a.id !== application.id);
+  db.events = db.events.filter((e) => e.catalogId !== "CATD2");
+  db.registrations = db.registrations.filter((r) => r.catalogId !== "CATD2");
+  db.pointEntries = db.pointEntries.filter((p) => p.ear !== "MEM-DEMO-3");
+  delete db.sampleMemberExamplesVersion;
+  const saved = structuredClone(db.applications);
+  samples.populateClubSamples(db);
+  assert.deepEqual(db.applications.slice(0, saved.length), saved);
+  assert.ok(db.applications.some((a) => a.recipientName === "Jamie Sample"));
+  assert.equal(db.events.filter((e) => e.catalogId === "CATD2").length, 2);
+  assert.equal(db.registrations.filter((r) => r.catalogId === "CATD2" && r.householdId === "H1").length, 1);
+  assert.equal(db.pointEntries.filter((p) => p.ear === "MEM-DEMO-3").length, 4);
+});
+
 test("sample host accounts have published shows and existing samples gain them once", () => {
   const db = B.buildSeed();
   for (const club of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {

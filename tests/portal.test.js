@@ -729,6 +729,19 @@ test("member account and memberships are breed-club only; what is owed is listed
   assert.match(App.views.showentries().html, /Set an entry fee/);
 });
 
+test("member account header links to the existing overview", () => {
+  const App = browser();
+  App.demoSessions.member = true;
+  App.testLocation.hash = "#memberships";
+  App.render();
+  assert.match(App.$("#hdr").innerHTML, /href="#me" data-go="me">My account/);
+  App.go("me");
+  assert.equal(App.testLocation.hash, "me");
+  App.testLocation.hash = "#me";
+  App.render();
+  assert.match(App.$("#app").innerHTML, /Account contacts/);
+});
+
 test("all portal routes render, links are wired, and host sanctions omit exhibitor payment status", () => {
   const App = browser();
   for (const route of ["welcome", "me", "memberships", "mysanctions", "points", "results", "clubpoints", "pointentry",
