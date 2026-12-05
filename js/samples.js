@@ -97,6 +97,57 @@
     }
     db.sampleHostJudgesVersion = 1;
   }
+  function addMemberExamples(db) {
+    if (db.sampleMemberExamplesVersion === 1) return;
+    const household = db.households.find((h) => h.id === "H1");
+    const person = household?.people.find((p) => p.id === "H1-1" && p.division === "Adult");
+    if (!household || !person) {
+      console.warn("Cannot add member sample data: the demo household or adult exhibitor is unavailable.");
+      return;
+    }
+
+    if (!db.applications.some((a) => a.requesterHouseholdId === household.id && a.people.some((p) => p.name === "Jamie Sample"))) {
+      B.submitMembership(db, { clubKey: "breed", householdId: null, requesterHouseholdId: household.id,
+        recipientChoice: "other", recipientExisting: "no", recipientName: "Jamie Sample", action: "new", plan: "Individual",
+        years: 1, region: "Domestic", people: [{ name: "Jamie Sample", division: "Adult", dob: "" }],
+        email: "jamie.sample@example.com", phone: "202-555-0182", address: "100 Sample Lane, Logan, UT 84321",
+        state: "UT", country: "USA", rabbitry: "", payment: "Card (demo)", consent: true }, B.TODAY);
+    }
+
+    const event = B.openEntryEvents(db, B.TODAY).find((e) => e.id === "CATD2");
+    if (event && event.shows.length >= 2 && event.shows.every((s) => s.type === "Open")) {
+      const ears = ["MEM-DEMO-1", "MEM-DEMO-2"];
+      const duplicate = db.registrations.some((r) => r.catalogId === event.id && r.exhibitorId === person.id &&
+        r.status !== "Withdrawn" && r.rabbits.some((rabbit) => ears.includes(rabbit.ear.toUpperCase())));
+      if (!duplicate) B.submitRegistration(db, event.id, { householdId: household.id, exhibitorId: person.id,
+        email: "member.preview@example.com", rabbits: ears.map((ear, i) => ({ ear, breed: "Rhinelander",
+          variety: i ? "Blue" : "Black", sex: i ? "Buck" : "Doe", className: "Senior", shows: event.shows.map((show) => show.arba) })) }, B.TODAY);
+
+      for (const [index, method] of [[0, "Card (demo)"], [1, "Check"]]) {
+        const show = event.shows[index];
+        const taken = db.sanctions.some((s) => s.arba === show.arba) ||
+          db.events.some((e) => e.status === "requested" && e.shows.some((s) => s.arba === show.arba));
+        if (taken) continue;
+        db.events.push({ id: B.nextId(db, "E"), catalogId: event.id, club: event.club, city: event.city,
+          state: event.state, date: event.date, secretary: event.secretary, secEmail: event.secEmail,
+          requestedBy: person.name, requesterEmail: "member.preview@example.com", requesterHouseholdId: household.id,
+          beneficiary: person.name, source: "Portal", receivedOn: B.TODAY, status: "requested", paid: false,
+          paymentMethod: method, report: "upcoming", reportOn: null, note: "", shows: [{ ...show }] });
+      }
+    } else console.warn("Cannot add member show and sanction examples: the demo event is unavailable or entries are closed.");
+
+    const sanction = db.sanctions.find((s) => s.number === "RHYOA4862" && s.type === "Open");
+    const show = sanction && db.events.find((e) => e.id === sanction.eventId && e.status === "sanctioned");
+    if (show && show.date <= B.TODAY && household.active && household.joined <= show.date && (!household.expires || household.expires >= show.date)) {
+      for (const [category, points] of [["Sweepstakes", 12], ["Quality Points", 2], ["Rabbit of the Year", 4], ["Herdsman", 1]]) {
+        if (db.pointEntries.some((r) => r.personId === person.id && r.ear === "MEM-DEMO-3" && r.sanctionNumber === sanction.number && r.category === category)) continue;
+        B.savePointEntry(db, { householdId: household.id, personId: person.id, sanctionNumber: sanction.number,
+          date: show.date, division: "Open", ear: "MEM-DEMO-3", variety: "Black", category, eventType: "Show",
+          points, award: "BOB", status: "Reviewed", rabbitCount: 8, exhibitorCount: 4, source: "Fictional show report" });
+      }
+    } else console.warn("Cannot add member points examples: the demo sanction or eligible membership is unavailable.");
+    db.sampleMemberExamplesVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
@@ -115,7 +166,7 @@
       }
       db.sampleHostPresidentVersion = 1;
     }
-    if (db.portalSampleVersion === 3) return db;
+    if (db.portalSampleVersion === 3) { addMemberExamples(db); return db; }
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
       if (!Number.isFinite(c.entryFee)) c.entryFee = 4;
@@ -183,6 +234,7 @@
         source: "Report line awaiting club review" });
     }
     db.portalSampleVersion = 3;
+    addMemberExamples(db);
     return db;
   }
   function buildSampleSeed() {

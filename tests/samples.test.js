@@ -13,6 +13,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
+  const sessionSaved = new Map();
   const listeners = {};
   let fetches = 0;
   const context = {
@@ -20,6 +21,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     URLSearchParams,
     location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
     localStorage: { getItem: (key) => isolated && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    sessionStorage: { getItem: (key) => sessionSaved.get(key), setItem: (key, value) => sessionSaved.set(key, value) },
     document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
     setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
@@ -31,13 +33,37 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   vm.createContext(context);
   for (const file of ["core", "public", "storage"]) vm.runInContext(fs.readFileSync(require.resolve("../js/" + file + ".js"), "utf8"), context);
   context.App.views.welcome = () => ({ workspace: "entry", html: "Sample welcome" });
-  return { context, element, saved, listeners, fetches: () => fetches };
+  return { context, element, saved, sessionSaved, listeners, fetches: () => fetches };
 }
+
+test("recent pages menu tracks five other pages in tab session storage", () => {
+  const { context, element, sessionSaved } = browser();
+  const App = context.App;
+  App.demoSessions.breed = true;
+  for (let i = 1; i <= 7; i++) {
+    const name = `recent${i}`;
+    App.views[name] = () => ({ workspace: "breed", admin: true, title: `Page ${i}`, html: `<h1>Page ${i}</h1>` });
+    context.location.hash = `#${name}`;
+    App.render();
+  }
+  const menu = element("#recent-pages").innerHTML;
+  assert.match(menu, /Page 6 · BreedClubHub/);
+  assert.match(menu, /Page 2 · BreedClubHub/);
+  assert.doesNotMatch(menu, /Page 7 ·|Page 1 ·/);
+  assert.equal((menu.match(/data-go=/g) || []).length, 5);
+  const stored = JSON.parse(sessionSaved.get("bch-sample-v2-recent-pages"));
+  assert.equal(stored.length, 6);
+  assert.equal(stored[0].route, "recent7");
+  context.location.hash = "#recent4";
+  App.render();
+  assert.equal(JSON.parse(sessionSaved.get("bch-sample-v2-recent-pages"))[0].route, "recent4");
+  assert.doesNotMatch(element("#recent-pages").innerHTML, /Page 4 ·/);
+});
 
 test("populated sample seed validates and keeps fictional breeders out of actual-public records", () => {
   const db = samples.buildSampleSeed();
   assert.ok(db.applications.length >= 2);
-  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).filter((e) => !e.id.startsWith("CATD")).length + 6);
+  assert.equal(db.registrations.length, B.openEntryEvents(db, B.TODAY).filter((e) => !e.id.startsWith("CATD")).length + 7);
   assert.equal(db.breeders.length, 0);
   assert.ok(samples.SAMPLE_BREEDERS.length >= 3);
   assert.ok(samples.SAMPLE_BREEDERS.every((r) => r.email.endsWith("@example.com")));

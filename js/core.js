@@ -245,6 +245,30 @@ ${navigation(nav, on)}
     sanctionhistory: "Search the issued sanctions and review their report status.",
   };
 
+  let recentPages;
+  const recentKey = `${KEY}-recent-pages`;
+  function renderRecentPages(hash, name, result, workspace) {
+    if (!recentPages) {
+      try {
+        const saved = window.sessionStorage.getItem(recentKey);
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (!Array.isArray(parsed) || parsed.some((item) => !item || typeof item.route !== "string" || typeof item.title !== "string" || typeof item.workspace !== "string")) throw new Error("Recent page history is invalid.");
+        recentPages = parsed.slice(0, 6);
+      } catch (error) {
+        App.reportError(error);
+        recentPages = [];
+      }
+    }
+    if (name !== "signin" && name !== "welcome" && App.views[name] && result.title &&
+        (recentPages[0]?.route !== hash || recentPages[0]?.title !== result.title || recentPages[0]?.workspace !== workspace)) {
+      recentPages = [{ route: hash, title: result.title, workspace }, ...recentPages.filter((item) => item.route !== hash)].slice(0, 6);
+      try { window.sessionStorage.setItem(recentKey, JSON.stringify(recentPages)); }
+      catch (error) { App.reportError(error); }
+    }
+    const links = recentPages.filter((item) => item.route !== hash).slice(0, 5);
+    App.$("#recent-pages").innerHTML = `<details><summary>Recent pages</summary><div>${links.map((item) => `<a href="#${App.esc(item.route)}" data-go="${App.esc(item.route)}">${App.esc(item.title)} · ${App.esc(WORKSPACES[item.workspace]?.name || item.workspace)}</a>`).join("") || "<span>No recent pages yet.</span>"}</div></details>`;
+  }
+
   App.render = () => {
     const hash = location.hash.slice(1) || "welcome";
     const [name, rawArg] = hash.split("/");
@@ -288,6 +312,7 @@ ${navigation(nav, on)}
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
+    renderRecentPages(hash, name, result, workspace);
     const guide = demoGuides[name];
     const notes = [];
     const page = result.html.replace(/<(p|div|small|aside)\b[^>]*\bclass="[^"]*\bdemo-instruction\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g, (match, tag, inner) => { notes.push(inner.trim()); return ""; });

@@ -172,7 +172,7 @@
       notes: officeText(input.notes ?? "", "a note", 1000, true),
       payment: input.payment, consent: input.consent === true, status: "Pending review", paymentStatus: "Not recorded",
     };
-    if (input.clubKey === "breed" && (input.region === "Domestic") !== /^(usa|us|united states|united states of america)$/i.test(row.country)) throw new Error("Choose Domestic for a U.S. address, or Foreign for another country.");
+    if (input.clubKey === "breed" && (input.region === "Domestic") !== /^(usa|us|united states|united states of america)$/i.test(row.country)) throw new Error("The country does not match the membership fee schedule. Contact the club secretary.");
     row.amount = applicationAmount(db, row);
     row.clubName = club.name;
     row.id = nextId(db, "J");

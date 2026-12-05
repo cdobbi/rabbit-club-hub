@@ -93,12 +93,20 @@ test("unconfigured host dues fail explicitly instead of using RRCA fees or zero"
   assert.equal(db.applications.length, 0);
 });
 
+test("breed membership application uses the U.S. rate without a region dropdown", () => {
+  const App = browser(), html = App.views.join("breed").html;
+  assert.doesNotMatch(html, /id="join-region"/);
+  assert.equal(App.ui.join.region, "Domestic");
+  assert.equal(B.applicationAmount(App.db, { ...App.ui.join, date: App.today() }), B.membershipFee("Individual", 1, "new", "Domestic"));
+  assert.throws(() => B.submitMembership(App.db, { ...application(App.db), country: "Canada" }, App.today()), /country does not match/i);
+});
+
 test("points include all four verified categories with private filters and separated running totals", () => {
   const db = samples.buildSampleSeed();
   assert.deepEqual(B.POINT_CATEGORIES, ["Sweepstakes", "Quality Points", "Rabbit of the Year", "Herdsman"]);
   const rows = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", year: 2026 });
   assert.ok(rows.every((r) => r.householdId === "H1"));
-  assert.deepEqual(rows.filter((r) => r.personId === "H1-1").map((r) => r.runningTotal), [32, 56, 74, 116, 144, 180]);
+  assert.deepEqual(rows.filter((r) => r.personId === "H1-1").map((r) => r.runningTotal), [32, 56, 74, 116, 144, 180, 192]);
   assert.deepEqual(rows.filter((r) => r.personId === "H1-3").map((r) => r.runningTotal), [18, 39, 54, 80, 102]);
   const blue = B.pointsLedger(db, { householdId: "H1", category: "Sweepstakes", variety: "Blue" });
   assert.ok(blue.every((r) => r.variety === "Blue"));
@@ -215,6 +223,7 @@ function browser() {
     FormData: class { constructor(form) { return form.values; } },
     location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
     localStorage: { getItem() { return null; }, setItem() {} },
+    sessionStorage: { getItem() { return null; }, setItem() {} },
     document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, addEventListener() {}, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
   };
   context.window = context;
