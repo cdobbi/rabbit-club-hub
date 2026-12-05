@@ -318,9 +318,9 @@ ${sanctions.slice().reverse().map((s) => { const e = App.event(s.eventId) || {};
     return admin("sanctions", `
 <div class="row" style="flex-wrap:wrap"><div><h1>Shows &amp; Sanctions</h1><p class="sub">${d.club.pointsYear} points year · ${sanctions.length} sanctions · ${App.money(fees)}</p></div>
 <div style="display:flex;gap:8px"><a class="btn ghost" data-go="requests">Requests (${requests.length})</a><a class="btn" data-go="newsanction">+ Enter a mailed-in sanction</a></div></div>
-${hostFilter}
-<details class="card" style="margin-bottom:12px"><summary>Published host events</summary><p class="sub">Choose an event to prefill a sanction request from its published shows.</p>${published.map((e) => `<div class="row"><span>${esc(e.club)} · ${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)}</span><button type="button" class="btn sm ghost" data-act="manualForPublishedShow" data-id="${esc(e.id)}">Enter sanction</button></div>`).join("") || '<p class="sub">No upcoming published events for this selection.</p>'}</details>
 <div class="tabs">${tabs.map(([k, l]) => `<a class="${tab === k ? "on" : ""}" onclick="App.ui.sTab='${k}';App.ui.highlight=[];App.render()">${l}</a>`).join("")}</div>
+${hostFilter}
+<div class="toolbar"><label for="published-host-event">Published host events</label><select id="published-host-event" onchange="if(this.value)App.actions.manualForPublishedShow(this.value)" ${published.length ? "" : "disabled"}><option value="">${published.length ? "Choose an event to sanction…" : "No upcoming published events"}</option>${published.map((e) => `<option value="${esc(e.id)}">${esc(e.club)} · ${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)}</option>`).join("")}</select></div>
 ${body}`, { title: "Shows & Sanctions" });
   };
   const reminderDraft = (e) => App.prepareEmailDraft({
@@ -443,8 +443,8 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
     }
     return draft;
   }
-  App.actions.manualForPublishedShow = (el) => {
-    const event = db().showCatalog.find((show) => show.id === el.dataset.id);
+  App.actions.manualForPublishedShow = (id) => {
+    const event = db().showCatalog.find((show) => show.id === id);
     if (!event || event.date < App.today()) return App.toast("Choose an upcoming published event.");
     App.ui.ms = Object.assign(blankDraft(), {
       catalogId: event.id, club: event.club, city: event.city, state: event.state, date: event.date,

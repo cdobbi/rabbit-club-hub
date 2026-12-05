@@ -528,11 +528,14 @@ test("published events appear before entries open and prefill breed sanction req
   App.render = () => {};
   App.save = () => {};
 
-  assert.match(App.views.sanctions().html, /CAT-LINKED/);
+  const sanctionsPage = App.views.sanctions().html;
+  assert.match(sanctionsPage, /<option value="CAT-LINKED">/);
+  assert.ok(sanctionsPage.indexOf("Reports waiting") < sanctionsPage.indexOf("Published host events"));
+  assert.doesNotMatch(sanctionsPage, /data-act="manualForPublishedShow"/);
   assert.match(App.entryShowList(), /Entries not open/);
   assert.match(App.entryShowList(), /ZZZ7711/);
   assert.ok(!B.openEntryEvents(App.db, App.today()).some((show) => show.id === event.id));
-  App.actions.manualForPublishedShow({ dataset: { id: event.id } });
+  App.actions.manualForPublishedShow(event.id);
   assert.equal(App.ui.ms.catalogId, event.id);
   assert.equal(App.ui.ms.secretary, event.secretary);
   assert.equal(App.ui.ms.secEmail, event.secEmail);
@@ -547,7 +550,7 @@ test("published events appear before entries open and prefill breed sanction req
   assert.match(App.views.mysanctions().html, /Pay by credit card \(Stripe demo\)/);
   assert.match(App.views.requests().html, /Stripe is not connected/);
 
-  App.actions.manualForPublishedShow({ dataset: { id: event.id } });
+  App.actions.manualForPublishedShow(event.id);
   App.ui.ms.payStatus = "not received yet";
   App.actions.saveManual();
   assert.match(App.ui.ms.errors.join(" "), /already requested/);
