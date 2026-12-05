@@ -397,7 +397,9 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   assert.ok(html.indexOf("Published shows available to members") < html.indexOf("Breed sanctions &amp; report handoff"));
   App.ui.hostBreedClubId = "breed";
   html = App.views.showadmin().html;
-  assert.equal((reportRows(html).match(/<tr>/g) || []).length, 2);
+  assert.equal((reportRows(html).match(/<tr>/g) || []).length, 4);
+  assert.match(reportRows(html), /GLA9201[\s\S]*?Pending approval/);
+  assert.match(reportRows(html), /GLA9202[\s\S]*?Pending approval/);
   assert.match(html, /RHYOA0951/);
   assert.match(html, /Secretary: Jordan Avery · <a href="mailto:secretary@rrca\.example">/);
   assert.match(html, /President: Morgan Bell · <a href="mailto:president@rrca\.example">/);

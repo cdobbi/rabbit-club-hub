@@ -714,6 +714,18 @@ test("payment settings and demo payment options appear where applicable", () => 
   assert.throws(() => B.submitMembership(fresh, { ...application(fresh), payment: "Bitcoin" }, B.TODAY), /payment preference|already/);
 });
 
+test("entry show names avoid repeated divisions while retaining needed divisions", () => {
+  const App = browser(), event = App.db.showCatalog.find((e) => e.id === "CAT1");
+  event.shows.push({ name: "C", type: "Open", arba: "ZOA0799" });
+  const list = App.views.registershows().html, form = App.views.registershow(event.id).html;
+  for (const html of [list, form]) {
+    assert.match(html, /Open A(?! · Open)/);
+    assert.match(html, /Youth A(?! · Youth)/);
+    assert.match(html, /Full Arch Frenzy · Open/);
+    assert.match(html, /C · Open/);
+  }
+});
+
 test("member account and memberships are breed-club only; what is owed is listed by club", () => {
   const App = browser(), club = App.db.showClubs[0];
   club.members.push({ householdId: "H1", expires: "2027-11-07" });
