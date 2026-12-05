@@ -191,7 +191,7 @@ ${navigation(ADMIN_NAV, on)}
     const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
-<div class="who"><a data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
+<div class="who"><a href="#me" data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }
   function showHeader() {
     return `<a class="workspace-brand" href="#showadmin" data-go="showadmin">HostClubHub</a>

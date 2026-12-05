@@ -71,6 +71,37 @@ test("populated sample seed validates and keeps fictional breeders out of actual
   assert.equal(B.buildSeed().registrations.length, 0);
 });
 
+test("member examples support simulated payments and host review without replacing saved records", () => {
+  const db = samples.buildSampleSeed();
+  const application = db.applications.find((a) => a.requesterHouseholdId === "H1" && a.recipientName === "Jamie Sample");
+  assert.equal(application.status, "Pending review");
+  B.simulateCardPayment(db, "Membership", application.id, "Jordan Avery", "Jamie Sample", B.TODAY);
+  assert.equal(application.paymentStatus, "Recorded");
+  assert.equal(application.status, "Pending review");
+
+  const request = db.events.find((e) => e.catalogId === "CATD2" && e.paymentMethod === "Card (demo)");
+  B.simulateCardPayment(db, "Sanction", request.id, "Jordan Avery", request.beneficiary, B.TODAY);
+  assert.equal(request.paid, true);
+  assert.equal(request.status, "requested");
+  assert.ok(db.events.some((e) => e.catalogId === "CATD2" && e.paymentMethod === "Check" && !e.paid));
+
+  const registration = db.registrations.find((r) => r.catalogId === "CATD2" && r.householdId === "H1");
+  B.reviewRegistration(db, registration.showClubId, registration.id, "Needs correction", "Confirm the variety.");
+  assert.equal(registration.reviewNote, "Confirm the variety.");
+  assert.deepEqual(db.pointEntries.filter((p) => p.ear === "MEM-DEMO-3").map((p) => p.category), B.POINT_CATEGORIES);
+  samples.populateClubSamples(db);
+  assert.equal(registration.reviewNote, "Confirm the variety.");
+  assert.equal(request.paid, true);
+  assert.equal(application.paymentStatus, "Recorded");
+  assert.doesNotThrow(() => B.validateDatabase(db));
+
+  db.registrations = db.registrations.filter((r) => r.id !== registration.id);
+  db.pointEntries = db.pointEntries.filter((p) => p.ear !== "MEM-DEMO-3");
+  samples.populateClubSamples(db);
+  assert.ok(!db.registrations.some((r) => r.id === registration.id));
+  assert.ok(!db.pointEntries.some((p) => p.ear === "MEM-DEMO-3"));
+});
+
 test("sample host accounts have published shows and existing samples gain them once", () => {
   const db = B.buildSeed();
   for (const club of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {

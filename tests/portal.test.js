@@ -637,7 +637,8 @@ test("breed card controls are simulated and payment does not approve the request
   assert.match(App.views.reviewapplications().html, /Pay by credit card \(Stripe demo\)/);
   B.simulateCardPayment(App.db, "Membership", applicationRecord.id, "Jordan Avery", input.people[0].name, App.today());
   assert.equal(applicationRecord.status, "Pending review");
-  assert.doesNotMatch(App.views.reviewapplications().html, /Pay by credit card \(Stripe demo\)/);
+  const row = App.views.reviewapplications().html.split("<tr").find((part) => part.includes(`data-id="${applicationRecord.id}"`));
+  assert.doesNotMatch(row, /Pay by credit card \(Stripe demo\)/);
   assert.equal(App.db.payments.find((payment) => payment.applicationId === applicationRecord.id).method, "Card (demo)");
 });
 

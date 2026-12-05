@@ -132,7 +132,7 @@
           state: event.state, date: event.date, secretary: event.secretary, secEmail: event.secEmail,
           requestedBy: person.name, requesterEmail: "member.preview@example.com", requesterHouseholdId: household.id,
           beneficiary: person.name, source: "Portal", receivedOn: B.TODAY, status: "requested", paid: false,
-          paymentMethod: method, report: "upcoming", reportOn: null, note: "", shows: [{ ...show }] });
+          paymentMethod: method, report: "upcoming", reportOn: null, reminders: [], note: "", shows: [{ ...show }] });
       }
     } else console.warn("Cannot add member show and sanction examples: the demo event is unavailable or entries are closed.");
 
@@ -140,7 +140,7 @@
     const show = sanction && db.events.find((e) => e.id === sanction.eventId && e.status === "sanctioned");
     if (show && show.date <= B.TODAY && household.active && household.joined <= show.date && (!household.expires || household.expires >= show.date)) {
       for (const [category, points] of [["Sweepstakes", 12], ["Quality Points", 2], ["Rabbit of the Year", 4], ["Herdsman", 1]]) {
-        if (db.pointEntries.some((r) => r.personId === person.id && r.ear === "MEM-DEMO-3" && r.sanctionNumber === sanction.number && r.category === category)) continue;
+        if (db.pointEntries.some((r) => r.personId === person.id && r.ear.toUpperCase() === "MEM-DEMO-3" && r.sanctionNumber === sanction.number && r.category === category)) continue;
         B.savePointEntry(db, { householdId: household.id, personId: person.id, sanctionNumber: sanction.number,
           date: show.date, division: "Open", ear: "MEM-DEMO-3", variety: "Black", category, eventType: "Show",
           points, award: "BOB", status: "Reviewed", rabbitCount: 8, exhibitorCount: 4, source: "Fictional show report" });
