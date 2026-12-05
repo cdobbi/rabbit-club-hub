@@ -383,6 +383,30 @@ test("renewal and judge group drafts preserve scope, message and private recipie
   assert.match(App.$("#toast").textContent, /invalid email/);
 });
 
+test("breed email all opens a draft directly for active members without a modal", () => {
+  const App = browser(), drafts = [];
+  App.db.households = [
+    { active: true, email: "first@example.com" },
+    { active: true, email: "second@example.com" },
+    { active: true, email: "second@example.com" },
+    { active: false, email: "inactive@example.com" },
+  ];
+  App.openEmailDraft = (href) => drafts.push(require("../js/email.js").emailDraft(href));
+  App.$("#membership-email-dialog").showModal = () => { throw new Error("Unexpected modal"); };
+  assert.match(App.views.comms().html, /data-act="emailAllBreedMembers"/);
+  App.actions.emailAllBreedMembers();
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].to, "first@example.com");
+  assert.equal(drafts[0].bcc, "second@example.com");
+  assert.match(drafts[0].subject, /Message from/);
+  App.db.households[1].email = "invalid";
+  let message = "";
+  App.toast = (text) => { message = text; };
+  App.actions.emailAllBreedMembers();
+  assert.equal(drafts.length, 1);
+  assert.match(message, /invalid email/i);
+});
+
 test("a simulated exhibitor payment appears in the host entry and totals", () => {
   const App = browser(), row = App.db.registrations.find((r) => r.householdId === "H1" && r.showClubId === App.db.showClubs.find((c) => c.name === "Golden Bear Rabbit Fanciers").id);
   App.ui.showClubId = row.showClubId;

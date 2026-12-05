@@ -349,7 +349,7 @@ ${navigation(nav, on)}
     let href;
     try { href = App.prepareEmailDraft({ to: [to], bcc, subject: subject.trim(), body: body.trim() }); }
     catch (error) { App.toast(error.message); return; }
-    App.$(dialog).close();
+    if (dialog) App.$(dialog).close();
     App.openEmailDraft(href);
   };
   App.actions = {
@@ -361,6 +361,11 @@ ${navigation(nav, on)}
         direction: previous?.index === index && previous.direction === "ascending" ? "descending" : "ascending",
       };
       App.applyTableSort(table);
+    },
+    emailAllBreedMembers() {
+      const members = App.db.households.filter((h) => h.active);
+      const clubName = App.db.club.name;
+      openGroupDraft(null, members.map((member) => member.email), `Message from ${clubName}`, `Hello,\n\n\n\nThank you,\n${clubName}`);
     },
     openMembershipReminder(el) {
       const scope = el.dataset.scope;

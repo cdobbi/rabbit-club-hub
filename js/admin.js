@@ -584,7 +584,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
 ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show, then every 30 days until it arrives"], ["Survey or election open", "A poll opens"]]
   .map(([n, w]) => `<tr><td><b>${n}</b></td><td>${w}</td><td><input type="checkbox" checked style="width:auto"></td><td><a class="btn sm ghost" data-act="placeholder">Edit</a></td></tr>`).join("")}
 </tbody></table></div>
-<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="openMembershipReminder" data-scope="breed" data-email-kind="message">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
+<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="emailAllBreedMembers">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
 
   V.settings = () => {
     const c = db().club;
