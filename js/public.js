@@ -313,19 +313,20 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
 <h1>Verify email</h1><p>Demo verification for ${esc(pending.email)}.</p>
 <p>No email was sent. This simulation does not verify ownership or secure the account.</p>
-<button class="btn block" type="button" data-act="completeDemoSignIn">Complete simulated verification</button>
-<button class="btn ghost" type="button" data-act="cancelDemoSignIn">Change email</button></div>` };
+<button class="btn block" type="button" data-act="completeDemoSignIn">Complete simulated verification</button></div>` };
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
 ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul><p>Mock sign-in only; data is not secured or private.</p>` : ""}
-<label for="signin-email">Email</label><input id="signin-email" type="email" required value="${esc(email || "demo@example.com")}">
-<p class="demo-instruction">This is a preview, not a secure login. No password or sign-in link is sent.</p>
+<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "demo@example.com")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<p class="demo-instruction">Use a fictional demo password. This preview does not authenticate accounts or send a sign-in link.</p>
 <button class="btn block" type="submit">Continue</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
   App.actions.demoSignIn = () => {
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
+    if (!App.$("#signin-password").value) return App.toast("Enter a demo password.");
     const workspace = form.dataset.workspace;
     let email;
     try { email = B.contactEmail(App.$("#signin-email").value).toLowerCase(); }
@@ -343,9 +344,15 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
     App.ui.signinVerification = { workspace, email, clubId };
     App.render();
   };
-  App.actions.cancelDemoSignIn = () => {
-    delete App.ui.signinVerification;
-    App.render();
+  App.actions.toggleSigninVisibility = (button) => {
+    const field = button.dataset.field;
+    if (!["email", "password"].includes(field)) return;
+    const input = App.$("#signin-" + field);
+    const visible = input.type === "password";
+    input.type = visible ? (field === "email" ? "email" : "text") : "password";
+    button.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${field}`);
+    button.setAttribute("title", `${visible ? "Hide" : "Show"} ${field}`);
+    button.setAttribute("aria-pressed", String(field === "password" ? visible : !visible));
   };
   App.actions.completeDemoSignIn = () => {
     const pendingVerification = App.ui.signinVerification;

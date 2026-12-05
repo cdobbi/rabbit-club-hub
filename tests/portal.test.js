@@ -726,19 +726,36 @@ test("entry show names avoid repeated divisions while retaining needed divisions
   }
 });
 
-test("member account and memberships are breed-club only; what is owed is listed by club", () => {
+test("memberships include linked host clubs without including other households", () => {
   const App = browser(), club = App.db.showClubs[0];
-  club.members.push({ householdId: "H1", expires: "2027-11-07" });
+  const unlinked = App.db.showClubs.find((c) => c.name === "Sagebrush Valley Rabbit Club");
   const html = App.views.me().html;
   assert.match(html, /class="membership-summary">RRCA/);
   assert.ok(!html.includes(`class="membership-summary">${App.esc(club.name)}`));
-  assert.doesNotMatch(App.views.memberships().html, /Host club/);
+  const memberships = App.views.memberships().html;
+  assert.match(memberships, /Rhinelander Rabbit Club of America/);
+  assert.match(memberships, /Great Lakes Rabbit &amp; Cavy Club<\/td><td>Host club<\/td><td>Current/);
+  assert.match(memberships, /Golden Bear Rabbit Fanciers<\/td><td>Host club<\/td><td>Current/);
+  assert.ok(!memberships.includes(`>${App.esc(unlinked.name)}</td><td>Host club`));
 
   const e = App.db.showCatalog[0];
   assert.match(html, new RegExp(`What I owe[\\s\\S]*${App.esc(e.club)}[\\s\\S]*Show entries`));
   assert.match(App.views.showentries().html, /host-exhibitor/);
   delete club.entryFee;
   assert.match(App.views.showentries().html, /Set an entry fee/);
+});
+
+test("host membership expiration and renewal use the linked club's records", () => {
+  const App = browser(), club = App.db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  const member = club.members.find((m) => m.householdId === "H1");
+  member.expires = "2026-10-31";
+  let html = App.views.memberships().html;
+  assert.match(html, /Great Lakes Rabbit &amp; Cavy Club<\/td><td>Host club<\/td><td>Expired/);
+  assert.match(html, new RegExp(`data-act="startRenewal" data-club="${club.id}"`));
+  club.members.push({ ...member, id: "another-member", expires: "2027-12-31" });
+  html = App.views.memberships().html;
+  assert.match(html, /Great Lakes Rabbit &amp; Cavy Club<\/td><td>Host club<\/td><td>Varies/);
+  assert.doesNotMatch(html, new RegExp(`data-act="startRenewal" data-club="${club.id}"`));
 });
 
 test("member account header links to the existing overview", () => {
@@ -752,6 +769,22 @@ test("member account header links to the existing overview", () => {
   App.testLocation.hash = "#me";
   App.render();
   assert.match(App.$("#app").innerHTML, /Account contacts/);
+});
+
+test("member account contact updates preserve existing email-linked sanctions", () => {
+  const App = browser(), household = App.household("H1");
+  const request = App.db.events.find((event) => event.status === "requested" && !event.requesterHouseholdId);
+  request.requesterEmail = household.email;
+  App.demoSessions.member = true;
+  App.testLocation.hash = "#me";
+  App.actions.saveMemberAccount({ reportValidity: () => true, values: new Map([
+    ["email", "updated@example.com"], ["phone", "202-555-0199"], ["address", "200 Sample Lane"], ["state", "UT"],
+  ]) });
+  assert.equal(household.email, "updated@example.com");
+  assert.equal(household.phone, "202-555-0199");
+  assert.equal(request.requesterHouseholdId, "H1");
+  assert.ok(App.views.mysanctions().html.includes(request.club));
+  assert.match(App.views.signin("member").html, /updated@example\.com/);
 });
 
 test("all portal routes render, links are wired, and host sanctions omit exhibitor payment status", () => {

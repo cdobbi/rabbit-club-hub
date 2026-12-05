@@ -39,15 +39,25 @@
 
   V.memberships = () => {
     const h = App.household(ME);
-    const rows = breedClubs().map((c) => {
+    const breedRows = breedClubs().map((c) => {
       const expires = h.expires;
       const pending = B.clubApplications(db(), c.key, ME).find((a) => a.status === "Pending review");
       const status = h.active ? expires && expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
       return `<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${status}</td><td data-sort-value="${esc(h.active ? expires || "" : "")}">${h.active ? expires ? App.fmt(expires) : "Lifetime" : "-"}</td><td>${pending ? "Application pending" : h.active ? `<a data-act="startRenewal" data-club="${esc(c.key)}">Renew</a>` : link("join/" + c.key, "Apply")}</td></tr>`;
     }).join("");
+    const hostRows = db().showClubs.map((club) => {
+      const members = club.members.filter((member) => member.householdId === ME);
+      if (!members.length) return "";
+      const dates = [...new Set(members.map((member) => member.expires || ""))];
+      const expires = dates.length === 1 ? dates[0] : "";
+      const status = dates.length > 1 ? "Varies" : !expires ? "Not recorded" : expires < App.today() ? "Expired" : "Current";
+      const pending = B.clubApplications(db(), club.id, ME).some((a) => a.status === "Pending review");
+      const action = pending ? "Application pending" : dates.length === 1 && expires ? `<a data-act="startRenewal" data-club="${esc(club.id)}">Renew</a>` : "Contact club";
+      return `<tr><td>${esc(club.name)}</td><td>Host club</td><td>${status}</td><td data-sort-value="${esc(expires)}">${dates.length > 1 ? "Varies" : expires ? App.fmt(expires) : "Not recorded"}</td><td>${action}</td></tr>`;
+    }).join("");
     const applications = db().applications.filter((a) => (a.householdId === ME || a.requesterHouseholdId === ME) && (a.clubKey || "breed") === "breed").slice().reverse();
     return view("member", "memberships", "My memberships", `<h1>My memberships</h1>${memberNav("memberships")}${App.clubChooser()}
-${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows, "", ["text", "text", "text", "text"], "my-memberships")}
+${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + hostRows, "", ["text", "text", "text", "text"], "my-memberships")}
 <h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td data-sort-value="${esc(a.date)}">${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td data-sort-value="${esc(a.plan)}">${esc(a.plan)}<br><small>For: ${esc(a.people.map((p) => p.name).join(", "))}</small></td><td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${App.money(a.amount)}</td><td data-sort-value="${esc(a.paymentStatus === "Recorded" ? "Received" : a.status === "Pending review" ? a.payment === "Check" ? "Waiting for check" : "Not received yet" : a.paymentStatus || "Not recorded")}">${a.paymentStatus === "Recorded" ? (db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? "Simulated payment received" : "Received") : a.status === "Pending review" ? a.payment === "Card (demo)" && a.amount > 0 ? simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", ")) : a.payment === "Check" ? `Waiting for check<br><small>Mail to ${esc(db().club.secretary.mail)}; include application ${esc(a.id)} and the names above.</small>` : `Not received yet<br><small>${App.payHow(a.payment)}</small>` : esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}</td></tr>`).join("") || empty(6, "No applications submitted from this account."), "", ["text", "text", "text", "number", "text", "text"], "my-applications")}
 <p class="demo-instruction">Applications are saved for the club and are not emailed; no payment is collected here.</p>`);
   };
@@ -61,8 +71,27 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], rows, "", ["te
 <div class="grid g11"><section class="card"><h2>Memberships</h2><p class="membership-summary">${esc(db().club.abbr)} · ${App.status(h)}${h.expires ? " through " + App.fmt(h.expires) : ""}</p><p>${link("memberships", "View memberships")}</p></section>
 <section class="card"><h2>My show entries</h2><p>${entries.length} active registrations</p><p>${link("registershows", "View registered rabbits and entry status")}</p><p>${link("mysanctions", "View my sanctions and approvals")}</p></section></div>
 <h2 class="section-title">My household's points · ${db().club.pointsYear}-${Number(db().club.pointsYear) + 1}</h2>${sheet(["Category", "Reviewed total"], totals)}
-<div class="grid g11"><section class="card"><h2>Account contacts</h2><p>${esc(h.email)}<br>${esc(h.phone)}</p><p>${h.people.map((p) => `${esc(p.name)} · ${p.division === "Youth" && p.dob && B.ageOn(p.dob, App.today()) >= 19 ? "Adult (aged out at 19; contact secretary)" : esc(p.division)}`).join("<br>")}</p></section>
+<div class="grid g11"><section class="card"><h2>Account contacts</h2><p>${esc(h.email)}<br>${esc(h.phone)}</p><p>${h.people.map((p) => `${esc(p.name)} · ${p.division === "Youth" && p.dob && B.ageOn(p.dob, App.today()) >= 19 ? "Adult (aged out at 19; contact secretary)" : esc(p.division)}`).join("<br>")}</p><details><summary>Edit account information</summary><form onsubmit="event.preventDefault();App.actions.saveMemberAccount(this)"><label>Email<input name="email" type="email" maxlength="254" required value="${esc(h.email)}"></label><label>Phone (optional, 10 digits)<input name="phone" type="tel" maxlength="100" value="${esc(h.phone)}"></label><label>Mailing address<input name="address" maxlength="500" required value="${esc(h.address)}"></label><label>State<input name="state" maxlength="100" required value="${esc(h.state)}"></label><button class="btn sm" type="submit">Save account information</button></form></details></section>
 <section class="card"><h2>What I owe</h2>${owing.length ? `<table><tbody>${owing.map(([to, what, amount]) => `<tr><td>${esc(to)}<br><small>${esc(what)}</small></td><td class="num">${App.money(amount)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td class="num"><b>${App.money(owingTotal)}</b></td></tr></tbody></table>` : "<p>Nothing owed.</p>"}${owing.some((row) => row[0] === db().club.name) ? `<p>${link("memberships", "Membership payments")} · ${link("mysanctions", "Sanction payments")}</p>` : ""}<p class="demo-instruction">No real money is collected here.</p></section></div>`);
+  };
+  App.actions.saveMemberAccount = (form) => {
+    if (!App.demoSessions.member) return App.toast("Sign in before updating your account.");
+    if (!form.reportValidity()) return;
+    try {
+      const fields = Object.fromEntries(new FormData(form));
+      const email = B.contactEmail(fields.email), phone = B.contactPhone(fields.phone, true);
+      const address = fields.address.trim(), state = fields.state.trim();
+      if (!address || address.length > 500 || !state || state.length > 100) throw new Error("Enter a mailing address and state.");
+      const h = App.household(ME);
+      const oldEmail = h.email?.toLowerCase();
+      for (const event of db().events) {
+        if (oldEmail && !event.requesterHouseholdId && event.requesterEmail?.toLowerCase() === oldEmail) event.requesterHouseholdId = ME;
+      }
+      Object.assign(h, { email, phone, address, state });
+      App.audit("Account information updated", h.id, h.people[0].name);
+      App.toast("Account information saved.");
+      App.render();
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.mysanctions = () => {
     const h = App.household(ME);

@@ -1,7 +1,7 @@
 (function (root) {
   const slides = [
     ["entry", "Start here", "Choose your workspace", "welcome", "One connected app with separate entry points for host clubs, breed clubs and exhibitors. Choose the workspace for what you are here to do.", "Workspaces are demo views."],
-    ["member", "MemberClubHub", "Sign in to MemberClubHub", "signin-member", "Choosing MemberClubHub takes the member to sign-in before their account and show registrations.", "Use the sample email and Continue to demo. This preview does not authenticate users or send a sign-in link."],
+    ["member", "MemberClubHub", "Sign in to MemberClubHub", "signin-member", "Choosing MemberClubHub takes the member to sign-in before their account and show registrations.", "Use the sample email and a fictional password. This screenshot predates the password field; the preview does not authenticate users or send a sign-in link."],
     ["member", "MemberClubHub", "My account", "me", "See membership status, show entries, sanctions and household points in one place.", "The figures and account details are fictional samples, not official results."],
     ["member", "MemberClubHub", "Club information", "home", "A simple club home page brings shows, membership and results together.", "Public information is separate from private account records. Screenshots use fictional show and member data."],
     ["member", "MemberClubHub", "Who is the membership for?", "join-recipient", "Choose yourself or another individual. A matching membership displays its expiration date before you continue.", "A unique match can use first and last name, or first name plus email, phone or membership number. Ambiguous matches need secretary review."],

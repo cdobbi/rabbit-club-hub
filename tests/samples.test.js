@@ -123,6 +123,24 @@ test("host membership examples are reviewable and seeded once without replacing 
   assert.doesNotThrow(() => B.validateDatabase(withDeletion));
 });
 
+test("sample host memberships link the member household and preserve later edits", () => {
+  const db = samples.buildSampleSeed();
+  for (const name of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
+    const club = db.showClubs.find((c) => c.name === name);
+    const member = club.members.find((m) => m.householdId === "H1");
+    assert.equal(member.name, db.households.find((h) => h.id === "H1").people[0].name);
+    member.expires = "2028-03-31";
+    samples.populateClubSamples(db);
+    assert.equal(club.members.filter((m) => m.householdId === "H1").length, 1);
+    assert.equal(member.expires, "2028-03-31");
+  }
+  const club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
+  club.members = club.members.filter((m) => m.householdId !== "H1");
+  samples.populateClubSamples(db);
+  assert.ok(!club.members.some((m) => m.householdId === "H1"));
+  assert.doesNotThrow(() => B.validateDatabase(db));
+});
+
 test("existing sample databases gain member examples without changing saved applications", () => {
   const db = samples.buildSampleSeed();
   const application = db.applications.find((a) => a.recipientName === "Jamie Sample");
@@ -294,13 +312,15 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     assert.equal(preview.signin, true);
     assert.match(preview.html, /Sign in/);
     assert.match(preview.html, /<label for="signin-email">Email<\/label>/);
-    assert.match(preview.html, /id="signin-email" type="email" required value="[^"]+@[^"]+"/);
+    assert.match(preview.html, /id="signin-email" type="email"[^>]*required value="[^"]+@[^"]+"/);
+    assert.match(preview.html, /id="signin-password" type="password"[^>]*required/);
     assert.match(preview.html, /Continue/);
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
-    assert.ok(!/type="password"|Email me a sign-in link/.test(preview.html));
+    assert.doesNotMatch(preview.html, /Email me a sign-in link/);
     context.location.hash = "#signin/" + workspace;
     element("#demo-signin").dataset.workspace = workspace;
     element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "member@example.com";
+    element("#signin-password").value = "sample-password";
     App.actions.demoSignIn();
     assert.ok(!App.demoSessions[workspace]);
     assert.match(App.views.signin(workspace).html, /No email was sent/);
@@ -328,6 +348,7 @@ test("leaving sign-in clears the pending simulated verification", () => {
   context.location.hash = "#signin/member";
   element("#demo-signin").dataset.workspace = "member";
   element("#signin-email").value = "member@example.com";
+  element("#signin-password").value = "sample-password";
   App.actions.demoSignIn();
   assert.ok(App.ui.signinVerification);
   context.location.hash = "#welcome";
@@ -341,6 +362,7 @@ test("host mock accounts show their own club and an available report handoff", (
   const { App } = context;
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
   element("#demo-signin").dataset.workspace = "show";
+  element("#signin-password").value = "sample-password";
   for (const [email, name, other] of [
     ["glrcc.secretary@example.com", "Great Lakes Rabbit &amp; Cavy Club", "Golden Bear Rabbit Fanciers"],
     ["goldenbear.rf@example.com", "Golden Bear Rabbit Fanciers", "Great Lakes Rabbit &amp; Cavy Club"],
@@ -365,6 +387,36 @@ test("host mock accounts show their own club and an available report handoff", (
   App.actions.demoSignIn();
   assert.ok(!App.demoSessions.show);
   assert.match(element("#toast").textContent, /listed host-club demo email/);
+});
+
+test("sign-in requires a password and visibility controls preserve field values", () => {
+  const { context, element } = browser(), { App } = context;
+  context.location.hash = "#signin/member";
+  element("#demo-signin").dataset.workspace = "member";
+  element("#signin-email").value = "member@example.com";
+  element("#signin-password").value = "";
+  App.actions.demoSignIn();
+  assert.equal(App.ui.signinVerification, undefined);
+  assert.match(element("#toast").textContent, /password/i);
+
+  for (const [field, initial, changed] of [["email", "email", "password"], ["password", "password", "text"]]) {
+    const input = element("#signin-" + field), attributes = {};
+    input.type = initial;
+    input.value = field === "email" ? "member@example.com" : "sample-password";
+    const button = { dataset: { field }, setAttribute: (name, value) => { attributes[name] = value; } };
+    App.actions.toggleSigninVisibility(button);
+    assert.equal(input.type, changed);
+    assert.equal(input.value, field === "email" ? "member@example.com" : "sample-password");
+    App.actions.toggleSigninVisibility(button);
+    assert.equal(input.type, initial);
+  }
+  App.actions.demoSignIn();
+  const verification = App.views.signin("member").html;
+  assert.match(verification, /member@example\.com/);
+  assert.doesNotMatch(verification, /Change email|different email/);
+  App.actions.completeDemoSignIn();
+  assert.equal(App.demoSessions.member, true);
+  assert.equal(App.ui.signinVerification, undefined);
 });
 
 test("host handoff status follows validation, saving and simulated delivery", async () => {

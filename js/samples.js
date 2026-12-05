@@ -172,6 +172,26 @@
     }
     db.sampleHostMembershipExamplesVersion = 1;
   }
+  function addMemberHostMemberships(db) {
+    if (db.sampleMemberHostMembershipsVersion === 1) return;
+    const household = db.households.find((h) => h.id === "H1"), person = household?.people[0];
+    if (!person) {
+      console.warn("Cannot add member host memberships: the demo household is unavailable.");
+      return;
+    }
+    for (const name of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
+      const club = db.showClubs.find((c) => c.name === name);
+      if (!club) {
+        console.warn("Cannot add member host membership: the demo club is unavailable:", name);
+        continue;
+      }
+      if (club.members.some((member) => member.householdId === household.id)) continue;
+      club.members.push({ id: B.nextId(db, "HM"), householdId: household.id, name: person.name,
+        division: person.division, dob: person.dob, email: household.email, phone: household.phone,
+        address: household.address, role: "Member", expires: "2027-12-31" });
+    }
+    db.sampleMemberHostMembershipsVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
@@ -190,7 +210,7 @@
       }
       db.sampleHostPresidentVersion = 1;
     }
-    if (db.portalSampleVersion === 3) { addMemberExamples(db); addHostMembershipExamples(db); return db; }
+    if (db.portalSampleVersion === 3) { addMemberExamples(db); addHostMembershipExamples(db); addMemberHostMemberships(db); return db; }
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
       if (!Number.isFinite(c.entryFee)) c.entryFee = 4;
@@ -260,6 +280,7 @@
     db.portalSampleVersion = 3;
     addMemberExamples(db);
     addHostMembershipExamples(db);
+    addMemberHostMemberships(db);
     return db;
   }
   function buildSampleSeed() {
