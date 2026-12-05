@@ -320,6 +320,10 @@ test("membership column sorting keeps filtered rows and sorts names, dates, and 
   assert.match(App.views.members().html, /data-sort-table="breed-members"/);
   assert.match(App.views.memberships().html, /data-sort-table="my-memberships"/);
   assert.match(App.views.showapplications().html, /data-sort-table="host-applications"/);
+  const history = App.views.sanctionhistory().html;
+  assert.match(history, /data-sort-table="sanction-history"/);
+  assert.equal((history.match(/data-act="sortTable"/g) || []).length, 7);
+  assert.match(history, /data-sort-value="\d{4}-\d{2}-\d{2}">[A-Za-z]+ \d{1,2}, \d{4}/);
 });
 
 test("show sorting by entries counts rabbit-show entries, not registration forms", () => {

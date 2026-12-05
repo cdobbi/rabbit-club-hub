@@ -191,8 +191,8 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
 
   V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
     const e = db().events.find((r) => r.id === s.eventId);
-    return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td>${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Received; awaiting review" : "Not received")}</td></tr>`;
-  }).join("") || empty(7, "No issued sanctions."), "sanction-history")}`);
+    return `<tr><td data-sort-value="${esc(e.date)}">${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td data-sort-value="${esc(s.issuedOn)}">${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Received; awaiting review" : "Not received")}</td></tr>`;
+  }).join("") || empty(7, "No issued sanctions."), "sanction-history", ["text", "text", "text", "text", "text", "text", "text"], "sanction-history")}`);
 
   V.showmembers = () => {
     const c = host();
