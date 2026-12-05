@@ -148,6 +148,30 @@
     } else console.warn("Cannot add member points examples: the demo sanction or eligible membership is unavailable.");
     db.sampleMemberExamplesVersion = 1;
   }
+  function addHostMembershipExamples(db) {
+    if (db.sampleHostMembershipExamplesVersion === 1) return;
+    if (!db.households.some((h) => h.id === "H1")) {
+      console.warn("Cannot add host membership examples: the demo requester is unavailable.");
+      return;
+    }
+    for (const [clubName, name, email, state] of [
+      ["Great Lakes Rabbit & Cavy Club", "Alex Sample", "alex.sample@example.com", "MI"],
+      ["Golden Bear Rabbit Fanciers", "Riley Sample", "riley.sample@example.com", "CA"],
+    ]) {
+      const club = db.showClubs.find((c) => c.name === clubName);
+      if (!club || !Number.isFinite(club.dues?.Individual)) {
+        console.warn("Cannot add host membership example: the club or its individual dues are unavailable:", clubName);
+        continue;
+      }
+      if (db.applications.some((a) => a.clubKey === club.id && a.email?.toLowerCase() === email)) continue;
+      B.submitMembership(db, { clubKey: club.id, householdId: null, requesterHouseholdId: "H1",
+        recipientChoice: "other", recipientExisting: "no", recipientName: name, action: "new", plan: "Individual",
+        years: 1, region: "Domestic", people: [{ name, division: "Adult", dob: "" }], email,
+        phone: "202-555-0183", address: "100 Sample Lane", state, country: "USA", rabbitry: "",
+        payment: "Check" }, B.TODAY);
+    }
+    db.sampleHostMembershipExamplesVersion = 1;
+  }
   function populateClubSamples(db) {
     B.addHostReportExamples(db);
     addHostHistoryExamples(db);
@@ -166,7 +190,7 @@
       }
       db.sampleHostPresidentVersion = 1;
     }
-    if (db.portalSampleVersion === 3) { addMemberExamples(db); return db; }
+    if (db.portalSampleVersion === 3) { addMemberExamples(db); addHostMembershipExamples(db); return db; }
     for (const c of db.showClubs) {
       if (!c.dues) c.dues = { Individual: 20, Youth: 10, Family: 30 };
       if (!Number.isFinite(c.entryFee)) c.entryFee = 4;
@@ -235,6 +259,7 @@
     }
     db.portalSampleVersion = 3;
     addMemberExamples(db);
+    addHostMembershipExamples(db);
     return db;
   }
   function buildSampleSeed() {

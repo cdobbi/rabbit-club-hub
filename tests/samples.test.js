@@ -102,6 +102,27 @@ test("member examples support simulated payments and host review without replaci
   assert.ok(!db.pointEntries.some((p) => p.ear === "MEM-DEMO-3"));
 });
 
+test("host membership examples are reviewable and seeded once without replacing saved applications", () => {
+  const db = samples.buildSampleSeed();
+  for (const [clubName, name] of [["Great Lakes Rabbit & Cavy Club", "Alex Sample"], ["Golden Bear Rabbit Fanciers", "Riley Sample"]]) {
+    const club = db.showClubs.find((c) => c.name === clubName);
+    const application = B.clubApplications(db, club.id).find((a) => a.recipientName === name);
+    assert.equal(application.status, "Pending review");
+    B.reviewMembership(db, club.id, application.id, "Approved", { method: "Check", ref: "DEMO" }, B.TODAY);
+    assert.equal(application.status, "Approved");
+    assert.ok(club.members.some((m) => m.name === name));
+  }
+  const count = db.applications.length;
+  samples.populateClubSamples(db);
+  assert.equal(db.applications.length, count);
+  assert.doesNotThrow(() => B.validateDatabase(db));
+  const withDeletion = samples.buildSampleSeed();
+  withDeletion.applications = withDeletion.applications.filter((a) => a.recipientName !== "Alex Sample");
+  samples.populateClubSamples(withDeletion);
+  assert.ok(!withDeletion.applications.some((a) => a.recipientName === "Alex Sample"));
+  assert.doesNotThrow(() => B.validateDatabase(withDeletion));
+});
+
 test("existing sample databases gain member examples without changing saved applications", () => {
   const db = samples.buildSampleSeed();
   const application = db.applications.find((a) => a.recipientName === "Jamie Sample");
