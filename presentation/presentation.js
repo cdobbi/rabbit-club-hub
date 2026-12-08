@@ -1,5 +1,11 @@
 (function () {
-  const slides = window.PRESENTATION_SLIDES;
+  const workspace = new URLSearchParams(location.search).get("workspace");
+  let slides;
+  try { slides = window.presentationSlidesFor(workspace); }
+  catch (error) {
+    document.body.textContent = error.message;
+    return;
+  }
   const $ = (id) => document.getElementById(id);
   const picker = $("slide-picker"), previous = $("previous"), next = $("next"), image = $("screenshot");
   let current = 0;
@@ -16,16 +22,18 @@
     document.body.dataset.section = slide.theme;
     $("section").textContent = slide.section;
     $("title").textContent = slide.title;
+    $("info-title").textContent = slide.title;
     $("description").textContent = slide.description;
     $("boundary").textContent = slide.boundary;
+    $("boundary").hidden = !slide.boundary;
     $("progress").textContent = `${current + 1} / ${slides.length}`;
     picker.value = String(current);
     previous.disabled = current === 0;
     next.disabled = current === slides.length - 1;
     $("image-error").hidden = true;
-    const imageUrl = slide.image + "?v=workspace-colors-1";
+    const imageUrl = slide.image + "?v=workspace-2";
     image.src = imageUrl;
-    image.alt = `${slide.section}: ${slide.title} - demo screenshot`;
+    image.alt = `${slide.section}: ${slide.title}`;
     $("full-image").href = imageUrl;
     $("full-image").scrollTop = 0;
     document.title = `${slide.title} - Rabbit Club Hub walkthrough`;
@@ -37,9 +45,10 @@
   previous.addEventListener("click", () => go(current - 1));
   next.addEventListener("click", () => go(current + 1));
   picker.addEventListener("change", () => go(Number(picker.value)));
+  $("info").addEventListener("click", () => $("info-dialog").showModal());
   image.addEventListener("error", () => { $("image-error").hidden = false; });
   document.addEventListener("keydown", (event) => {
-    if (event.target.closest("select,input,textarea") || event.altKey || event.ctrlKey || event.metaKey) return;
+    if ($("info-dialog").open || event.target.closest("select,input,textarea") || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
       go(current + (event.key === "ArrowRight" ? 1 : -1));

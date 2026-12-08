@@ -61,6 +61,7 @@ When the user resumes, start with all memberships in MemberClubHub, then revisit
 
 ## Working rules
 
+- Present pages as a finished product without demo wording. Put all explanations in information pop-up modals, not on the page.
 - Keep it simple. Reuse existing pages and records; don't rebuild what already works.
 - Keep the current design and colors.
 - The landing page does one thing: choose a workspace. Joining or choosing clubs happens inside MemberClubHub.

@@ -17,8 +17,8 @@
   };
   const shown = (status) => status.replace(" (demo)", "");
   App.stepChecks["entry-rabbit"] = (card) => (card.querySelector("input[type=checkbox]:checked") ? "" : "Choose at least one show for this rabbit.");
-  const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
-  const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe (demo)" ? "simulated" : "received"} · ${esc(r.entryPayment.method)}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
+  const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${r.entryPayment?.method === "Stripe (demo)" ? "Payment entry saved" : b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
+  const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe (demo)" ? "entry saved" : "received"} · ${esc(shown(r.entryPayment.method))}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
   App.entryShowList = () => {
     const events = B.publishedHostEvents(App.db, App.today());
     return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
@@ -35,12 +35,12 @@
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
 <p class="demo-instruction">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit an entry.</p>
 ${App.memberNav("registershows")}
-<div class="demo-instruction">Sample shows and registrations stay in this app. No fees are collected, entries emailed or real-show acceptance given. Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
+<div class="demo-instruction">Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
 <section class="card"><h2>Participating host club shows</h2>${App.entryShowList()}</section>
 <h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
       const canSimulatePayment = App.sampleMode && !r.entryPayment && (B.entryBalance(App.db, r)?.due || 0) > 0;
-      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${canSimulatePayment ? `<br><button class="btn sm ghost" data-act="simulateStripeEntryPayment" data-id="${esc(r.id)}">Simulate Stripe payment</button><br><small>Demo only; Stripe is not connected and no money is charged.</small>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)} · Reviewed locally, not accepted into a real show.</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="sub">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
+      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${canSimulatePayment ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Entry", r.id, r.exhibitor)}</details>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="demo-instruction">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
     }).join("") || '<tr><td colspan="6">No rabbit registrations submitted yet.</td></tr>'}</tbody></table></section>` };
   };
   V.registershow = (id) => {
@@ -51,7 +51,7 @@ ${App.memberNav("registershows")}
       const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (delete App.ui.steps["entry-steps"], App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
       const exhibitorName = esc(h.people.find((p) => p.id === draft.exhibitorId)?.name || "");
       return { workspace: "member", area: "registershows", title: "Rabbit registration", html: `<h1>Enter rabbits</h1><p class="sub">${esc(eventLabel(event))}</p>
-<p class="demo-instruction">Local submission for secretary review only. Confirm entry fees, deadlines, breed eligibility and official class rules with the show secretary; no real-show acceptance or payment occurs here.</p>
+<p class="demo-instruction">Confirm entry fees, deadlines, breed eligibility and official class rules with the show secretary.</p>
 ${draft.error ? `<div class="err" role="alert">${esc(draft.error)}</div>` : ""}
 <form id="rabbit-entry-form" onsubmit="event.preventDefault();App.actions.submitEntry()">
 <div class="stepper" id="entry-steps">
@@ -96,15 +96,15 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     const draft = captureDraft();
     try {
       const row = B.submitRegistration(App.db, draft.catalogId, { ...draft, householdId }, App.today());
-      App.audit("Rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits · no payment or email`, row.exhibitor);
+      App.audit("Rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits`, row.exhibitor);
       App.ui.entryDraft = null;
       delete App.ui.steps["entry-steps"];
-      App.toast("Registration saved for show-secretary review. No payment or real-show entry.");
+      App.toast("Registration saved for show-secretary review.");
       App.go("registershows");
     } catch (error) { App.reportError(error); draft.error = error.message; App.render(); }
   };
   App.actions.withdrawEntry = (el) => {
-    if (!confirm("Withdraw this registration? Nothing will be emailed.")) return;
+    if (!confirm("Withdraw this registration?")) return;
     try {
       const row = B.withdrawRegistration(App.db, householdId, el.dataset.id);
       App.audit("Registration withdrawn", el.dataset.id, row.exhibitor);
@@ -112,11 +112,11 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   App.actions.simulateStripeEntryPayment = (el) => {
-    if (!App.sampleMode) return App.toast("Simulated Stripe payments are available only in sample mode.");
+    if (!App.sampleMode) return App.toast("Card payment is unavailable.");
     try {
       const row = B.simulateStripeEntryPayment(App.db, householdId, el.dataset.id, App.today());
-      App.audit("Simulated Stripe entry payment", `${row.id} · ${App.money(row.entryPayment.amount)} · no money charged`, row.exhibitor);
-      App.toast("Simulated payment recorded for the host club. No money was charged.");
+      App.audit("Simulated Stripe entry payment", `${row.id} · ${App.money(row.entryPayment.amount)}`, row.exhibitor);
+      App.toast("Payment entry saved for the host club.");
       App.render();
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
@@ -131,8 +131,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
       exhibitors.get(key).rows.push(r);
     }
     return { workspace: "show", area: "showentries", title: "Exhibitor entries", html: `<h1>Exhibitor entries</h1>
-<p class="demo-instruction">Local registrations for this host club only. Reviewing is not real-show acceptance or class/eligibility validation. Receipts and simulated payments are not transactions. No emails or judging reports are generated.</p>
-${!Number.isFinite(c.entryFee) ? `<p class="hint">Set an entry fee per rabbit per show in <a href="#hostsettings" data-go="hostsettings">Dues &amp; voting</a> to see what each exhibitor owes.</p>` : ""}
+${!Number.isFinite(c.entryFee) ? `<p class="demo-instruction">Set an entry fee per rabbit per show in <a href="#hostsettings" data-go="hostsettings">Dues &amp; voting</a> to see what each exhibitor owes.</p>` : ""}
 <div class="toolbar"><input id="host-entry-search" type="search" aria-label="Search exhibitor entries" placeholder="Search exhibitor, ear number or status..." oninput="App.filterHostEntries(this.value)"></div>
 <div id="host-entry-rows">${[...exhibitors.values()].map((exhibitor) => {
       const active = exhibitor.rows.filter((r) => r.status !== "Withdrawn");
@@ -144,7 +143,7 @@ ${!Number.isFinite(c.entryFee) ? `<p class="hint">Set an entry fee per rabbit pe
       }, { entries: 0, owed: 0, paid: 0, due: 0 });
       const search = exhibitor.rows.flatMap((r) => [r.exhibitor, r.email, ...r.rabbits.map((rabbit) => rabbit.ear), shown(r.status)]).join(" ");
       return `<details class="card host-exhibitor" data-key="${esc(JSON.stringify([exhibitor.rows[0].householdId, exhibitor.rows[0].exhibitorId]))}" data-search="${esc(search)}"><summary><strong>${esc(exhibitor.name)}</strong><span>${totals.entries} rabbit-show entries</span>${Number.isFinite(c.entryFee) ? `<span>Entry total ${App.money(totals.owed)}</span><span>Due ${App.money(totals.due)}</span>` : "<span>Entry fee not set</span>"}</summary>
-${Number.isFinite(c.entryFee) ? `<p>Owed ${App.money(totals.owed)} · Received ${App.money(totals.paid)} · Due ${App.money(totals.due)}</p>` : ""}
+${Number.isFinite(c.entryFee) ? `<p>Owed ${App.money(totals.owed)} · Recorded ${App.money(totals.paid)} · Due ${App.money(totals.due)}</p>` : ""}
 ${exhibitor.rows.map((r) => {
         const event = App.db.showCatalog.find((e) => e.id === r.catalogId);
         return `<section class="host-registration"><h2>${esc(event?.date)} · ${esc(event?.city)}</h2><p>${esc(r.id)} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a><br>Review: ${esc(shown(r.status))}<br>Entry payment: ${payment(r)}</p>
@@ -173,7 +172,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       const f = Object.fromEntries(new FormData(form));
       const row = B.recordEntryPayment(App.db, club().id, form.dataset.id, { amount: Number(f.amount), method: f.method, ref: f.ref }, App.today());
       App.audit("Host entry receipt recorded", `${row.id} · ${App.money(row.entryPayment.amount)}`);
-      App.toast("Receipt recorded for this entry. No transaction processed.");
+      App.toast("Receipt recorded for this entry.");
       refreshHostEntry(form);
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
@@ -182,7 +181,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       const fields = Object.fromEntries(new FormData(form));
       const row = B.reviewRegistration(App.db, club().id, form.dataset.id, fields.status, fields.note);
       App.audit("Registration reviewed", `${row.id} · ${row.status}`);
-      App.toast("Review saved. MemberClubHub can see it; no email sent.");
+      App.toast("Review saved. MemberClubHub can see it.");
       refreshHostEntry(form);
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };

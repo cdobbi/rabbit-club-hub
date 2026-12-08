@@ -279,7 +279,7 @@ test("judging views and show sorting retain their requested controls", () => {
   assert.equal((contacts.match(/data-act="sortTable"/g) || []).length, 5);
   assert.doesNotMatch(App.views.hostcontacts("officers").html, /data-sort-table="host-judges"/);
   assert.doesNotMatch(contacts, /judge-chart|Judging assignments/);
-  assert.match(contacts, /Simulate email verification/);
+  assert.match(contacts, /Record verification/);
   assert.match(history, /Completed assignments/);
   assert.doesNotMatch(history, /Host club:|Great Lakes Rabbit/);
   App.render = () => {};
@@ -287,7 +287,7 @@ test("judging views and show sorting retain their requested controls", () => {
   const judge = club.judges[0];
   App.actions.simulateJudgeVerification({ dataset: { id: judge.id } });
   assert.equal(judge.demoEmailVerified, true);
-  assert.match(App.views.hostcontacts("judges").html, /Demo verification complete; email not actually verified/);
+  assert.match(App.views.hostcontacts("judges").html, /Verification entry saved/);
   App.ui.showHistoryOpen = true;
   const dashboard = App.views.showadmin().html;
   assert.equal((dashboard.match(/data-act="sortShows" data-key="date"/g) || []).length, 2);
@@ -423,13 +423,25 @@ test("breed email all opens a draft directly for active members without a modal"
 test("a simulated exhibitor payment appears in the host entry and totals", () => {
   const App = browser(), row = App.db.registrations.find((r) => r.householdId === "H1" && r.showClubId === App.db.showClubs.find((c) => c.name === "Golden Bear Rabbit Fanciers").id);
   App.ui.showClubId = row.showClubId;
-  assert.match(App.views.registershows().html, /Simulate Stripe payment/);
+  assert.match(App.views.registershows().html, /Record card payment/);
   App.render = () => {};
   App.actions.simulateStripeEntryPayment({ dataset: { id: row.id } });
   const host = App.views.showentries().html;
-  assert.match(host, /Stripe \(demo\)/);
-  assert.match(host, /Paid in full/);
-  assert.match(App.views.registershows().html, /Stripe \(demo\)/);
+  assert.match(host, /Payment entry saved/);
+  assert.match(App.views.registershows().html, /Payment entry saved/);
+});
+
+test("payment forms prefill names and fixed example card fields", () => {
+  const App = browser();
+  for (const kind of ["Membership", "Sanction", "Entry"]) {
+    const form = App.simulatePaymentForm(kind, "example", "Jamie Sample");
+    assert.match(form, /name="beneficiary"[^>]*value="Jamie Sample"/);
+    assert.match(form, /name="payer"[^>]*value="[^"]+"/);
+    assert.match(form, /value="4242 4242 4242 4242" readonly/);
+    assert.match(form, /value="12\/34" readonly/);
+    assert.match(form, /value="123" readonly/);
+    assert.match(form, kind === "Entry" ? /simulateStripeEntryPayment\(this\)/ : /simulateCardPayment\(this\)/);
+  }
 });
 
 test("Great Lakes exhibitor entries provide searchable demo rows", () => {
@@ -584,8 +596,9 @@ test("published events appear before entries open and prefill breed sanction req
   assert.deepEqual(Array.from(request.shows, (show) => show.name), ["A", "C"]);
   assert.equal(request.city, event.city);
   assert.equal(request.paymentMethod, "Card (demo)");
-  assert.match(App.views.mysanctions().html, /Pay by credit card \(Stripe demo\)/);
-  assert.match(App.views.requests().html, /Stripe is not connected/);
+  assert.match(App.views.mysanctions().html, /Record card payment/);
+  assert.match(App.views.requests().html, /Card payment/);
+  assert.doesNotMatch(App.views.requests().html, /Stripe is not connected/);
 
   App.actions.manualForPublishedShow(event.id);
   App.ui.ms.payStatus = "not received yet";
@@ -634,11 +647,11 @@ test("breed card controls are simulated and payment does not approve the request
   const App = browser();
   const input = { ...application(App.db), payment: "Card (demo)" };
   const applicationRecord = B.submitMembership(App.db, input, App.today());
-  assert.match(App.views.reviewapplications().html, /Pay by credit card \(Stripe demo\)/);
+  assert.match(App.views.reviewapplications().html, /Record card payment/);
   B.simulateCardPayment(App.db, "Membership", applicationRecord.id, "Jordan Avery", input.people[0].name, App.today());
   assert.equal(applicationRecord.status, "Pending review");
   const row = App.views.reviewapplications().html.split("<tr").find((part) => part.includes(`data-id="${applicationRecord.id}"`));
-  assert.doesNotMatch(row, /Pay by credit card \(Stripe demo\)/);
+  assert.doesNotMatch(row, /Record card payment/);
   assert.equal(App.db.payments.find((payment) => payment.applicationId === applicationRecord.id).method, "Card (demo)");
 });
 
@@ -674,7 +687,7 @@ test("host corrections and breed delivery confirmations appear in both workspace
   assert.match(App.db.audit[0].detail, /Please check delivery/);
   App.workspace = "breed";
   await App.actions.updateReportHandoff(form("breed", "received", "Delivery confirmed"));
-  assert.match(App.views.showadmin().html, />Sent/);
+  assert.match(App.views.showadmin().html, />Received/);
   assert.match(App.views.sanctions().html, /Delivery manually confirmed/);
   assert.equal(event.report, "pending");
   assert.match(App.db.audit[0].detail, /Delivery confirmed/);
@@ -683,7 +696,7 @@ test("host corrections and breed delivery confirmations appear in both workspace
 test("breed-club show names and points refer to memberships and members", () => {
   const App = browser();
   assert.match(App.views.match().html, /Review show names/);
-  assert.match(App.views.match().html, /does not import show reports or calculate points/);
+  assert.doesNotMatch(App.views.match().html, /does not import show reports or calculate points/);
   assert.doesNotMatch(App.views.match().html, /Match exhibitors to members/);
   assert.match(App.views.admin().html, /show names to review/);
   assert.match(App.views.m("H1").html, /Linked show names/);
@@ -820,7 +833,10 @@ test("encoded category links render the requested category through the real rout
 
 test("demos have separate navigation and service pricing is hidden", () => {
   const App = browser(), welcome = App.views.welcome().html;
-  for (const role of ["show", "breed", "member"]) assert.match(welcome, new RegExp(`data-go="signin/${role}"`));
+  for (const role of ["show", "breed", "member"]) {
+    assert.match(welcome, new RegExp(`data-go="signin/${role}"`));
+    assert.match(welcome, new RegExp(`presentation/index\\.html\\?workspace=${role}`));
+  }
   assert.doesNotMatch(welcome, /data-go="pricing"/);
   assert.doesNotMatch(welcome, /exhibitors ranked|shows reported|reports waiting|See live standings/);
   App.demoSessions.show = true;
@@ -864,12 +880,12 @@ test("entry details include compact rabbit summaries as well as the desktop tabl
   assert.match(html, /Save review/);
 });
 
-test("limitations live in each page's help dialog, not in a banner", () => {
+test("demo disclaimers are absent from workspace pages and help", () => {
   const App = browser();
   const index = fs.readFileSync(require.resolve("../index.html"), "utf8");
   assert.doesNotMatch(index, /demo-bar|DEMO|demo-reminder/);
-  for (const route of ["signin", "showadmin", "showentries", "registershows", "memberships", "reviewapplications", "host", "join"]) {
-    assert.match(App.views[route]().html, /class="[^"]*demo-instruction/, route);
+  for (const route of ["welcome", "signin", "showadmin", "showentries", "registershows", "memberships", "reviewapplications", "host", "join", "admin", "match", "points"]) {
+    assert.doesNotMatch(App.views[route]().html, /no real (?:payment|money)|no email (?:was )?sent|not secure|fictional demo password|preview does not authenticate|demo does not import/i, route);
   }
 });
 
@@ -878,7 +894,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   App.demoSessions = { show: true, breed: true, member: true };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
-  for (const name of Object.keys(App.views).filter((route) => route !== "pricing")) {
+  for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome"].includes(route))) {
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;
     App.render();

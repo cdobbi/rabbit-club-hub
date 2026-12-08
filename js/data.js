@@ -262,7 +262,7 @@
     beneficiary = officeText(beneficiary, "who the payment is for", 200);
     if (kind === "Membership") {
       const a = clubApplications(db, "breed").find((row) => row.id === id);
-      if (!a || a.status !== "Pending review" || a.payment !== "Card (demo)" || a.paymentStatus === "Recorded" || db.payments.some((p) => p.applicationId === id)) throw new Error("This application cannot receive a simulated card payment.");
+      if (!a || a.status !== "Pending review" || a.payment !== "Card (demo)" || a.paymentStatus === "Recorded" || db.payments.some((p) => p.applicationId === id)) throw new Error("This application cannot receive a card payment entry.");
       if (!Number.isFinite(a.amount) || a.amount <= 0) throw new Error("This application has no amount to pay.");
       if (!a.people.some((p) => p.name.trim().toLowerCase() === beneficiary.toLowerCase())) throw new Error("The person must match someone covered by this application. Choose the correct application or contact the secretary.");
       const payment = addPayment(db, { date, kind, householdId: a.householdId, clubKey: "breed", applicationId: id, amount: a.amount, method: "Card (demo)", ref: "Demo-" + id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary });
@@ -271,7 +271,7 @@
     }
     if (kind === "Sanction") {
       const e = db.events.find((row) => row.id === id);
-      if (!e || e.status !== "requested" || e.paid || e.paymentMethod !== "Card (demo)" || db.payments.some((p) => p.eventId === id)) throw new Error("This request cannot receive a simulated card payment.");
+      if (!e || e.status !== "requested" || e.paid || e.paymentMethod !== "Card (demo)" || db.payments.some((p) => p.eventId === id)) throw new Error("This request cannot receive a card payment entry.");
       if (e.beneficiary && e.beneficiary.trim().toLowerCase() !== beneficiary.toLowerCase()) throw new Error("The name must match who this request is for. Choose the correct request or contact the secretary.");
       const amount = eventTotal(db.club, e);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error("This request has no amount to pay.");

@@ -110,8 +110,8 @@
   const payBtn = (method) => `<a class="btn pay-btn" href="${esc(db().club.payLinks?.[method] || "#")}" target="_blank" rel="noopener noreferrer">Pay with ${esc(method)} →</a>`;
   App.payInstructions = (method, note = "") => {
     const c = db().club;
-    if (method === "Check") return `<div class="pay-info"><span>Mail a check payable to <b>${esc(c.checkTo || c.name)}</b> to <b>${esc(c.secretary.mail)}</b>. ${esc(note)}</span></div>`;
-    if (method === "Card (demo)") return `<div class="pay-info">Save the request first, then use the Stripe demo button from your account. Stripe is not connected and no real payment is made.</div>`;
+    if (method === "Check") return `<p class="demo-instruction">Mail a check payable to <b>${esc(c.checkTo || c.name)}</b> to <b>${esc(c.secretary.mail)}</b>. ${esc(note)}</p>`;
+    if (method === "Card (demo)") return `<p class="demo-instruction">Save the request first, then use the payment form from your account.</p>`;
     return B.paymentMethods(c).includes(method) ? `<div class="pay-info">${payBtn(method)}<span>${esc(note)}</span></div>` : `<div class="pay-info"><span>${esc(method)} isn't set up yet. Choose another way to pay.</span></div>`;
   };
   App.payLine = () => {
@@ -125,16 +125,16 @@
     const d = db(), t = App.today();
     const next = d.events.filter((e) => e.status === "sanctioned" && e.date >= t).sort((a, b) => (a.date < b.date ? -1 : 1));
     return pub("home", `
-<div class="hero"><h1>${esc(d.club.name)}</h1><p>The national specialty club for Rhinelander rabbits: standings, show results and everything you need to show with us.</p>
+<div class="hero"><h1>${esc(d.club.name)}</h1><p class="demo-instruction">The national specialty club for Rhinelander rabbits: standings, show results and everything you need to show with us.</p>
 <a class="btn" style="background:#fff;color:var(--brand)" data-go="join">Join or renew</a> <a class="btn" style="background:rgba(255,255,255,.2)" data-go="signin">Member sign in</a></div>
 <div class="grid g3" style="margin-bottom:24px">
- <a class="big" data-go="standings"><div class="ic">🏆</div><h2>Standings</h2><p>Sweepstakes, Quality Points, Rabbit of the Year and Herdsman, ranked live.</p></a>
+ <a class="big" data-go="standings"><div class="ic">🏆</div><h2>Standings</h2><p class="demo-instruction">Sweepstakes, Quality Points, Rabbit of the Year and Herdsman standings.</p></a>
  <a class="big" data-go="events"><div class="ic">📅</div><h2>Upcoming shows</h2><p>${next.length} sanctioned shows coming up.${next[0] ? ` Next: ${esc(next[0].club)}, ${esc(next[0].city)} ${next[0].state} · ${App.fmtShort(next[0].date)}.` : ""}</p></a>
- <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p>Showing at a host club's show? Get Rhinelander sanctioned there so your wins earn sweepstakes points.</p></a>
+ <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p class="demo-instruction">A Rhinelander sanction allows wins to count toward sweepstakes points.</p></a>
 </div>
 <div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating host club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
-<div class="card"><h2>Your points belong in your account</h2><p>Every rabbit, every show, every running total, in your own account.</p><a data-go="points">Sign in to see your points</a></div>`, "Home");
+<div class="card"><h2>Your points</h2><p class="demo-instruction">Your account contains rabbit and show points and running totals.</p><a data-go="points">Sign in to see your points</a></div>`, "Home");
   };
 
   V.events = () => {
@@ -167,7 +167,7 @@
       : ui.tab === "results" ? byMonth(withResults, resultCard) || `<p class="sub">No results posted yet.</p>`
       : `<div class="seg" role="group" aria-label="Report status"><button class="${ui.status === "pending" ? "on" : ""}" onclick="App.ui.ev.status='pending';App.render()">Waiting (${waiting.length})</button><button class="${ui.status === "done" ? "on" : ""}" onclick="App.ui.ev.status='done';App.render()">Processed (${done.length})</button></div>
 ${lastProcessed ? `<p class="sub">Results last processed ${App.fmt(lastProcessed)}</p>` : ""}${byMonth(ui.status === "done" ? done : waiting, statusRow) || `<p class="sub">Nothing here.</p>`}`;
-    return pub("events", `<h1>Shows</h1><p class="sub">${esc(d.club.abbr)}-sanctioned shows. <a href="#registershows" data-go="registershows">Register rabbits at participating host club shows</a></p>
+    return pub("events", `<h1>Shows</h1><p><a href="#registershows" data-go="registershows">Register rabbits at participating host club shows</a></p><p class="demo-instruction">${esc(d.club.abbr)}-sanctioned shows.</p>
 <p class="demo-instruction">A show report is the results. The host club's show secretary sends it within 30 days, then points post. Entering at a host club's show is separate from breed sanctions.</p>
 <div class="tabs">${tab("upcoming", `Upcoming (${up.length})`)}${tab("results", "Results")}${tab("status", "Report status")}</div>
 <div class="toolbar">${stateFilter}</div>
@@ -195,9 +195,9 @@ ${body}`, "Shows");
     const table = rows.length ? `<div class="card scroll sheet standings-table" tabindex="0" aria-label="Standings"><table><thead><tr><th>Place</th>${heads.map((h, i) => `<th${i >= 2 ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr class="${you(r) ? "mine" : ""}"><td class="place">${r.place}</td>${cells(r).map((c, i) => `<td${i >= 2 ? ' class="num"' : ""}>${c}</td>`).join("")}<td class="num total"><i class="bar" style="width:${Math.round((r.total / max) * 100)}%"></i><b>${r.total.toLocaleString()}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="sub">No results for this selection yet.</p>`;
     const set = (key, value) => `App.ui.standings.${key}='${value}';App.render()`;
     return pub("standings", `<h1>Standings</h1><p class="sub">${esc(db().club.name)} · ${s.year}-${Number(s.year) + 1} points year</p>
-<p class="demo-instruction">Pick a category, then Open or Youth. Standings come from posted show reports. Your own row is highlighted when you are signed in. Sample figures only, not an official calculation.</p>
+<p class="demo-instruction">Pick a category, then Open or Youth. Standings come from posted show reports. Your own row is highlighted when you are signed in.</p>
 <div class="tabs standings-tabs">${B.POINT_CATEGORIES.map((c) => `<a class="${c === s.category ? "on" : ""}" onclick="${set("category", c)}">${c}</a>`).join("")}</div>
-<p class="sub">${STANDINGS[s.category]}</p>
+<p class="demo-instruction">${STANDINGS[s.category]}</p>
 <div class="standings-bar"><div class="seg" role="group" aria-label="Division">${["Open", "Youth"].map((v) => `<button class="${s.division === v ? "on" : ""}" onclick="${set("division", v)}">${v}</button>`).join("")}</div>
 <label class="inline-filter">Year<select onchange="App.ui.standings.year=this.value;App.render()">${years.map((y) => `<option value="${y}" ${y === s.year ? "selected" : ""}>${y}-${Number(y) + 1}</option>`).join("")}</select></label>
 ${hasVariety ? `<label class="inline-filter">Variety<select onchange="App.ui.standings.variety=this.value;App.render()">${[["", "Overall"], ["Black", "Black"], ["Blue", "Blue"]].map(([v, l]) => `<option value="${v}" ${v === s.variety ? "selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
@@ -206,9 +206,9 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
   };
   V.results = V.standings;
 
-  V.breeders = () => pub("breeders", `<h1>Breeders</h1><p class="${App.sampleMode ? "demo-instruction" : "sub"}">${App.sampleMode ? "Fictional directory examples for this preview only. These are not actual breeders or contact information." : `Actual public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. Stored in your local data file, not in source code. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.`}</p>
+  V.breeders = () => pub("breeders", `<h1>Breeders</h1>${App.sampleMode ? "" : `<p class="demo-instruction">Public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.</p>`}
 <div class="toolbar"><input aria-label="Find a breeder" placeholder="Find a breeder by name, rabbitry, city or state…" oninput="App.$$('.breeder-tile').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div>
-<div class="tile-grid">${(App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders).map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeder seed listings are used in working-data mode. Load your local data file or restore a backup containing the imported directory.</p>'}</div>`, "Breeders");
+<div class="tile-grid">${(App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders).map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeders listed.</p>'}</div>`, "Breeders");
 
   /* ---------- Request a sanction (portal) ---------- */
   V.host = () => {
@@ -221,8 +221,8 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
     return pub("host", `
 <div class="rq">
 <h1>Request a Rhinelander sanction</h1>
-<p class="sub">So your wins at a host club's show count toward ${esc(c.abbr)} sweepstakes. Prefer email? <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a></p>
-<p class="demo-instruction">Requests are saved here and are not sent to clubs. After you send one, ${esc(c.abbr)} confirms your payment and approves it, the sanction numbers appear in HostClubHub for the show secretary, and the host club hands off the show report afterward. Open sanctions are $${c.fees.open}; Youth are $${c.fees.youth}, or free with an Open.</p>
+<p class="demo-instruction">Sanctions allow wins at a host club's show to count toward ${esc(c.abbr)} sweepstakes. Email: <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a>.</p>
+<p class="demo-instruction">After you submit a request, ${esc(c.abbr)} reviews it. Open sanctions are $${c.fees.open}; Youth are $${c.fees.youth}, or free with an Open.</p>
 <div class="stepper" id="rq-steps">
 ${App.stepOpen(0, "Which show?", summaryShow, "rq-show")}
   <input id="show" placeholder="Search host club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
@@ -231,10 +231,10 @@ ${App.stepClose()}
 ${App.stepOpen(1, "About you", esc(r.name))}
   <div class="grid g11"><input placeholder="Your name" required aria-label="Your name" value="${esc(r.name)}" oninput="App.ui.rq.name=this.value"><input type="email" required placeholder="Your email" aria-label="Your email" value="${esc(r.email)}" oninput="App.ui.rq.email=this.value"></div>
   <label>Who is this sanction payment for?<input required maxlength="200" placeholder="Exhibitor or exhibitors' names" value="${esc(r.beneficiary || "")}" oninput="App.ui.rq.beneficiary=this.value"></label>
-  <p class="sub">Enter the exhibitor or exhibitors, even when someone else requests or pays for the sanction.</p>
+  <p class="demo-instruction">Enter the exhibitor or exhibitors, even when someone else requests or pays for the sanction.</p>
 ${App.stepClose()}
-${App.stepOpen(2, "How will you pay?", esc(r.pay))}
-  <div class="paypick">${["Card (demo)", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p === "Card (demo)" ? "Credit card (Stripe demo)" : p}</label>`).join("")}</div>
+${App.stepOpen(2, "How will you pay?", esc(r.pay === "Card (demo)" ? "Credit card" : r.pay))}
+  <div class="paypick">${["Card (demo)", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p === "Card (demo)" ? "Credit card" : p}</label>`).join("")}</div>
   ${payInfo}
   <input placeholder="Paying from another account or name? (optional)" value="${esc(r.from)}" oninput="App.ui.rq.from=this.value">
   <div class="rq-total"><b id="tot"></b><a class="btn" data-act="sendRequest">Send request</a></div>
@@ -296,7 +296,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     App.audit("Sanction request received (Portal)", `${e.club} · ${e.shows.length} show(s) · ${App.money(App.total(e))} by ${r.pay} · from ${e.requestedBy}`);
     App.ui.rq = null;
     delete App.ui.steps["rq-steps"];
-    App.toast(r.pay === "Card (demo)" ? "Request saved. Simulate payment under My sanctions; no real charge." : "Request saved. Waiting for the check; no email sent.");
+    App.toast(r.pay === "Card (demo)" ? "Request saved. Payment form available under My sanctions." : "Request saved. Waiting for the check.");
     App.go("mysanctions");
   };
 
@@ -308,25 +308,23 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
-    const email = workspace === "show" ? hostDemoAccounts[0].email : App.sampleMode ? sampleEmail : "demo@example.com";
+    const email = workspace === "show" ? hostDemoAccounts[0].email : App.sampleMode ? sampleEmail : "user@example.com";
     const pending = App.ui.signinVerification;
     if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
-<h1>Verify email</h1><p>Demo verification for ${esc(pending.email)}.</p>
-<p>No email was sent. This simulation does not verify ownership or secure the account.</p>
-<button class="btn block" type="button" data-act="completeDemoSignIn">Complete simulated verification</button></div>` };
+<h1>Verify email</h1><p>${esc(pending.email)}</p>
+<button class="btn block" type="button" data-act="completeDemoSignIn">Continue</button></div>` };
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
-${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul><p>Mock sign-in only; data is not secured or private.</p>` : ""}
-<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "demo@example.com")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-<p class="demo-instruction">Use a fictional demo password. This preview does not authenticate accounts or send a sign-in link.</p>
+${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
+<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "user@example.com")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required${App.sampleMode ? ' value="example-password"' : ""}><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
 <button class="btn block" type="submit">Continue</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
   App.actions.demoSignIn = () => {
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
-    if (!App.$("#signin-password").value) return App.toast("Enter a demo password.");
+    if (!App.$("#signin-password").value) return App.toast("Enter a password.");
     const workspace = form.dataset.workspace;
     let email;
     try { email = B.contactEmail(App.$("#signin-email").value).toLowerCase(); }
@@ -336,7 +334,7 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
       const account = hostDemoAccounts.find((item) => item.email === email);
       const club = account && db().showClubs.find((item) => item.name === account.club);
       if (!club) {
-        App.toast(account ? "This demo club is not available in the current data." : "Use one of the listed host-club demo email addresses.");
+        App.toast(account ? "This club is not available in the current data." : "Use one of the listed host-club email addresses.");
         return;
       }
       clubId = club.id;
@@ -356,10 +354,10 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
   };
   App.actions.completeDemoSignIn = () => {
     const pendingVerification = App.ui.signinVerification;
-    if (!pendingVerification) return App.toast("Start sign-in before completing demo verification.");
+    if (!pendingVerification) return App.toast("Start sign-in before continuing.");
     const { workspace, clubId } = pendingVerification;
     if (workspace === "show") {
-      if (!db().showClubs.some((club) => club.id === clubId)) return App.toast("This demo club is no longer available.");
+      if (!db().showClubs.some((club) => club.id === clubId)) return App.toast("This club is no longer available.");
       App.ui.showClubId = clubId;
       delete App.ui.hostBreedClubId;
       App.ui.publish = null;
@@ -394,18 +392,18 @@ ${workspace === "show" ? `<p>Use one of these fictional host-club accounts:</p><
     catch (error) { feeError = error.message; }
     const select = (key, label, choices) => `<div><label for="join-${key}">${label}</label><select id="join-${key}" onchange="App.ui.join.${key}=${key === "years" ? "+this.value" : "this.value"};App.render()">${choices.map(([v, l]) => `<option value="${v}" ${j[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
     const input = (key, label, type = "text", required = true) => `<div><label for="join-${key}">${label}</label><input id="join-${key}" type="${type}" ${required ? "required" : ""} value="${esc(j[key])}" oninput="App.ui.join.${key}=this.value"></div>`;
-    const descriptions = { Individual: "One adult, age 19 or older.", Youth: "One youth, younger than 19.", "Husband/Wife": "Two adults in the same household.", Family: breed ? "Two adults and up to three children." : "2 to 10 people sharing an address (demo policy)." };
+    const descriptions = { Individual: "One adult, age 19 or older.", Youth: "One youth, younger than 19.", "Husband/Wife": "Two adults in the same household.", Family: breed ? "Two adults and up to three children." : "2 to 10 people sharing an address." };
     const sumMembership = `${j.action === "new" ? "New" : "Renewal"} · ${esc(j.plan)} · ${j.years} yr`, sumPeople = esc(j.people.map((p) => p.name.trim()).filter(Boolean).join(", "));
     const lastStep = breed ? 4 : 3, otherRenewal = j.recipientChoice === "other" && (j.action === "renew" || !!j.matchEvidence);
     return pub("join", `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
 ${breed ? App.clubChooser(key) : ""}
-<p class="demo-instruction">Use sample contact information for now. Youth age out on their 19th birthday, not by school grade. No payment is collected here.</p>
+<p class="demo-instruction">Youth age out on their 19th birthday, not by school grade.</p>
 ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
 <form id="join-form" onsubmit="event.preventDefault();App.actions.submitJoin()">
 <div class="stepper" id="join-steps">
 ${App.stepOpen(0, "Your membership", sumMembership)}${j.currentExpires ? `<p class="note">${j.recipientChoice === "other" ? "Existing membership" : "Your membership"} ${j.currentExpires < App.today() ? "expired" : "expires"} ${App.fmt(j.currentExpires)}.${j.currentExpires >= App.today() ? " A renewal adds time after that date." : ""}</p>` : ""}<div class="join-options">${j.currentExpires ? `<p><b>${j.action === "renew" ? "Renewal" : "New-member rate after grace period"}</b></p>` : select("action", "Membership", [["new", "New membership"], ["renew", "Renewal"]])}${j.currentExpires && otherRenewal ? `<p>Existing plan: <b>${esc(j.plan)}</b></p>` : select("plan", "Plan", (breed ? Object.keys(B.MEMBERSHIP_FEES.Domestic) : ["Individual", "Youth", "Family"]).map((p) => [p, p]))}${select("years", "Term", breed ? [[1, "1 year"], [3, "3 years"]] : [[1, "1 year"]])}${breed ? "" : "<p>Host dues are set by this club's secretary.</p>"}</div>
 ${App.stepClose()}
-${App.stepOpen(1, "Who the membership is for", sumPeople)}${otherRenewal ? `<p>Renewal for <b>${esc(j.recipientName)}</b>. ${j.matchEvidence ? "The matching membership" : "The membership, once identified by the secretary,"} keeps its existing covered members and details.</p>` : `<p class="sub eligibility">${descriptions[j.plan]} Enter the people covered, even if someone else is applying or paying. Shared mailing address.</p>
+${App.stepOpen(1, "Who the membership is for", sumPeople)}${otherRenewal ? `<p>Renewal for <b>${esc(j.recipientName)}</b>.</p><p class="demo-instruction">${j.matchEvidence ? "The matching membership" : "The membership, once identified by the secretary,"} keeps its existing covered members and details.</p>` : `<p class="demo-instruction">${descriptions[j.plan]} Enter the people covered, even if someone else is applying or paying. Shared mailing address.</p>
  <div class="join-person headings"><span>Name</span><span>Division</span><span>Youth birthday</span><span></span></div>
  ${j.people.map((p, i) => `<div class="join-person"><input required aria-label="Person ${i + 1} full name" placeholder="Full name" value="${esc(p.name)}" oninput="App.ui.join.people[${i}].name=this.value"><select aria-label="Person ${i + 1} division" onchange="App.ui.join.people[${i}].division=this.value;App.render()">${["Adult", "Youth"].map((v) => `<option ${p.division === v ? "selected" : ""}>${v}</option>`).join("")}</select><input type="date" aria-label="Person ${i + 1} youth birthday" ${p.division === "Youth" ? "required" : "disabled"} value="${esc(p.dob)}" oninput="App.ui.join.people[${i}].dob=this.value">${j.people.length > 1 ? `<button type="button" class="remove-person" aria-label="Remove person ${i + 1}" onclick="App.ui.join.people.splice(${i},1);App.render()">×</button>` : "<span></span>"}</div>`).join("")}
  ${j.people.length < (j.plan === "Family" ? breed ? 5 : 10 : j.plan === "Husband/Wife" ? 2 : 1) ? `<button type="button" class="btn sm ghost" onclick="App.ui.join.people.push({name:'',division:App.ui.join.people.filter(p=>p.division==='Adult').length<2?'Adult':'Youth',dob:''});App.render()">+ Add person</button>` : ""}`}
@@ -416,12 +414,11 @@ ${App.stepOpen(2, "Contact details", esc(j.email))}<div class="grid contact-grid
 ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money(amount))}<div class="join-payment"><p><b>Payable to ${esc(club.name)}</b></p><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${amount === undefined ? "Not available" : App.money(amount)}</strong></div>
  ${feeError ? `<p class="err" role="alert">${esc(feeError)}</p>` : ""}
  <p class="sub eligibility">${j.region} · USD · ${esc(j.plan)}</p>
- ${select("payment", "How will you pay?", (breed ? ["Card (demo)", "Check"] : B.paymentMethods(db().club)).map((m) => [m, m === "Card (demo)" ? "Credit card (Stripe demo)" : m]))}
- ${breed ? App.payInstructions(j.payment, "Include who the membership is for.") : `<p class="pay-info">Ask this host club's secretary how to pay.</p>`}
- <p class="demo-instruction">${breed ? "Card payment is simulated after saving. No real payment is collected." : "Contact the host club to arrange payment."}</p>
- ${breed ? `<p class="sub eligibility">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
+ ${select("payment", "How will you pay?", (breed ? ["Card (demo)", "Check"] : B.paymentMethods(db().club)).map((m) => [m, m === "Card (demo)" ? "Credit card" : m]))}
+ ${breed ? App.payInstructions(j.payment, "Include who the membership is for.") : `<p class="demo-instruction">Ask this host club's secretary how to pay.</p>`}
+ ${breed ? "" : '<p class="demo-instruction">Contact the host club to arrange payment.</p>'}
+ ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
  <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save application</button>
- <p class="demo-instruction">Saved locally for this club's secretary. No payment or email is sent. Approval is separate.</p>
  </div>${App.stepClose(true)}
 </div></form>`, "Join / Renew", () => App.promptRecipient("join"));
   };
@@ -434,7 +431,7 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
       App.audit("Membership application saved", `${application.id} · ${application.clubName} · ${j.plan} · ${App.money(application.amount)}`);
       App.ui.join = null;
       delete App.ui.steps["join-steps"];
-      App.toast("Application saved for this club. No payment or email sent.");
+      App.toast("Application saved for this club.");
       App.go(j.clubKey === "breed" ? "memberships" : "welcome");
     } catch (error) { App.reportError(error); j.err = error.message; App.render(); }
   };

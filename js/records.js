@@ -65,7 +65,7 @@
     checks.forEach((c) => counts[c.level]++);
     const icon = { ok: "✓", warn: "!", fail: "✕" };
     return { admin: true, area: "records", title: "Records & Audit", html: `
-<div class="row" style="flex-wrap:wrap"><div><h1>Records &amp; Audit</h1><p class="sub">Everything the club has on file, cross-checked, and ready to download for an audit or to double-check.</p></div>
+<div class="row" style="flex-wrap:wrap"><div><h1>Records &amp; Audit</h1><p class="demo-instruction">Everything the club has on file, cross-checked, and ready to download for an audit or to double-check.</p></div>
 <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" data-act="dlAll">⬇ Download all (CSV)</a><a class="btn ghost" data-act="dlBackup">⬇ Full backup (JSON)</a><label class="btn ghost" style="margin:0;color:var(--ink);font-size:15px">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="App.restore(this)"></label><a class="btn ghost" onclick="window.print()">🖨 Print</a></div></div>
 
 <div class="card checks" style="margin-bottom:20px">
@@ -78,10 +78,10 @@
 
 <div class="tabs ds-tabs no-print">${Object.entries(DATASETS).map(([key, d]) => `<a class="${k === key ? "on" : ""}" data-go="records/${key}">${d.label} (${d.rows().length})</a>`).join("")}</div>
 <div class="toolbar no-print"><input placeholder="Search ${esc(ds.label.toLowerCase())}…" oninput="App.filterRows('#dsrows', this.value)"><a class="btn ghost" data-act="dlOne" data-key="${k}">⬇ Download ${esc(ds.label)} (CSV)</a></div>
-<div class="card scroll" style="padding:0 10px"><table><thead><tr>${ds.cols.map((c) => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody id="dsrows">
+<div class="card scroll" style="padding:0 10px"><table><thead><tr>${ds.cols.map((c) => `<th>${esc(c[0] === "Demo report filename" ? "Report filename" : c[0])}</th>`).join("")}</tr></thead><tbody id="dsrows">
 ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${ds.cols.length}" class="sub">Nothing on file.</td></tr>`}
 </tbody></table></div>
-<p class="sub" style="font-size:13px;margin-top:12px">${rows.length} ${esc(ds.label.toLowerCase())} on file. Downloads open in Excel or Google Sheets.</p>` };
+<p class="sub" style="font-size:13px;margin-top:12px">${rows.length} ${esc(ds.label.toLowerCase())} on file.</p><p class="demo-instruction">Downloads open in Excel or Google Sheets.</p>` };
   };
 
   App.actions.dlOne = (el) => {

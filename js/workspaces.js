@@ -10,14 +10,13 @@
   V.welcome = () => {
     return { workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
-<p class="sub">Standings, entries, sanctions and payments. Enter it once.</p>
+<p class="demo-instruction">Standings, entries, sanctions and payments. Enter it once.</p>
 <div class="workspace-cards">
- <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><p>Shows, rabbit entries, sanctions and your club roster.</p><b>Sign in →</b></a>
- <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><p>Memberships, payments, breed sanctions and reports.</p><b>Sign in →</b></a>
- <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><p>Your membership, show entries, renewals and results.</p><b>Sign in →</b></a>
+ <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><b>Sign in →</b></a>
+ <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><b>Sign in →</b></a>
+ <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><b>Sign in →</b></a>
 </div>
-<div class="welcome-tools"><a href="presentation/index.html">Slideshow</a><a href="?sample=1#welcome">Sample data</a></div>
-<p class="demo-instruction">Pick the workspace that matches your role. Use sample or fictional details only. Workspaces are previews, not secure logins. No payments or automatic emails are sent. Product names are provisional.</p>` };
+<div class="welcome-tools"><a href="presentation/index.html?workspace=show">HostClubHub slideshow</a><a href="presentation/index.html?workspace=breed">BreedClubHub slideshow</a><a href="presentation/index.html?workspace=member">MemberClubHub slideshow</a><a href="?sample=1#welcome">Open populated records</a></div>` };
   };
 
   V.pricing = () => {
@@ -29,8 +28,7 @@
  <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p><b>Sign up now and keep this rate for ${p.breedIntroYears} year.</b><br>Then ${p.breedStandardPercent}% of paid dues and sanction fees processed.</p><p>Manage memberships, payment records, sanctions and report review.</p><p>No processing fee on unpaid applications or free sanctions.</p></article>
  <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>for members and exhibitors</small></div><p>Your memberships, renewals, show registrations, rabbits and results in one place.</p><p>No member app subscription. Club dues, sanction fees and show entry fees are separate.</p></article>
 </div>
-<p class="sub" style="margin-top:16px">Introductory periods begin at production launch. Prices in ${esc(p.currency)}. Club fees and payment-provider charges are separate.</p>
-<p class="sub" style="font-size:13px">Preview only. No sign-ups or payments are processed here.</p>` };
+<p class="sub" style="margin-top:16px">Introductory periods begin at production launch. Prices in ${esc(p.currency)}. Club fees and payment-provider charges are separate.</p>` };
   };
 
   V.showadmin = () => {
@@ -72,7 +70,7 @@ ${events.map((e) => {
       const sanctions = breed.sanctions.filter((s) => s.eventId === e.id);
       const eligible = e.status === "sanctioned" && e.paid && sanctions.length && e.date <= App.today();
       const state = App.ui.reportHandoffStates?.[e.id];
-      const status = state === "save-error" || state === "invalid" ? "Issue in sending" : state === "saving" ? "In progress" : e.reportHandoffOverride?.status === "issue" ? "Issue in sending" : e.reportDelivery || e.reportHandoffOverride?.status === "received" ? "Sent" : e.report === "processed" ? "Processed" : "In progress";
+      const status = state === "save-error" || state === "invalid" ? "Issue in saving" : state === "saving" ? "In progress" : e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Issue in sending" : e.reportHandoffOverride?.status === "received" ? "Received" : e.reportDelivery ? "Handoff entry saved" : "In progress";
       const numbers = e.shows.map((s) => {
         const issued = sanctions.find((n) => n.arba === s.arba);
         return issued ? esc(issued.number) : "Pending approval";
@@ -99,13 +97,12 @@ ${events.map((e) => {
     App.ui.reportUpload = { eventId: event.id, file: null, kind: null, ready: false };
     const dialog = App.$("#report-upload-dialog"), manual = event.reportHandoffOverride;
     dialog.innerHTML = `<h2 id="report-upload-title">${canSend ? "Upload report" : "Report an issue"}</h2><p>${esc(event.club)} · ${App.fmt(event.date)}</p>
-${canSend ? `<p>Choose how to upload the report.</p>
-<div class="quick-actions"><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="csv">CSV</button><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="ocr">Image or PDF (OCR)</button></div>
+${canSend ? `<div class="quick-actions"><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="csv">CSV</button><button type="button" class="btn ghost" data-act="chooseReportFile" data-kind="ocr">Image or PDF</button></div>
 <input id="report-csv" type="file" accept=".csv,text/csv" hidden onchange="App.actions.reportFileSelected(this)">
 <input id="report-ocr" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff" hidden onchange="App.actions.reportFileSelected(this)">
 <p id="report-upload-status" role="status" aria-live="polite"></p>
-<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Send to BreedClub</button>
-<span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Sending <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
+<button id="report-upload-send" type="button" class="btn" data-act="handoffReport">Save handoff</button>
+<span id="report-transfer" role="status" aria-live="polite" hidden><span id="report-transfer-progress">Saving handoff <span class="bunny-transfer" aria-hidden="true"><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span><span>🐇</span></span></span><span id="report-transfer-result" hidden></span></span>` : ""}
 ${manual ? `<p>Manual update · ${manual.source === "host" ? "Host club" : "Breed club"} · ${esc(manual.by)} · ${App.fmt(manual.on)}<br>${esc(manual.note)}</p>` : ""}
 <button id="report-upload-close" type="button" class="btn ghost" data-act="closeReportUpload">Close</button>
 <p>Webmaster: <a href="mailto:HopNcode@gmail.com?subject=Issue%20in%20sending">HopNcode@gmail.com</a><br>
@@ -143,7 +140,7 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
       if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
       upload.file = file;
       upload.ready = true;
-      App.$("#report-upload-status").textContent = kind === "ocr" ? `${file.name} loaded. OCR is simulated; no text was extracted.` : `${file.name} loaded. CSV contents are not imported.`;
+      App.$("#report-upload-status").textContent = `${file.name} selected.`;
     } catch (error) {
       if (App.ui.reportUpload !== upload || upload.selection !== selection) return;
       App.reportError(error);
@@ -188,7 +185,7 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
     const minimumTime = new Promise((resolve) => setTimeout(resolve, 5000));
     let failed = false;
     try {
-      if (delivery) App.audit("Show report handed off", `${c.name} → ${delivery.toClub} · ${delivery.filename || (delivery.kind === "csv" ? "CSV selected" : "OCR selected")} · no file uploaded or email sent`);
+      if (delivery) App.audit("Simulated report handoff", `${c.name} → ${delivery.toClub} · ${delivery.filename || (delivery.kind === "csv" ? "CSV selected" : "OCR selected")}`);
       await Promise.all([delivery ? App.flushData() : Promise.resolve(), minimumTime]);
     } catch (error) {
       App.reportError(error);
@@ -204,11 +201,11 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
     if (!delivery) {
       dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = false; });
       App.$("#report-upload-send").hidden = false;
-      App.$("#report-transfer-result").textContent = "Not sent. Load a report before sending.";
+      App.$("#report-transfer-result").textContent = "Choose a report before saving a handoff.";
       return;
     }
     upload.refreshOnClose = true;
-    App.$("#report-transfer-result").textContent = failed || App.dataSaveFailed() ? "Failed to send." : "Successfully sent.";
+    App.$("#report-transfer-result").textContent = failed || App.dataSaveFailed() ? "Failed to save handoff." : "Handoff entry saved.";
     App.$("#report-upload-close").disabled = false;
   };
 
@@ -242,23 +239,24 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
   };
 
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>
-<p class="sub">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
-<div class="card scroll sheet"><table><thead><tr><th>Question</th><th>Simple shared workflow</th><th>Available here</th></tr></thead><tbody>
-<tr><td>Which show and sanctions?</td><td>Publish ARBA numbers once; member selects the show; breed secretary confirms payment and adds the prefix.</td><td><a data-go="showadmin">Available</a></td></tr>
-<tr><td>Who entered and paid?</td><td>MemberClubHub submits rabbits to participating shows; the host club secretary reviews the same entry record. Club membership and sanctions remain separate.</td><td><a href="#showentries" data-go="showentries">Entries</a> · payment and check-in not built</td></tr>
-<tr><td>What won?</td><td>Record classes, counts, placings, ear numbers and awards once; produce reports from those results.</td><td>Later phase · no judging or report parser yet</td></tr>
-<tr><td>Who needs the report?</td><td>Generate exhibitor reports and breed-specific club reports from the same results, using the issued sanctions to identify club recipients.</td><td>Handoff details only · no files sent</td></tr>
-<tr><td>What still needs attention?</td><td>Track pending sanctions, unpaid fees, missing reports and received reports awaiting review separately.</td><td><a data-go="showadmin">Show status</a> / <a data-go="sanctions">breed review</a></td></tr>
-<tr><td>Which points count?</td><td>Breed club checks membership eligibility and applies its approved rules after reviewing the results.</td><td>Sample points only · RRCA formula unverified</td></tr>
+<p class="demo-instruction">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
+<p class="demo-instruction">Publish ARBA numbers once; members select shows and the breed secretary confirms payment and adds the prefix. Members submit rabbits to participating shows; host secretaries review the same entries. Membership and sanctions remain separate.</p>
+<p class="demo-instruction">Judging, check-in, automated report generation and report parsing are future work. Handoff entries save metadata only; no report is transmitted or processed. Breed clubs review results and apply their approved points rules.</p>
+<div class="card scroll sheet"><table><thead><tr><th>Workflow</th><th>Status</th></tr></thead><tbody>
+<tr><td>Shows and sanctions</td><td><a data-go="showadmin">Shows</a></td></tr>
+<tr><td>Entries</td><td><a href="#showentries" data-go="showentries">Entries</a></td></tr>
+<tr><td>Judging and reports</td><td>Future work</td></tr>
+<tr><td>Report handoff</td><td>Handoff entry</td></tr>
+<tr><td>Show status</td><td><a data-go="showadmin">Show status</a> / <a data-go="sanctions">breed review</a></td></tr>
+<tr><td>Points</td><td>Points</td></tr>
 </tbody></table></div>
-<div class="note" style="margin-top:12px">Keep using your existing show software while we test. The next useful input is an authorized sample exhibitor report and breed-club report, with private details removed. We can then confirm the required output fields before building an importer. No ShowPro connection or compatibility is claimed.</div>
-<p class="sub" style="margin-top:12px">Research: <a href="https://www.showprogram.com/" target="_blank" rel="noopener">ShowPro publisher</a> and <a href="https://www.kwcages.com/showpro-rabbit-show-program.html" target="_blank" rel="noopener">published ShowPro III features</a>. This is our own workflow design, not copied software.</p>`, "Show workflow");
+<p class="demo-instruction">Research: <a href="https://www.showprogram.com/" target="_blank" rel="noopener">ShowPro publisher</a> and <a href="https://www.kwcages.com/showpro-rabbit-show-program.html" target="_blank" rel="noopener">published ShowPro III features</a>. This is our own workflow design, not copied software.</p>`, "Show workflow");
 
   V.showpublish = () => {
     const c = currentClub();
     if (!c) return showView("showpublish", "<h1>No host clubs on file</h1>", "Publish a show");
     const p = App.ui.publish || (App.ui.publish = { date: "", city: "", state: "", shows: [{ name: "Open A", type: "Open", arba: "" }], err: "" });
-    return showView("showpublish", `<h1>Publish a show</h1><p class="sub">Enter the ARBA-assigned numbers; this app does not issue ARBA sanctions.</p>${clubPicker()}
+    return showView("showpublish", `<h1>Publish a show</h1><p class="demo-instruction">Enter the ARBA-assigned numbers; this app does not issue ARBA sanctions.</p>${clubPicker()}
 ${p.err ? `<div class="err" role="alert">${esc(p.err)}</div>` : ""}
 <form id="publish-form" onsubmit="event.preventDefault();App.actions.publishShow()"><div class="stepper" id="publish-steps">
 ${App.stepOpen(0, "When and where", p.city ? `${esc(p.city)}, ${esc(p.state)}` : "")}

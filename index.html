@@ -7,7 +7,7 @@
 <meta name="author" content="HopNcode and Warren Ledger">
 <title>Breed Club Hub</title>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=17">
-<link rel="stylesheet" href="css/styles.css?v=signin-fields-1">
+<link rel="stylesheet" href="css/styles.css?v=workspace-2">
 </head>
 <body>
 <div id="app-error" class="app-error" role="alert" hidden>
@@ -32,13 +32,12 @@
 </dialog>
 <dialog id="recipient-dialog" aria-labelledby="recipient-title">
  <form id="recipient-form">
-  <h2 id="recipient-title">Who is this for?</h2>
+  <h2 id="recipient-title">Who is this for? <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h2>
   <label><input type="radio" name="recipient" value="self" required> Me</label>
   <label><input type="radio" name="recipient" value="other" required> Another individual</label>
   <div id="recipient-other" hidden>
    <label>Name<input name="name" maxlength="200" autocomplete="off"></label>
    <div id="recipient-membership" hidden>
-    <p>Enter a first and last name, or a first name with an email, phone number, or membership number.</p>
     <label>Member's email (optional)<input name="memberEmail" type="email" maxlength="254"></label>
     <label>Member's phone (optional, 10 digits)<input name="memberPhone" type="tel" maxlength="100"></label>
     <label>Membership number (optional)<input name="number" maxlength="200"></label>
@@ -52,37 +51,35 @@
  </form>
 </dialog>
 <dialog id="membership-email-dialog" aria-labelledby="membership-email-title">
- <h2 id="membership-email-title">Membership renewal email</h2>
- <p>Opens a draft in your email app; it is not sent automatically. Group recipients after the first are BCC'd.</p>
+ <h2><span id="membership-email-title">Membership renewal email</span> <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h2>
  <form id="membership-email-form" onsubmit="event.preventDefault();App.actions.sendMembershipReminder(this)">
   <label>Send to<select name="member" id="membership-email-member"></select></label>
   <label>Subject<input name="subject" id="membership-email-subject" required maxlength="200"></label>
   <label>Message<textarea name="body" id="membership-email-body" rows="7" maxlength="4000" required></textarea></label>
-  <div class="quick-actions"><button class="btn" type="submit" name="recipient" value="individual">Send to selected member</button><button class="btn ghost" type="button" data-act="sendAllMembershipReminders">Send to all members</button><button class="btn ghost" type="button" data-act="closeMembershipEmail">Close</button></div>
+  <div class="quick-actions"><button class="btn" type="submit" name="recipient" value="individual">Draft for selected member</button><button class="btn ghost" type="button" data-act="sendAllMembershipReminders">Draft for all members</button><button class="btn ghost" type="button" data-act="closeMembershipEmail">Close</button></div>
  </form>
 </dialog>
 <dialog id="judge-email-dialog" aria-labelledby="judge-email-title">
- <h2 id="judge-email-title">Email judges</h2>
- <p>Opens a draft in your email app; it is not sent automatically. Group recipients after the first are BCC'd.</p>
+ <h2 id="judge-email-title">Email judges <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h2>
  <form id="judge-email-form" onsubmit="event.preventDefault();App.actions.sendJudgeEmail(this)">
   <label>Show<input name="show" maxlength="200" required></label>
   <label>Show date<input name="date" type="date" required></label>
   <label>Subject<input name="subject" maxlength="200" required></label>
   <label>Message<textarea name="body" rows="7" maxlength="4000" required></textarea></label>
-  <div class="quick-actions"><button class="btn" type="submit">Email all judges</button><button class="btn ghost" type="button" data-act="closeJudgeEmail">Close</button></div>
+  <div class="quick-actions"><button class="btn" type="submit">Draft for all judges</button><button class="btn ghost" type="button" data-act="closeJudgeEmail">Close</button></div>
  </form>
 </dialog>
-<script src="js/data.js?v=membership-region-1"></script>
+<script src="js/data.js?v=workspace-2"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
 <script src="js/samples.js?v=host-memberships-1"></script>
-<script src="js/core.js?v=signin-fields-1"></script>
+<script src="js/core.js?v=workspace-2"></script>
 <script src="js/email.js?v=direct-email-1"></script>
-<script src="js/admin.js?v=breed-email-direct-1"></script>
-<script src="js/records.js?v=bunnies-1"></script>
-<script src="js/public.js?v=signin-verification-1"></script>
-<script src="js/workspaces.js?v=column-sorting-1"></script>
-<script src="js/entries.js?v=show-labels-1"></script>
-<script src="js/portal.js?v=member-account-edit-1"></script>
+<script src="js/admin.js?v=workspace-2"></script>
+<script src="js/records.js?v=workspace-2"></script>
+<script src="js/public.js?v=workspace-2"></script>
+<script src="js/workspaces.js?v=workspace-2"></script>
+<script src="js/entries.js?v=workspace-2"></script>
+<script src="js/portal.js?v=workspace-2"></script>
 <script src="js/storage.js?v=bunnies-1"></script>
 <script>App.start();</script>
 </body>

@@ -37,5 +37,5 @@ test("customer pricing states both rates and terms without conversational compar
   assert.doesNotMatch(html, /area show club/i);
   for (const text of ["$49", "3 years", "$110", "12.5%", "1 year", "20%", "paid dues &amp; sanction fees processed", "about 6 months", "Introductory periods begin at production launch", "Free"]) assert.ok(html.includes(text), text);
   assert.ok(!/you described|25% arrangement|wage benchmark|proposed app fee|Copilot|not implemented/.test(html));
-  assert.match(html, /No sign-ups or payments are processed here/);
+  assert.doesNotMatch(html, /No sign-ups or payments are processed here/);
 });

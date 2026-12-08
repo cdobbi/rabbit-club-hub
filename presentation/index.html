@@ -3,29 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rabbit Club Hub demo walkthrough</title>
+  <title>Rabbit Club Hub walkthrough</title>
   <link rel="icon" type="image/png" href="../assets/favicon.png?v=17">
-  <link rel="stylesheet" href="presentation.css?v=workspace-colors-1">
+  <link rel="stylesheet" href="presentation.css?v=workspace-2">
 </head>
 <body>
   <header>
-    <a class="brand" href="#1">Rabbit Club Hub <span>Demo walkthrough</span></a>
+    <a class="brand" href="#1">Rabbit Club Hub <span>Walkthrough</span></a>
     <label for="slide-picker">Jump to a page</label>
     <select id="slide-picker"></select>
   </header>
   <main aria-label="Slideshow">
     <section class="caption" aria-live="polite">
       <span id="section"></span>
-      <h1 id="title"></h1>
-      <p id="description"></p>
-      <p id="boundary"></p>
+      <h1><span id="title"></span> <button id="info" type="button" aria-label="About this page" title="About this page">💡</button></h1>
     </section>
     <figure>
       <a id="full-image" target="_blank" rel="noopener" title="Open full-size screenshot">
         <img id="screenshot" alt="">
       </a>
       <p id="image-error" role="alert" hidden>Screenshot unavailable. Keep the screenshots folder beside this presentation.</p>
-      <figcaption>Screenshot preview. Select the image to read the full-size page.</figcaption>
     </figure>
   </main>
   <footer>
@@ -33,9 +30,15 @@
     <span id="progress" role="status"></span>
     <button id="next" type="button">Next</button>
     <button id="fullscreen" type="button">Fullscreen</button>
-    <small>Arrow keys to navigate · Fictional sample records · December 2026<br>A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a>&trade; and <a href="https://www.warren-ledger.com">Warren Ledger</a>&trade;. &copy; 2026. All rights reserved.</small>
+    <small>Arrow keys to navigate · December 2026<br>A product of <a href="mailto:HopNcode@gmail.com">HopNcode</a>&trade; and <a href="https://www.warren-ledger.com">Warren Ledger</a>&trade;. &copy; 2026. All rights reserved.</small>
   </footer>
-  <script src="slides.js?v=signin-fields-1"></script>
-  <script src="presentation.js?v=workspace-colors-1"></script>
+  <dialog id="info-dialog" aria-labelledby="info-title">
+    <h2 id="info-title"></h2>
+    <p id="description"></p>
+    <p id="boundary"></p>
+    <form method="dialog"><button type="submit">Close</button></form>
+  </dialog>
+  <script src="slides.js?v=workspace-2"></script>
+  <script src="presentation.js?v=workspace-2"></script>
 </body>
 </html>

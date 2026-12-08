@@ -323,7 +323,8 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     element("#signin-password").value = "sample-password";
     App.actions.demoSignIn();
     assert.ok(!App.demoSessions[workspace]);
-    assert.match(App.views.signin(workspace).html, /No email was sent/);
+    assert.match(App.views.signin(workspace).html, /data-act="completeDemoSignIn">Continue/);
+    assert.doesNotMatch(App.views.signin(workspace).html, /No email was sent/);
     App.actions.completeDemoSignIn();
     assert.equal(context.location.hash, dashboard);
     assert.equal(App.demoSessions[workspace], true);
@@ -386,7 +387,7 @@ test("host mock accounts show their own club and an available report handoff", (
   element("#signin-email").value = "unknown@example.com";
   App.actions.demoSignIn();
   assert.ok(!App.demoSessions.show);
-  assert.match(element("#toast").textContent, /listed host-club demo email/);
+  assert.match(element("#toast").textContent, /listed host-club email/);
 });
 
 test("sign-in requires a password and visibility controls preserve field values", () => {
@@ -437,7 +438,7 @@ test("host handoff status follows validation, saving and simulated delivery", as
   assert.equal(element("#report-transfer-progress").hidden, true);
   assert.equal(element("#report-transfer-result").hidden, false);
   assert.equal(element("#report-upload-send").hidden, false);
-  assert.match(element("#report-transfer-result").textContent, /Not sent.*Load a report/);
+  assert.match(element("#report-transfer-result").textContent, /Choose a report before saving a handoff/);
   assert.equal(event.reportDelivery, undefined);
   const input = { id: "report-csv", files: [{ name: "report.csv", size: 10, text: async () => "show,result" }] };
   await App.actions.reportFileSelected(input);
@@ -448,9 +449,9 @@ test("host handoff status follows validation, saving and simulated delivery", as
   finishSave();
   context.finishTransfer();
   await sending;
-  assert.equal(element("#report-transfer-result").textContent, "Successfully sent.");
+  assert.equal(element("#report-transfer-result").textContent, "Handoff entry saved.");
   assert.equal(element("#report-upload-close").disabled, false);
-  assert.match(App.views.showadmin().html, />Sent/);
+  assert.match(App.views.showadmin().html, />Handoff entry saved/);
   assert.equal(event.report, "pending");
   assert.equal(event.reportDelivery.simulated, true);
 });
@@ -482,7 +483,7 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   assert.equal((reportRows(html).match(/<tr>/g) || []).length, 5);
   assert.match(html, /MDYOA0951/);
   assert.match(reportRows(html), /Processed/);
-  assert.match(reportRows(html), /Sent/);
+  assert.match(reportRows(html), /Handoff entry saved/);
   assert.match(reportRows(html), /Issue in sending/);
   assert.match(html, /Secretary: Avery Brooks · <a href="mailto:secretary@meadow-breed\.example">/);
   assert.match(html, /President: Cameron Lane · <a href="mailto:president@meadow-breed\.example">/);
@@ -490,7 +491,7 @@ test("host breed-club selection shows its own seeded sanctions and report recipi
   assert.doesNotMatch(html, /RHYOA0951/);
   const event = App.db.demoBreedClubs.find((b) => b.id === "demo-meadow").events.find((e) => e.club === "Great Lakes Rabbit & Cavy Club");
   App.actions.openReportUpload({ dataset: { id: event.id } });
-  assert.match(element("#report-upload-dialog").innerHTML, /Send to BreedClub/);
+  assert.match(element("#report-upload-dialog").innerHTML, /Save handoff/);
   assert.doesNotMatch(element("#report-upload-dialog").innerHTML, /Send to MRBC/);
 });
 
@@ -532,7 +533,7 @@ test("choosing CSV or OCR enables a simulated send without a file", async () => 
     assert.equal(element("#report-transfer-progress").hidden, false);
     context.finishTransfer();
     await sending;
-    assert.equal(element("#report-transfer-result").textContent, "Successfully sent.");
+    assert.equal(element("#report-transfer-result").textContent, "Handoff entry saved.");
     assert.equal(event.reportDelivery.kind, kind);
     assert.equal(event.reportDelivery.filename, undefined);
   }
@@ -552,10 +553,10 @@ test("host handoff reports a save failure instead of successful delivery", async
   const sending = App.actions.handoffReport();
   context.finishTransfer();
   await sending;
-  assert.equal(element("#report-transfer-result").textContent, "Failed to send.");
+  assert.equal(element("#report-transfer-result").textContent, "Failed to save handoff.");
   assert.equal(element("#report-upload-close").disabled, false);
   const html = App.views.showadmin().html;
-  assert.match(html, /Issue in sending/);
+  assert.match(html, /Issue in saving/);
   assert.doesNotMatch(html, />Sent<\/td>/);
 });
 
@@ -572,8 +573,8 @@ test("a rejected save displays a failure after the bunnies finish", async () => 
   const sending = App.actions.handoffReport();
   context.finishTransfer();
   await sending;
-  assert.equal(element("#report-transfer-result").textContent, "Failed to send.");
-  assert.match(App.views.showadmin().html, /Issue in sending/);
+  assert.equal(element("#report-transfer-result").textContent, "Failed to save handoff.");
+  assert.match(App.views.showadmin().html, /Issue in saving/);
 });
 
 test("sending stays visible until both the five-second timer and save finish", async () => {
@@ -605,7 +606,7 @@ test("global errors show the bunny message and retain error details", () => {
   assert.match(element("#app-error-detail").textContent, /Save failed/);
 });
 
-test("upload modal validates files and labels OCR as simulated", async () => {
+test("upload modal validates files", async () => {
   const { context, element } = browser();
   const { App } = context;
   vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
@@ -616,7 +617,8 @@ test("upload modal validates files and labels OCR as simulated", async () => {
   await App.actions.reportFileSelected({ id: "report-csv", files: [{ name: "report.csv", size: 1, text: async () => " " }] });
   assert.match(element("#report-upload-status").textContent, /empty/);
   await App.actions.reportFileSelected({ id: "report-ocr", files: [{ name: "report.png", size: 1, arrayBuffer: async () => new ArrayBuffer(1) }] });
-  assert.match(element("#report-upload-status").textContent, /OCR is simulated/);
+  assert.match(element("#report-upload-dialog").innerHTML, /Image or PDF/);
+  assert.equal(element("#report-upload-status").textContent, "report.png selected.");
 });
 
 test("legacy desk and minutes routes cannot render their saved contents", () => {
