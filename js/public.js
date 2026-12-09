@@ -392,7 +392,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     let email;
     try { email = B.contactEmail(App.$("#signin-email").value).toLowerCase(); }
     catch (error) { return App.toast(error.message); }
-    let clubId;
+    let clubId, memberId;
     if (workspace === "show") {
       const account = hostDemoAccounts().find((item) => item.email.toLowerCase() === email);
       const club = account && db().showClubs.find((item) => item.name === account.club);
@@ -402,7 +402,12 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       }
       clubId = club.id;
     }
-    App.ui.signinVerification = { workspace, email, clubId };
+    if (workspace === "member") {
+      const members = db().households.filter((record) => record.email?.toLowerCase() === email);
+      if (members.length !== 1) return App.toast("No unique member record matches this email.");
+      memberId = members[0].id;
+    }
+    App.ui.signinVerification = { workspace, email, clubId, memberId };
     App.render();
   };
   App.actions.accountSignIn = async (form) => {
@@ -541,7 +546,7 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
   App.actions.completeDemoSignIn = () => {
     const pendingVerification = App.ui.signinVerification;
     if (!pendingVerification) return App.toast("Start sign-in before continuing.");
-    const { workspace, clubId } = pendingVerification;
+    const { workspace, clubId, memberId } = pendingVerification;
     if (workspace === "show") {
       if (!db().showClubs.some((club) => club.id === clubId)) return App.toast("This club is no longer available.");
       App.ui.showClubId = clubId;
@@ -550,6 +555,7 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
       App.ui.hostContact = null;
       delete App.ui.steps["publish-steps"];
     }
+    if (workspace === "member") App.demoSessions.memberId = memberId;
     delete App.ui.signinVerification;
     App.demoSessions[workspace] = true;
     const pending = App.ui.signinNext;

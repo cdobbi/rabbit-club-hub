@@ -31,7 +31,7 @@
   };
   window.App = App;
 
-  App.memberId = () => App.auth?.enabled ? App.auth.session?.member_id : "H1";
+  App.memberId = () => App.auth?.enabled ? App.auth.session?.member_id : App.demoSessions.memberId;
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
   App.reset = () => { App.db = B.resetDemoRecords(App.db); App.save(); };
   App.audit = (action, detail, actor) => {
@@ -500,6 +500,7 @@ ${navigation(nav, on)}
     demoSignOut(el) {
       if (App.auth?.enabled) return App.actions.signOutAccount();
       delete App.demoSessions[el.dataset.workspace];
+      if (el.dataset.workspace === "member") delete App.demoSessions.memberId;
       if (el.dataset.workspace === "show") {
         delete App.ui.showClubId;
         delete App.ui.hostBreedClubId;
