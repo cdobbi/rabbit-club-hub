@@ -82,11 +82,11 @@ async function createLocalServer(options = {}) {
     if (!hosts.includes(host)) return reply(403, { error: "This service accepts local requests only." });
     if (req.headers.origin && req.headers.origin !== "http://" + host) return reply(403, { error: "Cross-origin requests are not allowed." });
     const url = new URL(req.url, "http://" + host);
+    const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
+      .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
     try {
       if (url.pathname.startsWith("/api/accounts/")) {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
-        const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
-          .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
         try {
           if (url.pathname === "/api/accounts/session" && req.method === "GET") {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
@@ -152,9 +152,13 @@ async function createLocalServer(options = {}) {
         }
       }
       if (url.pathname === "/api/data" && req.method === "GET") {
+        if (accounts && !(await accounts.getSession(sessionToken))?.is_admin) {
+          return reply(200, { data: B.buildSeed(), revision: null, token, accountsEnabled: true });
+        }
         return reply(200, Object.assign(await readData(), { token, accountsEnabled: !!accounts }));
       }
       if (url.pathname === "/api/data" && req.method === "PUT") {
+        if (accounts && !(await accounts.getSession(sessionToken))?.is_admin) return reply(403, { error: "Administrator access is required." });
         if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload the app before saving." });
         if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Data must be JSON." });
         const chunks = [];

@@ -100,7 +100,7 @@
           fail(error);
         }
       };
-      status("Local JSON file ready · auto-save on");
+      status(!result.accountsEnabled || App.auth?.session?.is_admin ? "Local JSON file ready · auto-save on" : "");
       window.addEventListener("beforeunload", (event) => {
         if (pending !== null || active || blocked) {
           event.preventDefault();

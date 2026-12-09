@@ -133,14 +133,20 @@ function createAccounts(databaseUrl) {
     }
     const { rows } = await pool.query(
       `SELECT id, email, workspace, password_hash, status FROM rch_accounts
-       WHERE email = $1 AND (($2 = 'admin' AND is_admin = true) OR ($2 <> 'admin' AND workspace = $2))`,
+       WHERE email = $1 AND (($2 = 'admin' AND is_admin = true) OR ($2 <> 'admin' AND (workspace = $2 OR is_admin = true)))
+       ORDER BY (workspace = $2) DESC`,
       [email, workspace],
     );
-    const account = rows[0];
     const dummyHash = "scrypt$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000";
-    if (!await verifyPassword(password, account?.password_hash || dummyHash) || !account) {
-      throw new AccountError("Invalid email or password.");
+    let account;
+    for (const candidate of rows) {
+      if (await verifyPassword(password, candidate.password_hash)) {
+        account = candidate;
+        break;
+      }
     }
+    if (!rows.length) await verifyPassword(password, dummyHash);
+    if (!account) throw new AccountError("Invalid email or password.");
     if (account.status !== "approved") throw new AccountError("This account is awaiting approval.");
     const token = await createSession(pool, account.id);
     return { token, account: { id: account.id, email: account.email, workspace: account.workspace } };

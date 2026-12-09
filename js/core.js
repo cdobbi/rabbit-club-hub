@@ -175,6 +175,7 @@
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
     entry: { name: "Rabbit Club Hub", route: "welcome", label: "Choose your workspace" },
   };
+  const HOST_VIEWS = new Set(["showadmin", "showworkflow", "showpublish", "showentries", "showmembers", "showapplications", "hostcontacts", "judgehistory", "hostsettings", "showhistory"]);
   function workspaceLinks(workspace) {
     return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Choose a workspace</a></div>';
   }
@@ -290,9 +291,19 @@ ${navigation(nav, on)}
       App.go("welcome");
       return;
     }
-    if (App.auth?.enabled && !["welcome", "signin", "createaccount", "adminsignin", "createadmin", "changepassword", "accountapprovals"].includes(name)) {
+    if (App.auth?.session?.is_admin && name === "signin" && arg === "show") {
+      App.go("showadmin");
+      return;
+    }
+    const adminHostView = App.auth?.session?.is_admin && HOST_VIEWS.has(name);
+    if (App.auth?.enabled && !adminHostView && !["welcome", "signin", "createaccount", "adminsignin", "createadmin", "changepassword", "accountapprovals"].includes(name)) {
       App.toast("Club access is not available yet.");
       App.go("welcome");
+      return;
+    }
+    if (adminHostView && name !== "showadmin" && !App.db.showClubs.length) {
+      App.toast("No host clubs on file.");
+      App.go("showadmin");
       return;
     }
     const view = App.views[name] || App.views.admin;
@@ -300,7 +311,7 @@ ${navigation(nav, on)}
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
     const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "registershows", "registershow", "host"].includes(name);
-    if (!["signin", "createaccount"].includes(name) && protectedView && !App.demoSessions[workspace]) {
+    if (!["signin", "createaccount"].includes(name) && protectedView && !App.demoSessions[workspace] && !adminHostView) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;
@@ -486,6 +497,7 @@ ${navigation(nav, on)}
       App.render();
     },
     demoSignOut(el) {
+      if (App.auth?.enabled) return App.actions.signOutAccount();
       delete App.demoSessions[el.dataset.workspace];
       if (el.dataset.workspace === "show") {
         delete App.ui.showClubId;

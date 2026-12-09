@@ -415,7 +415,10 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       });
       if (!account) throw new Error("The account session could not be opened.");
       App.auth.session = account;
-      if (account.is_admin) App.go("accountapprovals");
+      if (account.is_admin && form.dataset.workspace === "show") {
+        location.hash = "showadmin";
+        location.reload();
+      } else if (account.is_admin) App.go("accountapprovals");
       else {
         App.toast("Club access is not available yet.");
         App.render();
@@ -429,8 +432,12 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
   };
   App.actions.signOutAccount = async () => {
     try {
+      await App.flushData();
+      if (App.dataSaveFailed()) throw new Error("Resolve the data save error before signing out.");
       await App.accountRequest("signout", {});
       App.auth.session = null;
+      App.db = B.buildSeed();
+      delete App.ui.showClubId;
       delete App.ui.accountApprovals;
       App.go("welcome");
     } catch (error) {
@@ -498,6 +505,8 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
       const account = App.auth.session;
       await App.accountRequest("change-password", { currentPassword: App.$("#current-password").value, password, confirmPassword });
       App.auth.session = null;
+      App.db = B.buildSeed();
+      delete App.ui.showClubId;
       delete App.ui.accountApprovals;
       App.go(account.is_admin ? "adminsignin" : "signin/" + account.workspace);
       App.toast("Password changed. Sign in again.");
