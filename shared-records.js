@@ -7,6 +7,8 @@ async function migrateSharedRecords(client) {
       name text NOT NULL CHECK (length(trim(name)) > 0),
       email text NOT NULL
     );
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS account_id uuid REFERENCES rch_accounts(id);
+    CREATE UNIQUE INDEX IF NOT EXISTS rch_members_account_id_idx ON rch_members(account_id);
     CREATE TABLE IF NOT EXISTS rch_club_memberships (
       club_id uuid NOT NULL REFERENCES rch_clubs(id),
       member_id uuid NOT NULL REFERENCES rch_members(id),

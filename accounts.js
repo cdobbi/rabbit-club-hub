@@ -174,8 +174,9 @@ function createAccounts(databaseUrl) {
     const hash = sessionHash(token);
     if (!hash) return null;
     const { rows } = await pool.query(
-      `SELECT a.id, a.email, a.workspace, a.is_admin
+      `SELECT a.id, a.email, a.workspace, a.is_admin, a.club_id, m.id AS member_id
        FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
+       LEFT JOIN rch_members m ON m.account_id = a.id
        WHERE s.token_hash = $1 AND s.expires_at > now() AND a.status = 'approved'`,
       [hash],
     );
