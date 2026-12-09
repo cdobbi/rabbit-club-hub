@@ -1,6 +1,6 @@
 /* Club-specific demo workflows. Not authentication or server authorization. */
 (function () {
-  const B = window.BCH, V = App.views, esc = App.esc, ME = "H1";
+  const B = window.BCH, V = App.views, esc = App.esc;
   const db = () => App.db;
   const host = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
   const view = (workspace, area, title, html) => ({ workspace, admin: workspace === "breed", area, title, html });
@@ -20,17 +20,17 @@
   App.clubChooser = (selected = "") => breedClubs().length < 2 ? "" : `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
   App.memberNav = memberNav;
   const owedRows = () => {
-    const h = App.household(ME), rows = [];
-    for (const r of db().registrations.filter((r) => r.householdId === ME)) {
+    const h = App.household(App.memberId()), rows = [];
+    for (const r of db().registrations.filter((r) => r.householdId === App.memberId())) {
       const b = B.entryBalance(db(), r);
       if (!b?.due) continue;
       const show = db().showCatalog.find((e) => e.id === r.catalogId);
       rows.push([show?.club || r.showClubId, `Show entries · ${show ? App.fmt(show.date) : ""} · ${b.entries} rabbit-show ${b.entries === 1 ? "entry" : "entries"}`, b.due]);
     }
-    for (const a of db().applications.filter((a) => (a.householdId === ME || a.requesterHouseholdId === ME) && (a.clubKey || "breed") === "breed" && a.status === "Pending review" && a.paymentStatus !== "Recorded" && a.amount > 0)) {
+    for (const a of db().applications.filter((a) => (a.householdId === App.memberId() || a.requesterHouseholdId === App.memberId()) && (a.clubKey || "breed") === "breed" && a.status === "Pending review" && a.paymentStatus !== "Recorded" && a.amount > 0)) {
       rows.push([db().club.name, `Membership dues · ${a.plan} · ${a.years} yr`, a.amount]);
     }
-    for (const e of db().events.filter((e) => e.status === "requested" && !e.paid && (e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())))) {
+    for (const e of db().events.filter((e) => e.status === "requested" && !e.paid && (e.requesterHouseholdId === App.memberId() || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())))) {
       rows.push([db().club.name, `Breed sanction request · ${e.club} · ${App.fmt(e.date)}`, App.total(e)]);
     }
     return rows;
@@ -38,40 +38,40 @@
   const simulateForm = App.simulatePaymentForm = (kind, id, names) => {
     const event = kind === "Sanction" ? db().events.find((item) => item.id === id) : null;
     const application = kind === "Membership" ? db().applications.find((item) => item.id === id) : null;
-    const payer = (kind === "Entry" && names) || event?.requestedBy || (application?.requesterHouseholdId && App.household(application.requesterHouseholdId)?.people[0]?.name) || application?.people[0]?.name || App.household(ME)?.people[0]?.name || names || "";
+    const payer = (kind === "Entry" && names) || event?.requestedBy || (application?.requesterHouseholdId && App.household(application.requesterHouseholdId)?.people[0]?.name) || application?.people[0]?.name || App.household(App.memberId())?.people[0]?.name || names || "";
     const beneficiary = names || payer;
     const action = kind === "Entry" ? "simulateStripeEntryPayment" : "simulateCardPayment";
     return `<form class="payment-form" data-kind="${esc(kind)}" data-id="${esc(id)}" onsubmit="event.preventDefault();App.actions.${action}(this)"><label>Who is this payment for?<input class="prefilled" name="beneficiary" maxlength="200" required value="${esc(beneficiary)}"${kind === "Entry" ? " readonly" : ""}></label><label>Payer's name<input class="prefilled" name="payer" maxlength="200" required value="${esc(payer)}"${kind === "Entry" ? " readonly" : ""}></label><label>Card number<input class="prefilled" value="4242 4242 4242 4242" readonly autocomplete="off"></label><label>Expiration<input class="prefilled" value="12/34" readonly autocomplete="off"></label><label>Security code<input class="prefilled" value="123" readonly autocomplete="off"></label><button class="btn sm" type="submit">Record card payment</button></form>`;
   };
 
   V.memberships = () => {
-    const h = App.household(ME);
+    const h = App.household(App.memberId());
     const breedRows = breedClubs().map((c) => {
       const expires = h.expires;
-      const pending = B.clubApplications(db(), c.key, ME).find((a) => a.status === "Pending review");
+      const pending = B.clubApplications(db(), c.key, App.memberId()).find((a) => a.status === "Pending review");
       const status = h.active ? expires && expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
       return `<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${status}</td><td data-sort-value="${esc(h.active ? expires || "" : "")}">${h.active ? expires ? App.fmt(expires) : "Lifetime" : "-"}</td><td>${pending ? "Application pending" : h.active ? `<a data-act="startRenewal" data-club="${esc(c.key)}">Renew</a>` : link("join/" + c.key, "Apply")}</td></tr>`;
     }).join("");
     const hostRows = db().showClubs.map((club) => {
-      const members = club.members.filter((member) => member.householdId === ME);
+      const members = club.members.filter((member) => member.householdId === App.memberId());
       if (!members.length) return "";
       const dates = [...new Set(members.map((member) => member.expires || ""))];
       const expires = dates.length === 1 ? dates[0] : "";
       const status = dates.length > 1 ? "Varies" : !expires ? "Not recorded" : expires < App.today() ? "Expired" : "Current";
-      const pending = B.clubApplications(db(), club.id, ME).some((a) => a.status === "Pending review");
+      const pending = B.clubApplications(db(), club.id, App.memberId()).some((a) => a.status === "Pending review");
       const action = pending ? "Application pending" : dates.length === 1 && expires ? `<a data-act="startRenewal" data-club="${esc(club.id)}">Renew</a>` : "Contact club";
       return `<tr><td>${esc(club.name)}</td><td>Host club</td><td>${status}</td><td data-sort-value="${esc(expires)}">${dates.length > 1 ? "Varies" : expires ? App.fmt(expires) : "Not recorded"}</td><td>${action}</td></tr>`;
     }).join("");
-    const applications = db().applications.filter((a) => (a.householdId === ME || a.requesterHouseholdId === ME) && (a.clubKey || "breed") === "breed").slice().reverse();
+    const applications = db().applications.filter((a) => (a.householdId === App.memberId() || a.requesterHouseholdId === App.memberId()) && (a.clubKey || "breed") === "breed").slice().reverse();
     return view("member", "memberships", "My memberships", `<h1>My memberships</h1>${memberNav("memberships")}${App.clubChooser()}
 ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + hostRows, "", ["text", "text", "text", "text"], "my-memberships")}
 <h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td data-sort-value="${esc(a.date)}">${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td data-sort-value="${esc(a.plan)}">${esc(a.plan)}<br><small>For: ${esc(a.people.map((p) => p.name).join(", "))}</small></td><td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${App.money(a.amount)}</td><td data-sort-value="${esc(a.paymentStatus === "Recorded" ? "Recorded" : a.status === "Pending review" ? a.payment === "Check" ? "Waiting for check" : "Not received yet" : a.paymentStatus || "Not recorded")}">${a.paymentStatus === "Recorded" ? (db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? "Payment entry saved" : "Received") : a.status === "Pending review" ? a.payment === "Card (demo)" && a.amount > 0 ? simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", ")) : a.payment === "Check" ? `Waiting for check<br><small>Mail to ${esc(db().club.secretary.mail)}; include application ${esc(a.id)} and the names above.</small>` : `Not received yet<br><small>${App.payHow(a.payment)}</small>` : esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}</td></tr>`).join("") || empty(6, "No applications submitted from this account."), "", ["text", "text", "text", "number", "text", "text"], "my-applications")}
 `);
   };
   V.me = () => {
-    const h = App.household(ME);
-    const entries = db().registrations.filter((r) => r.householdId === ME && r.status !== "Withdrawn");
-    const points = B.pointsLedger(db(), { householdId: ME, year: db().club.pointsYear });
+    const h = App.household(App.memberId());
+    const entries = db().registrations.filter((r) => r.householdId === App.memberId() && r.status !== "Withdrawn");
+    const points = B.pointsLedger(db(), { householdId: App.memberId(), year: db().club.pointsYear });
     const totals = B.POINT_CATEGORIES.map((category) => `<tr><td>${link("points/" + category, esc(category))}</td><td class="num">${points.filter((p) => p.category === category).reduce((sum, p) => sum + p.points, 0)}</td></tr>`).join("");
     const owing = owedRows(), owingTotal = owing.reduce((sum, row) => sum + row[2], 0);
     return view("member", "me", "My account", `<h1>Welcome, ${esc(h.people[0].name.split(" ")[0])}</h1>${memberNav("me")}
@@ -89,10 +89,10 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + ho
       const email = B.contactEmail(fields.email), phone = B.contactPhone(fields.phone, true);
       const address = fields.address.trim(), state = fields.state.trim();
       if (!address || address.length > 500 || !state || state.length > 100) throw new Error("Enter a mailing address and state.");
-      const h = App.household(ME);
+      const h = App.household(App.memberId());
       const oldEmail = h.email?.toLowerCase();
       for (const event of db().events) {
-        if (oldEmail && !event.requesterHouseholdId && event.requesterEmail?.toLowerCase() === oldEmail) event.requesterHouseholdId = ME;
+        if (oldEmail && !event.requesterHouseholdId && event.requesterEmail?.toLowerCase() === oldEmail) event.requesterHouseholdId = App.memberId();
       }
       Object.assign(h, { email, phone, address, state });
       App.audit("Account information updated", h.id, h.people[0].name);
@@ -101,11 +101,11 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + ho
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   V.mysanctions = () => {
-    const h = App.household(ME);
-    const entryNumbers = new Set(db().registrations.filter((r) => r.householdId === ME && r.status !== "Withdrawn").flatMap((r) => r.rabbits.flatMap((rabbit) => rabbit.shows)));
-    const resultNumbers = new Set(B.pointsLedger(db(), { householdId: ME }).map((r) => r.sanctionNumber));
+    const h = App.household(App.memberId());
+    const entryNumbers = new Set(db().registrations.filter((r) => r.householdId === App.memberId() && r.status !== "Withdrawn").flatMap((r) => r.rabbits.flatMap((rabbit) => rabbit.shows)));
+    const resultNumbers = new Set(B.pointsLedger(db(), { householdId: App.memberId() }).map((r) => r.sanctionNumber));
     db().sanctions.filter((s) => resultNumbers.has(s.number)).forEach((s) => entryNumbers.add(s.arba));
-    const events = db().events.filter((e) => e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase()) || e.shows.some((s) => entryNumbers.has(s.arba)));
+    const events = db().events.filter((e) => e.requesterHouseholdId === App.memberId() || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase()) || e.shows.some((s) => entryNumbers.has(s.arba)));
     return view("member", "mysanctions", "My sanctions", `<h1>My sanctions</h1><p class="demo-instruction">Your requests and sanctions covering your registered shows or reviewed results. A sanction approves a breed at a show, not an individual rabbit.</p>${memberNav("mysanctions")}<p>${link("host", "Request a breed sanction")}</p>${sheet(["Date", "Host club", "Show", "Division", "Breed sanction", "Approval"], events.flatMap((e) => e.shows.map((s) => {
       const issued = db().sanctions.find((r) => r.eventId === e.id && r.arba === s.arba);
       return `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.name)}</td><td>${esc(s.type)}</td><td class="mono">${issued ? esc(issued.number) : "-"}</td><td>${issued ? "Approved" : e.status === "declined" ? "Declined" : e.paid ? db().payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? "Payment entry saved · waiting for approval" : "Paid · waiting for approval" : e.paymentMethod === "Check" ? "Waiting for check" : "Waiting for payment"}</td></tr>`;
@@ -113,10 +113,10 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + ho
   };
   V.mysanctions = ((original) => () => {
     const page = original();
-    const h = App.household(ME);
-    const pending = db().events.filter((e) => (e.requesterHouseholdId === ME || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())) && e.status === "requested" && !e.paid && e.paymentMethod === "Card (demo)" && App.total(e) > 0);
+    const h = App.household(App.memberId());
+    const pending = db().events.filter((e) => (e.requesterHouseholdId === App.memberId() || (!e.requesterHouseholdId && e.requesterEmail?.toLowerCase() === h.email.toLowerCase())) && e.status === "requested" && !e.paid && e.paymentMethod === "Card (demo)" && App.total(e) > 0);
     if (pending.length) page.html += `<h2 class="section-title">Pay sanction requests</h2>${pending.map((e) => `<div class="card"><b>${esc(e.club)} · ${App.fmt(e.date)} · ${App.money(App.total(e))}</b>${simulateForm("Sanction", e.id, e.beneficiary)}</div>`).join("")}`;
-    const checks = db().events.filter((e) => e.requesterHouseholdId === ME && e.status === "requested" && !e.paid && e.paymentMethod === "Check");
+    const checks = db().events.filter((e) => e.requesterHouseholdId === App.memberId() && e.status === "requested" && !e.paid && e.paymentMethod === "Check");
     if (checks.length) page.html += `<h2 class="section-title">Checks awaiting receipt</h2>${checks.map((e) => `<div class="card">${esc(e.club)} · ${App.fmt(e.date)} · For: ${esc(e.beneficiary || "Not specified")}<br>Mail to ${esc(db().club.secretary.mail)} and include request ${esc(e.id)} and the name above.</div>`).join("")}`;
     return page;
   })(V.mysanctions);
@@ -168,8 +168,8 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
     const f = App.ui[stateKey] || (App.ui[stateKey] = { category: "Sweepstakes", year: String(db().club.pointsYear), division: "", variety: "", personId: "", eventType: "" });
     if (B.POINT_CATEGORIES.includes(category)) f.category = category;
     if (["Nationals", "Convention"].includes(category)) f.eventType = category;
-    const rows = B.pointsLedger(db(), Object.assign({}, f, { householdId: breed ? undefined : ME, includeDrafts: breed }));
-    const people = (breed ? db().households : [App.household(ME)]).flatMap((h) => h.people);
+    const rows = B.pointsLedger(db(), Object.assign({}, f, { householdId: breed ? undefined : App.memberId(), includeDrafts: breed }));
+    const people = (breed ? db().households : [App.household(App.memberId())]).flatMap((h) => h.people);
     const field = (key, label, values) => `<label>${label}<select onchange="App.ui.${stateKey}.${key}=this.value;App.go('${breed ? "clubpoints" : "points"}');App.render()">${options(values, f[key])}</select></label>`;
     const years = [...new Set([String(db().club.pointsYear), ...db().pointEntries.map((r) => String(Number(r.date.slice(0, 4)) - (r.date.slice(5) < "07-01" ? 1 : 0)))])].sort().reverse();
     const notify = (r) => {
@@ -181,7 +181,7 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
     };
     const base = breed ? "clubpoints" : "points";
     const totals = B.POINT_CATEGORIES.map((c) => {
-      const total = B.pointsLedger(db(), Object.assign({}, f, { category: c, householdId: breed ? undefined : ME })).reduce((sum, r) => sum + r.points, 0);
+      const total = B.pointsLedger(db(), Object.assign({}, f, { category: c, householdId: breed ? undefined : App.memberId() })).reduce((sum, r) => sum + r.points, 0);
       return `<tr><td>${link(base + "/" + c, esc(c))}</td><td class="num">${total.toLocaleString()}</td></tr>`;
     }).join("");
     return view(breed ? "breed" : "member", breed ? "clubpoints" : "points", breed ? "Member points" : "My points", `<h1>${breed ? "Member points" : "My points"}</h1><p class="sub">${esc(db().club.name)}</p>${breed ? "" : memberNav("points")}

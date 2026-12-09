@@ -4,12 +4,11 @@
   const B = window.BCH, V = App.views, esc = App.esc;
   const db = () => App.db;
   const pub = (area, html, title, after) => ({ admin: false, area, html, title, after });
-  const ME = "H1";
   const memberLookup = (form) => ({ name: form.elements.name.value.trim(), email: form.elements.memberEmail.value.trim(), phone: form.elements.memberPhone.value.trim(), number: form.elements.number.value.trim() });
   const ownMembership = (key) => {
-    const h = App.household(ME);
+    const h = App.household(App.memberId());
     if (key === "breed") return h.active || h.expires ? { household: h, person: h.people[0], expires: h.expires } : null;
-    const member = db().showClubs.find((c) => c.id === key)?.members.find((m) => m.householdId === ME);
+    const member = db().showClubs.find((c) => c.id === key)?.members.find((m) => m.householdId === App.memberId());
     return member ? { household: h, person: h.people[0], expires: member.expires } : null;
   };
   App.promptRecipient = (kind) => {
@@ -26,7 +25,7 @@
       const status = App.$("#recipient-status");
       status.hidden = true;
       if (kind !== "join" || !form.elements.recipient.value) return;
-      const name = other ? form.elements.name.value.trim() : App.household(ME).people[0].name;
+      const name = other ? form.elements.name.value.trim() : App.household(App.memberId()).people[0].name;
       if (!name) return;
       const matches = other ? B.findMembershipMatches(db(), draft.clubKey, memberLookup(form)) : [];
       const match = other ? matches.length === 1 ? matches[0] : null : ownMembership(draft.clubKey);
@@ -44,7 +43,7 @@
     form.onsubmit = (event) => {
       event.preventDefault();
       const choice = form.elements.recipient.value;
-      let name = choice === "self" ? App.household(ME).people[0].name : form.elements.name.value.trim();
+      let name = choice === "self" ? App.household(App.memberId()).people[0].name : form.elements.name.value.trim();
       const existing = choice === "other" && kind === "join" ? form.elements.existing.value : "";
       const lookup = memberLookup(form);
       if (choice === "other") {
@@ -63,7 +62,7 @@
       if (choice === "other" && current) name = current.person.name;
       Object.assign(draft, { recipientChoice: choice, recipientName: name, recipientExisting: existing, recipientNumber: lookup.number });
       if (kind === "join") {
-        draft.requesterHouseholdId = ME;
+        draft.requesterHouseholdId = App.memberId();
         const match = current;
         if (match) {
           draft.action = match.expires < App.today() && draft.clubKey === "breed" && App.days(match.expires, App.today()) > 30 ? "new" : "renew";
@@ -89,7 +88,7 @@
           draft.people = match.household.people.map(({ name: personName, division, dob }) => ({ name: personName, division, dob: dob || "" }));
           Object.assign(draft, { email: match.household.email, phone: match.household.phone, address: match.household.address, state: match.household.state });
         } else if (match) {
-          const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === ME);
+          const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === App.memberId());
           draft.people = roster.map(({ name: personName, division, dob }) => ({ name: personName, division: division || "Adult", dob: dob || "" }));
           Object.assign(draft, { email: match.household.email || "", phone: match.household.phone || "", address: match.household.address || "", state: match.household.state || "" });
         }
@@ -186,7 +185,7 @@ ${body}`, "Shows");
     const rows = B.standings(db(), s), max = Math.max(1, ...rows.map((r) => r.total));
     const years = [...new Set([String(db().club.pointsYear), ...db().pointEntries.map((r) => String(Number(r.date.slice(0, 4)) - (r.date.slice(5) < "07-01" ? 1 : 0)))])].sort().reverse();
     const rabbitView = s.category === "Rabbit of the Year", hasVariety = s.category === "Sweepstakes" || rabbitView;
-    const you = (r) => App.demoSessions.member && r.householdId === ME;
+    const you = (r) => App.demoSessions.member && r.householdId === App.memberId();
     const who = (r) => rabbitView ? `${esc(r.ear)} <small>${esc(r.name)}</small>` : esc(r.name);
     const medal = ["🥇", "🥈", "🥉"];
     const podium = rows.slice(0, 3).map((r, i) => `<div class="pod pod${i + 1}${you(r) ? " mine" : ""}"><span class="medal">${medal[i]}</span><b>${who(r)}</b><small>${esc(r.state)} · ${r.shows} shows</small><strong>${r.total.toLocaleString()}</strong></div>`).join("");
@@ -212,7 +211,7 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
 
   /* ---------- Request a sanction (portal) ---------- */
   V.host = () => {
-    const me = App.household(ME);
+    const me = App.household(App.memberId());
     const r = App.ui.rq || (App.ui.rq = { q: "", eventPick: null, club: "", city: "", state: "", date: "", secretary: "", secEmail: "", shows: [], name: me.people[0].name, email: me.email, beneficiary: "", pay: "Card (demo)", from: "" });
     const c = db().club;
     const payInfo = App.payInstructions(r.pay, "Include the show name in the note.");
@@ -290,7 +289,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     const taken = shows.find((s) => d.sanctions.some((x) => x.arba === s.arba) || d.events.some((e) => e.status === "requested" && e.shows.some((y) => y.arba === s.arba)));
     if (taken) return App.toast(`${taken.arba} is already sanctioned or requested`);
     const e = { id: B.nextId(d, "E"), catalogId: r.eventPick, club: r.club, city: r.city, state: r.state, date: r.date || App.today(), secretary: r.secretary || "(not given)", secEmail: r.secEmail || "",
-      requestedBy: r.name.trim(), requesterEmail: r.email.trim(), requesterHouseholdId: ME, beneficiary: r.beneficiary.trim(), source: "Portal", receivedOn: App.today(), status: "requested", paid: false, paymentMethod: r.pay, report: "upcoming", reportOn: null,
+      requestedBy: r.name.trim(), requesterEmail: r.email.trim(), requesterHouseholdId: App.memberId(), beneficiary: r.beneficiary.trim(), source: "Portal", receivedOn: App.today(), status: "requested", paid: false, paymentMethod: r.pay, report: "upcoming", reportOn: null,
       note: r.from ? "Paying from: " + r.from : "", shows: shows.map((s) => ({ name: s.name.trim(), type: s.type, arba: s.arba })) };
     d.events.push(e);
     App.audit("Sanction request received (Portal)", `${e.club} · ${e.shows.length} show(s) · ${App.money(App.total(e))} by ${r.pay} · from ${e.requestedBy}`);
@@ -305,7 +304,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
-    const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
+    const sampleEmail = workspace === "member" ? App.household(App.memberId())?.email : db().club.secretary.email;
     const email = App.auth?.enabled ? "" : workspace === "show" ? hostDemoAccounts()[0]?.email : sampleEmail;
     const pending = App.ui.signinVerification;
     if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
@@ -559,12 +558,12 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
   };
 
   /* ---------- Join / renew: one page ---------- */
-  const newJoin = (clubKey = "breed") => ({ clubKey, householdId: ME, requesterHouseholdId: ME, action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: clubKey === "breed" ? "Card (demo)" : "Check", rabbitry: "", committee: false, directoryListing: false, notes: "", consent: false, err: "" });
+  const newJoin = (clubKey = "breed") => ({ clubKey, householdId: App.memberId(), requesterHouseholdId: App.memberId(), action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: clubKey === "breed" ? "Card (demo)" : "Check", rabbitry: "", committee: false, directoryListing: false, notes: "", consent: false, err: "" });
   App.actions.chooseJoinClub = (key) => { if (!key) return; App.ui.join = null; App.go("join/" + key); };
   App.actions.startRenewal = (el) => {
-    const h = App.household(ME);
+    const h = App.household(App.memberId());
     const key = el?.dataset.club || "breed";
-    const roster = db().showClubs.find((c) => c.id === key)?.members.filter((m) => m.householdId === ME);
+    const roster = db().showClubs.find((c) => c.id === key)?.members.filter((m) => m.householdId === App.memberId());
     App.ui.join = Object.assign(newJoin(key), { action: "renew", plan: key === "breed" ? h.plan : roster?.length > 1 ? "Family" : roster?.[0]?.division === "Youth" ? "Youth" : "Individual",
       people: (key === "breed" ? h.people : roster?.length ? roster : [h.people[0]]).map(({ name, division, dob }) => ({ name, division: division || "Adult", dob: dob || "" })), email: h.email, phone: h.phone, address: h.address, state: h.state });
     App.go("join/" + key);

@@ -31,6 +31,7 @@
   };
   window.App = App;
 
+  App.memberId = () => App.auth?.enabled ? App.auth.session?.member_id : "H1";
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
   App.reset = () => { App.db = B.resetDemoRecords(App.db); App.save(); };
   App.audit = (action, detail, actor) => {

@@ -1,7 +1,6 @@
 /* Local exhibitor entries; no payment, real-show acceptance or judging. */
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
-  const householdId = "H1";
   const newRabbit = () => ({ ear: "", breed: "", variety: "", className: "", sex: "Buck", shows: [] });
   const club = () => App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0];
   const eventLabel = (e) => `${e.club} · ${App.fmt(e.date)} · ${e.city}, ${e.state}`;
@@ -31,7 +30,7 @@
     App.$("#entry-search-empty").hidden = !rows.length || rows.some((r) => !r.hidden);
   };
   V.registershows = () => {
-    const rows = App.db.registrations.filter((r) => r.householdId === householdId).slice().reverse();
+    const rows = App.db.registrations.filter((r) => r.householdId === App.memberId()).slice().reverse();
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
 <p class="demo-instruction">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit an entry.</p>
 ${App.memberNav("registershows")}
@@ -45,7 +44,7 @@ ${App.memberNav("registershows")}
   };
   V.registershow = (id) => {
     try {
-      const event = B.entryEvent(App.db, id), h = App.household(householdId);
+      const event = B.entryEvent(App.db, id), h = App.household(App.memberId());
       if (!event.entriesOpen || event.date < App.today()) throw new Error("Entries are closed for this show.");
       if (!h?.people.length) throw new Error("Your household needs an exhibitor before entering a show.");
       const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (delete App.ui.steps["entry-steps"], App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
@@ -95,7 +94,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     if (!App.$("#rabbit-entry-form").reportValidity()) return;
     const draft = captureDraft();
     try {
-      const row = B.submitRegistration(App.db, draft.catalogId, { ...draft, householdId }, App.today());
+      const row = B.submitRegistration(App.db, draft.catalogId, { ...draft, householdId: App.memberId() }, App.today());
       App.audit("Rabbit registration submitted", `${row.id} · ${row.catalogId} · ${row.rabbits.length} rabbits`, row.exhibitor);
       App.ui.entryDraft = null;
       delete App.ui.steps["entry-steps"];
@@ -106,7 +105,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
   App.actions.withdrawEntry = (el) => {
     if (!confirm("Withdraw this registration?")) return;
     try {
-      const row = B.withdrawRegistration(App.db, householdId, el.dataset.id);
+      const row = B.withdrawRegistration(App.db, App.memberId(), el.dataset.id);
       App.audit("Registration withdrawn", el.dataset.id, row.exhibitor);
       App.render();
     } catch (error) { App.reportError(error); App.toast(error.message); }
@@ -114,7 +113,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
   App.actions.simulateStripeEntryPayment = (el) => {
     if (!App.sampleMode) return App.toast("Card payment is unavailable.");
     try {
-      const row = B.simulateStripeEntryPayment(App.db, householdId, el.dataset.id, App.today());
+      const row = B.simulateStripeEntryPayment(App.db, App.memberId(), el.dataset.id, App.today());
       App.audit("Simulated Stripe entry payment", `${row.id} · ${App.money(row.entryPayment.amount)}`, row.exhibitor);
       App.toast("Payment entry saved for the host club.");
       App.render();
