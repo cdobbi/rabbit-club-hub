@@ -4,6 +4,10 @@ Rabbit Club Hub is a portal for ARBA rabbit **breed clubs**: membership, sanctio
 
 > A product of **HopNcode** and **Warren Ledger**. © 2026 All rights reserved.
 
+## PostgreSQL accounts
+
+The PostgreSQL account tables can be created with `npm run db:migrate` when `DATABASE_URL` is set. Keep the connection URL private. The account service is not yet connected to the sign-in forms or the club data API; the application is not ready for public deployment.
+
 ## Run it
 
 No install or build step. For the local JSON-file version:
