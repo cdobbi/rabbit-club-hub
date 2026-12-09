@@ -301,39 +301,90 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
   };
 
   const hostDemoAccounts = () => db().showClubs.filter((club) => typeof club.email === "string" && club.email).map((club) => ({ club: club.name, email: club.email }));
+  const passwordField = (id, label, autocomplete) => `<label for="${id}">${label}</label><div class="signin-field"><input id="${id}" type="password" autocomplete="${autocomplete}" required><button type="button" class="visibility-toggle" data-act="togglePasswordVisibility" data-target="${id}" data-label="${label}" aria-label="Show ${label.toLowerCase()}" aria-pressed="false" title="Show ${label.toLowerCase()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
-    const email = workspace === "show" ? hostDemoAccounts()[0]?.email : sampleEmail;
+    const email = App.auth?.enabled ? "" : workspace === "show" ? hostDemoAccounts()[0]?.email : sampleEmail;
     const pending = App.ui.signinVerification;
     if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
 <h1>Verify email</h1><p>${esc(pending.email)}</p>
 <button class="btn block" type="button" data-act="completeDemoSignIn">Continue</button></div>` };
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
-${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
+${workspace === "show" && !App.auth?.enabled ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
 <label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Continue</button>
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
+${App.auth?.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Account approvals</a></p>' : ""}
+${App.auth?.session ? '<p><a href="#changepassword" data-go="changepassword">Change password</a></p>' : ""}
+${App.auth?.session ? '<p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
   V.createaccount = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
-    return { workspace, signin: true, title: "Create an account", html: `<form class="login card" onsubmit="event.preventDefault();App.actions.createAccount()">
+    return { workspace, signin: true, title: "Create an account", html: `<form id="create-account" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create an account</h1><p class="sub">${names[workspace]}</p>
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
-<label for="account-password">Password</label><input id="account-password" type="password" autocomplete="new-password" required>
+${passwordField("account-password", "Password", "new-password")}
+${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <button class="btn block" type="submit">Create account</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#signin/${workspace}" data-go="signin/${workspace}">Sign in</a></p></form>` };
   };
-  App.actions.createAccount = () => App.toast("Account creation is unavailable.");
+  V.adminsignin = () => ({
+    workspace: "entry", signin: true, title: "Administration",
+    html: App.auth?.enabled ? `<form id="demo-signin" class="login card" data-workspace="admin" onsubmit="event.preventDefault();App.actions.demoSignIn()">
+<h1>Administration</h1>
+<label for="signin-email">Email</label><input id="signin-email" type="email" autocomplete="username" required>
+${passwordField("signin-password", "Password", "current-password")}
+<button class="btn block" type="submit">Sign in</button>
+${App.auth.bootstrapAvailable ? '<p><a href="#createadmin" data-go="createadmin">Create administrator account</a></p>' : ""}
+${App.auth.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Account approvals</a></p><p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</form>`
+      : '<div class="card"><h1>Administration</h1><p>Account service is not configured.</p></div>',
+  });
+  V.createadmin = () => ({
+    workspace: "entry", signin: true, title: "Create administrator account",
+    html: App.auth?.enabled && App.auth.bootstrapAvailable ? `<form id="create-account" class="login card" data-workspace="admin" onsubmit="event.preventDefault();App.actions.createAccount()">
+<h1>Create administrator account</h1>
+<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
+${passwordField("account-password", "Password", "new-password")}
+${passwordField("account-confirm-password", "Confirm password", "new-password")}
+<button class="btn block" type="submit">Create account</button>
+<p><a href="#adminsignin" data-go="adminsignin">Sign in</a></p></form>`
+      : '<div class="card"><h1>Administrator setup</h1><p>Administrator setup is not available.</p></div>',
+  });
+  App.actions.createAccount = async () => {
+    if (!App.auth?.enabled) return App.toast("Account creation is unavailable.");
+    const form = App.$("#create-account");
+    if (!form.reportValidity()) return;
+    if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { account } = await App.accountRequest(form.dataset.workspace === "admin" ? "create-admin" : "create", {
+        email: App.$("#account-email").value,
+        password: App.$("#account-password").value,
+        confirmPassword: App.$("#account-confirm-password").value,
+        workspace: form.dataset.workspace,
+      });
+      if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
+      App.go(account.workspace === "admin" ? "adminsignin" : "signin/" + account.workspace);
+      App.toast(account.status === "pending" ? "Account created. Approval is required." : "Account created. Sign in.");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
   App.actions.demoSignIn = () => {
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
     if (!App.$("#signin-password").value) return App.toast("Enter a password.");
+    if (App.auth?.enabled) return App.actions.accountSignIn(form);
     const workspace = form.dataset.workspace;
     let email;
     try { email = B.contactEmail(App.$("#signin-email").value).toLowerCase(); }
@@ -351,6 +402,110 @@ ${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map(
     App.ui.signinVerification = { workspace, email, clubId };
     App.render();
   };
+  App.actions.accountSignIn = async (form) => {
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { account } = await App.accountRequest("signin", {
+        email: App.$("#signin-email").value,
+        password: App.$("#signin-password").value,
+        workspace: form.dataset.workspace,
+      });
+      if (!account) throw new Error("The account session could not be opened.");
+      App.auth.session = account;
+      if (account.is_admin) App.go("accountapprovals");
+      else {
+        App.toast("Club access is not available yet.");
+        App.render();
+      }
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  App.actions.signOutAccount = async () => {
+    try {
+      await App.accountRequest("signout", {});
+      App.auth.session = null;
+      delete App.ui.accountApprovals;
+      App.go("welcome");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    }
+  };
+  App.actions.loadAccountApprovals = async () => {
+    if (App.ui.accountApprovalsLoading) return;
+    App.ui.accountApprovalsLoading = true;
+    try {
+      const result = await App.accountRequest("pending");
+      App.ui.accountApprovals = result.accounts;
+      delete App.ui.accountApprovalsError;
+      return true;
+    } catch (error) {
+      App.reportError(error);
+      App.ui.accountApprovalsError = error.message;
+      App.toast(error.message);
+      return false;
+    } finally {
+      App.ui.accountApprovalsLoading = false;
+      if (location.hash === "#accountapprovals") App.render();
+    }
+  };
+  App.actions.approveAccount = async (button) => {
+    button.disabled = true;
+    try {
+      await App.accountRequest("approve", { id: button.dataset.id });
+      if (await App.actions.loadAccountApprovals()) App.toast("Account approved.");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+      button.disabled = false;
+    }
+  };
+  V.accountapprovals = () => {
+    const allowed = App.auth?.enabled && App.auth.session?.is_admin;
+    const rows = App.ui.accountApprovals;
+    return { workspace: "entry", signin: true, title: "Account approvals", html: `<div class="card">
+<h1>Account approvals</h1>
+${!allowed ? "<p>Administrator access is required.</p>" : App.ui.accountApprovalsError ? `<p class="err">${esc(App.ui.accountApprovalsError)}</p><button class="btn" data-act="loadAccountApprovals">Retry</button>` : !rows ? "<p>Loading accounts…</p>" : `<table><thead><tr><th>Email</th><th>Workspace</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.email)}</td><td>${row.workspace === "show" ? "HostClubHub" : "BreedClubHub"}</td><td><button class="btn sm" data-act="approveAccount" data-id="${esc(row.id)}">Approve</button></td></tr>`).join("") || '<tr><td colspan="3">No accounts awaiting approval.</td></tr>'}</tbody></table>`}
+${allowed ? '<p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</div>`,
+      after: allowed && !rows && !App.ui.accountApprovalsError ? App.actions.loadAccountApprovals : null };
+  };
+  V.changepassword = () => ({
+    workspace: "entry", signin: true, title: "Change password",
+    html: App.auth?.session ? `<form id="change-password" class="login card" onsubmit="event.preventDefault();App.actions.changeAccountPassword()">
+<h1>Change password</h1>
+${passwordField("current-password", "Current password", "current-password")}
+${passwordField("new-password", "New password", "new-password")}
+${passwordField("confirm-new-password", "Confirm new password", "new-password")}
+<button class="btn block" type="submit">Change password</button></form>`
+      : '<div class="card"><h1>Change password</h1><p>Sign in before changing your password.</p></div>',
+  });
+  App.actions.changeAccountPassword = async () => {
+    const form = App.$("#change-password");
+    if (!form.reportValidity()) return;
+    const password = App.$("#new-password").value;
+    const confirmPassword = App.$("#confirm-new-password").value;
+    if (password !== confirmPassword) return App.toast("Passwords do not match.");
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const account = App.auth.session;
+      await App.accountRequest("change-password", { currentPassword: App.$("#current-password").value, password, confirmPassword });
+      App.auth.session = null;
+      delete App.ui.accountApprovals;
+      App.go(account.is_admin ? "adminsignin" : "signin/" + account.workspace);
+      App.toast("Password changed. Sign in again.");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
   App.actions.toggleSigninVisibility = (button) => {
     const field = button.dataset.field;
     if (!["email", "password"].includes(field)) return;
@@ -360,6 +515,16 @@ ${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map(
     button.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${field}`);
     button.setAttribute("title", `${visible ? "Hide" : "Show"} ${field}`);
     button.setAttribute("aria-pressed", String(field === "password" ? visible : !visible));
+  };
+  App.actions.togglePasswordVisibility = (button) => {
+    const input = document.getElementById(button.dataset.target);
+    if (!input || !["password", "text"].includes(input.type)) return;
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    const label = `${visible ? "Hide" : "Show"} ${button.dataset.label.toLowerCase()}`;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("title", label);
+    button.setAttribute("aria-pressed", String(visible));
   };
   App.actions.completeDemoSignIn = () => {
     const pendingVerification = App.ui.signinVerification;

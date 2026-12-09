@@ -8,18 +8,20 @@ const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const WORKSPACES = new Set(["member", "show", "breed"]);
 
+class AccountError extends Error {}
+
 function normalizeEmail(value) {
-  if (typeof value !== "string") throw new Error("Enter a valid email address.");
+  if (typeof value !== "string") throw new AccountError("Enter a valid email address.");
   const email = value.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("Enter a valid email address.");
+    throw new AccountError("Enter a valid email address.");
   }
   return email;
 }
 
 function validatePassword(password) {
   if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 1024) {
-    throw new Error("Password must contain at least 12 characters and at most 1024 bytes.");
+    throw new AccountError("Password must contain at least 12 characters and at most 1024 bytes.");
   }
 }
 
@@ -57,13 +59,16 @@ function createAccounts(databaseUrl) {
         CREATE TABLE IF NOT EXISTS rch_accounts (
           id uuid PRIMARY KEY,
           email text NOT NULL,
-          workspace text NOT NULL CHECK (workspace IN ('member', 'show', 'breed')),
+          workspace text NOT NULL CHECK (workspace IN ('member', 'show', 'breed', 'admin')),
           password_hash text NOT NULL,
           status text NOT NULL CHECK (status IN ('pending', 'approved')),
           is_admin boolean NOT NULL DEFAULT false,
           created_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (email, workspace)
         );
+        ALTER TABLE rch_accounts DROP CONSTRAINT IF EXISTS rch_accounts_workspace_check;
+        ALTER TABLE rch_accounts ADD CONSTRAINT rch_accounts_workspace_check
+          CHECK (workspace IN ('member', 'show', 'breed', 'admin'));
         CREATE TABLE IF NOT EXISTS rch_sessions (
           token_hash text PRIMARY KEY,
           account_id uuid NOT NULL REFERENCES rch_accounts(id) ON DELETE CASCADE,
@@ -86,9 +91,10 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, workspace }) {
+  async function createAccount({ email, password, confirmPassword, workspace }) {
     email = normalizeEmail(email);
-    if (!WORKSPACES.has(workspace)) throw new Error("Choose a valid workspace.");
+    if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
+    if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
     const passwordHash = await hashPassword(password);
     try {
       const { rows } = await pool.query(
@@ -98,26 +104,27 @@ function createAccounts(databaseUrl) {
       );
       return rows[0];
     } catch (error) {
-      if (error.code === "23505") throw new Error("An account already exists for this email and workspace.");
+      if (error.code === "23505") throw new AccountError("An account already exists for this email and workspace.");
       throw error;
     }
   }
 
   async function authenticate({ email, password, workspace }) {
     email = normalizeEmail(email);
-    if (!WORKSPACES.has(workspace) || typeof password !== "string" || Buffer.byteLength(password, "utf8") > 1024) {
-      throw new Error("Invalid email or password.");
+    if ((!WORKSPACES.has(workspace) && workspace !== "admin") || typeof password !== "string" || Buffer.byteLength(password, "utf8") > 1024) {
+      throw new AccountError("Invalid email or password.");
     }
     const { rows } = await pool.query(
-      "SELECT id, email, workspace, password_hash, status FROM rch_accounts WHERE email = $1 AND workspace = $2",
+      `SELECT id, email, workspace, password_hash, status FROM rch_accounts
+       WHERE email = $1 AND (($2 = 'admin' AND is_admin = true) OR ($2 <> 'admin' AND workspace = $2))`,
       [email, workspace],
     );
     const account = rows[0];
     const dummyHash = "scrypt$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000";
     if (!await verifyPassword(password, account?.password_hash || dummyHash) || !account) {
-      throw new Error("Invalid email or password.");
+      throw new AccountError("Invalid email or password.");
     }
-    if (account.status !== "approved") throw new Error("This account is awaiting approval.");
+    if (account.status !== "approved") throw new AccountError("This account is awaiting approval.");
     const token = crypto.randomBytes(32).toString("hex");
     await pool.query(
       "INSERT INTO rch_sessions (token_hash, account_id, expires_at) VALUES ($1, $2, now() + interval '12 hours')",
@@ -143,9 +150,68 @@ function createAccounts(databaseUrl) {
     if (hash) await pool.query("DELETE FROM rch_sessions WHERE token_hash = $1", [hash]);
   }
 
+  async function hasAdministrator() {
+    const { rows } = await pool.query("SELECT 1 FROM rch_accounts WHERE is_admin = true LIMIT 1");
+    return rows.length > 0;
+  }
+
+  async function createFirstAdministrator({ email, password, confirmPassword }, expectedEmail) {
+    email = normalizeEmail(email);
+    if (!expectedEmail || email !== normalizeEmail(expectedEmail)) throw new AccountError("This email is not authorized for administrator setup.");
+    if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
+    const passwordHash = await hashPassword(password);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [1484751363]);
+      const existing = await client.query("SELECT 1 FROM rch_accounts WHERE is_admin = true LIMIT 1");
+      if (existing.rows.length) throw new AccountError("An administrator already exists.");
+      const { rows } = await client.query(
+        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, is_admin)
+         VALUES ($1, $2, 'admin', $3, 'approved', true) RETURNING id, email, workspace`,
+        [crypto.randomUUID(), email, passwordHash],
+      );
+      await client.query("COMMIT");
+      return rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK");
+      if (error.code === "23505") throw new AccountError("An administrator account already exists for this email.");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function changePassword(token, { currentPassword, password, confirmPassword }) {
+    const hash = sessionHash(token);
+    if (!hash) throw new AccountError("Sign in before changing your password.");
+    if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
+    validatePassword(password);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query(
+        `SELECT a.id, a.password_hash FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
+         WHERE s.token_hash = $1 AND s.expires_at > now() AND a.status = 'approved' FOR UPDATE OF a`,
+        [hash],
+      );
+      if (!rows.length) throw new AccountError("Sign in before changing your password.");
+      if (!await verifyPassword(currentPassword, rows[0].password_hash)) throw new AccountError("Current password is incorrect.");
+      const passwordHash = await hashPassword(password);
+      await client.query("UPDATE rch_accounts SET password_hash = $1 WHERE id = $2", [passwordHash, rows[0].id]);
+      await client.query("DELETE FROM rch_sessions WHERE account_id = $1", [rows[0].id]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async function pendingAccounts(token) {
     const administrator = await getSession(token);
-    if (!administrator?.is_admin) throw new Error("Administrator access is required.");
+    if (!administrator?.is_admin) throw new AccountError("Administrator access is required.");
     const { rows } = await pool.query(
       "SELECT id, email, workspace, created_at FROM rch_accounts WHERE status = 'pending' ORDER BY created_at, id",
     );
@@ -155,7 +221,7 @@ function createAccounts(databaseUrl) {
   async function approveAccount(token, accountId) {
     const hash = sessionHash(token);
     if (!hash || typeof accountId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) {
-      throw new Error("Administrator access and a valid account are required.");
+      throw new AccountError("Administrator access and a valid account are required.");
     }
     const client = await pool.connect();
     try {
@@ -166,12 +232,12 @@ function createAccounts(databaseUrl) {
          FOR UPDATE OF a`,
         [hash],
       );
-      if (!rows.length) throw new Error("Administrator access is required.");
+      if (!rows.length) throw new AccountError("Administrator access is required.");
       const updated = await client.query(
         "UPDATE rch_accounts SET status = 'approved' WHERE id = $1 AND status = 'pending' RETURNING id, email, workspace, status",
         [accountId],
       );
-      if (!updated.rows.length) throw new Error("The account is not awaiting approval.");
+      if (!updated.rows.length) throw new AccountError("The account is not awaiting approval.");
       await client.query("INSERT INTO rch_approval_log (account_id, approved_by) VALUES ($1, $2)", [accountId, rows[0].id]);
       await client.query("COMMIT");
       return updated.rows[0];
@@ -183,10 +249,34 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, createAccount, authenticate, getSession, signOut, pendingAccounts, approveAccount, close: () => pool.end() };
+  async function setFirstAdministrator(email, workspace) {
+    email = normalizeEmail(email);
+    if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock($1)", [1484751363]);
+      const existing = await client.query("SELECT 1 FROM rch_accounts WHERE is_admin = true LIMIT 1");
+      if (existing.rows.length) throw new AccountError("An administrator already exists.");
+      const { rows } = await client.query(
+        "UPDATE rch_accounts SET is_admin = true, status = 'approved' WHERE email = $1 AND workspace = $2 RETURNING id, email, workspace",
+        [email, workspace],
+      );
+      if (!rows.length) throw new AccountError("Create the account before setting it as administrator.");
+      await client.query("COMMIT");
+      return rows[0];
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, signOut, changePassword, pendingAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
-module.exports = { createAccounts, hashPassword, verifyPassword };
+module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };
 
 if (require.main === module) {
   let accounts;
@@ -197,8 +287,13 @@ if (require.main === module) {
     process.exitCode = 1;
   }
   if (accounts) {
-    accounts.migrate()
-      .then(() => console.log("Account tables are ready."))
+    const command = process.argv[2];
+    const operation = command === "--first-admin"
+      ? accounts.setFirstAdministrator(process.argv[3], process.argv[4]).then(() => console.log("Administrator account is ready."))
+      : command === undefined
+        ? accounts.migrate().then(() => console.log("Account tables are ready."))
+        : Promise.reject(new Error("Unknown account command."));
+    operation
       .catch((error) => {
         console.error("Account migration failed:", error.message);
         process.exitCode = 1;

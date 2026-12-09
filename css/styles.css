@@ -19,6 +19,7 @@ header{background:repeating-radial-gradient(circle at 80% 22%,transparent 0 86px
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;color:#fff}.logo span{background:#fff;color:var(--brand);border-radius:8px;padding:2px 8px;font-size:14px}
 .logo:hover{text-decoration:none}
 .workspace-brand{font-weight:700;color:#fff;white-space:nowrap;font-size:15px}
+#hdr{position:relative}.admin-link{position:absolute;top:0;right:0;color:transparent;font-size:12px;line-height:20px;z-index:1}.admin-link:hover{color:transparent;text-decoration:none}.admin-link:focus-visible{color:#fff;background:var(--brand-dark);outline:2px solid #fff}
 .workspace-links{display:flex;gap:16px;padding:4px 24px;background:var(--chip);border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:12px}
 .workspace-links a{color:var(--brand);font-weight:600}.workspace-links a:before{content:"← ";font-weight:400}
 #recent-pages{padding:4px 24px;font-size:13px}

@@ -6,7 +6,11 @@ Rabbit Club Hub is a portal for ARBA rabbit **breed clubs**: membership, sanctio
 
 ## PostgreSQL accounts
 
-The PostgreSQL account tables can be created with `npm run db:migrate` when `DATABASE_URL` is set. Keep the connection URL private. The account service is not yet connected to the sign-in forms or the club data API; the application is not ready for public deployment.
+Set `DATABASE_URL` to use the PostgreSQL account service with the local server. Startup creates the account tables; they can also be created with `npm run db:migrate`. Keep the connection URL private. The sign-in and account-creation forms use PostgreSQL in this mode, and an administrator can review pending host and breed accounts.
+
+For local first-administrator setup, set `ADMIN_BOOTSTRAP_EMAIL` to the authorized email before starting the server. The administration link is at the top-right of the header; the administrator can create their account there. Setup accepts local connections only and is disabled once an administrator exists. Alternatively, an existing account can be promoted with `npm run db:first-admin -- <email> <workspace>`, using `member`, `show`, or `breed` for the workspace.
+
+Club records are not yet connected to these accounts. Club pages are unavailable in PostgreSQL account mode until record access is protected. The server remains local-only and is not ready for public deployment.
 
 ## Run it
 

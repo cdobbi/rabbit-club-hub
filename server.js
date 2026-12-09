@@ -5,6 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const B = require("./js/data.js");
+const { AccountError, createAccounts } = require("./accounts.js");
 const presentationSlides = require("./presentation/slides.js");
 
 const ROOT = __dirname;
@@ -26,6 +27,8 @@ const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("he
 
 async function createLocalServer(options = {}) {
   const dataDir = options.dataDir || path.join(ROOT, "private-data");
+  const accounts = options.accounts;
+  const bootstrapEmail = options.bootstrapEmail;
   const filename = path.join(dataDir, "club-data.json");
   const token = crypto.randomBytes(32).toString("hex");
   await fs.mkdir(dataDir, { recursive: true });
@@ -80,8 +83,73 @@ async function createLocalServer(options = {}) {
     if (req.headers.origin && req.headers.origin !== "http://" + host) return reply(403, { error: "Cross-origin requests are not allowed." });
     const url = new URL(req.url, "http://" + host);
     try {
+      if (url.pathname.startsWith("/api/accounts/")) {
+        if (!accounts) return reply(503, { error: "Account service is not configured." });
+        const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
+          .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
+        try {
+          if (url.pathname === "/api/accounts/session" && req.method === "GET") {
+            const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+            return reply(200, { account: await accounts.getSession(sessionToken), bootstrapAvailable: !!bootstrapEmail && local && !await accounts.hasAdministrator() });
+          }
+          if (url.pathname === "/api/accounts/pending" && req.method === "GET") {
+            return reply(200, { accounts: await accounts.pendingAccounts(sessionToken) });
+          }
+          if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
+          if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload the app before continuing." });
+          if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Expected JSON." });
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 8192) return reply(413, { error: "Account request is too large." });
+            chunks.push(chunk);
+          }
+          let body;
+          try {
+            body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request");
+          } catch {
+            return reply(400, { error: "Invalid account request." });
+          }
+          if (url.pathname === "/api/accounts/create") {
+            const account = await accounts.createAccount(body);
+            return reply(201, { account });
+          }
+          if (url.pathname === "/api/accounts/create-admin") {
+            if (!bootstrapEmail || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
+              return reply(403, { error: "Administrator setup is not available." });
+            }
+            return reply(201, { account: await accounts.createFirstAdministrator(body, bootstrapEmail) });
+          }
+          if (url.pathname === "/api/accounts/signin") {
+            const result = await accounts.authenticate(body);
+            const account = await accounts.getSession(result.token);
+            res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            return reply(200, { account });
+          }
+          if (url.pathname === "/api/accounts/signout") {
+            await accounts.signOut(sessionToken);
+            res.setHeader("Set-Cookie", "rch_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+            return reply(200, { signedOut: true });
+          }
+          if (url.pathname === "/api/accounts/change-password") {
+            await accounts.changePassword(sessionToken, body);
+            res.setHeader("Set-Cookie", "rch_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+            return reply(200, { changed: true });
+          }
+          if (url.pathname === "/api/accounts/approve") {
+            return reply(200, { account: await accounts.approveAccount(sessionToken, body.id) });
+          }
+          return reply(404, { error: "Not found." });
+        } catch (error) {
+          if (error instanceof AccountError) return reply(400, { error: error.message });
+          console.error("Account service error:", error.message);
+          return reply(500, { error: "Account service failed. Check the server terminal." });
+        }
+      }
       if (url.pathname === "/api/data" && req.method === "GET") {
-        return reply(200, Object.assign(await readData(), { token }));
+        return reply(200, Object.assign(await readData(), { token, accountsEnabled: !!accounts }));
       }
       if (url.pathname === "/api/data" && req.method === "PUT") {
         if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload the app before saving." });
@@ -125,15 +193,19 @@ if (require.main === module) {
     console.error("PORT must be an integer from 1 to 65535.");
     process.exitCode = 1;
   } else {
-    createLocalServer().then(({ server, filename }) => {
+    const accounts = process.env.DATABASE_URL ? createAccounts(process.env.DATABASE_URL) : null;
+    const start = accounts ? accounts.migrate() : Promise.resolve();
+    start.then(() => createLocalServer({ accounts, bootstrapEmail: process.env.ADMIN_BOOTSTRAP_EMAIL })).then(({ server, filename }) => {
+      if (accounts) server.on("close", () => { accounts.close().catch((error) => console.error("Unable to close account service:", error.message)); });
       server.on("error", (error) => { console.error("Unable to start local app:", error.message); process.exitCode = 1; });
       server.listen(port, "127.0.0.1", () => {
         console.log(`Rabbit Club Hub: http://127.0.0.1:${port}/`);
         console.log(`Local data file: ${filename}`);
-        console.log("Local testing only. No real authentication, email delivery or remote access.");
+        console.log("Local access only. Club data is not protected for public access.");
       });
     }).catch((error) => {
-      console.error("Cannot open local data file:", error.message);
+      console.error("Cannot start local service:", error.message);
+      if (accounts) accounts.close().catch((closeError) => console.error("Unable to close account service:", closeError.message));
       process.exitCode = 1;
     });
   }

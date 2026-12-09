@@ -290,6 +290,11 @@ ${navigation(nav, on)}
       App.go("welcome");
       return;
     }
+    if (App.auth?.enabled && !["welcome", "signin", "createaccount", "adminsignin", "createadmin", "changepassword", "accountapprovals"].includes(name)) {
+      App.toast("Club access is not available yet.");
+      App.go("welcome");
+      return;
+    }
     const view = App.views[name] || App.views.admin;
     const result = view(arg);
     const area = result.area;
@@ -311,10 +316,11 @@ ${navigation(nav, on)}
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
+    App.$("#hdr").insertAdjacentHTML("beforeend", '<a class="admin-link" href="#adminsignin" data-go="adminsignin">Administration</a>');
     App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     renderRecentPages(hash, name, result, workspace);
-    const guide = demoGuides[name];
+    const guide = App.auth?.enabled && name === "signin" ? null : demoGuides[name];
     const notes = [];
     const page = result.html.replace(/<(p|div|small|aside)\b[^>]*\bclass="[^"]*\bdemo-instruction\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g, (match, tag, inner) => { notes.push(inner.trim()); return ""; });
     if (guide) notes.unshift(App.esc(guide));

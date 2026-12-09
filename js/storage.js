@@ -59,6 +59,17 @@
   App.actions.downloadUnsaved = () => {
     App.download("club-hub-unsaved-backup.json", JSON.stringify(App.db, null, 2), "application/json");
   };
+  App.accountRequest = async (path, body) => {
+    const response = await fetch("/api/accounts/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? {} : { "Content-Type": "application/json", "X-Club-Hub-Token": token },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      cache: "no-store",
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Account request failed.");
+    return result;
+  };
   App.start = async () => {
     if (App.sampleMode || location.protocol === "file:") {
       status(App.sampleMode ? "" : "Browser-only mode · run npm start for JSON-file saving");
@@ -77,6 +88,10 @@
       App.db = BCH.validateDatabase(result.data);
       revision = result.revision;
       token = result.token;
+      if (result.accountsEnabled) {
+        const session = await App.accountRequest("session");
+        App.auth = { enabled: true, session: session.account, bootstrapAvailable: session.bootstrapAvailable };
+      }
       App.save = () => {
         try {
           pending = JSON.stringify(App.db);
