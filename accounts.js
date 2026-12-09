@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
+const { migrateSharedRecords } = require("./shared-records.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -97,6 +98,7 @@ function createAccounts(databaseUrl) {
           approved_at timestamptz NOT NULL DEFAULT now()
         );
       `);
+      await migrateSharedRecords(client);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
