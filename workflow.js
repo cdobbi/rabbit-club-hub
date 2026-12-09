@@ -252,7 +252,7 @@ function createWorkflow(pool, ErrorClass) {
         const chosen = breeds.find((b) => memberOf.has(b.id)) || breeds[0];
         Object.assign(data, {
           version: 1, seq: 0, club: chosen ? clubObject(chosen) : clubObject({ id: "", name: "", settings: null }),
-          households: [householdOf(member)], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
+          households: [{ ...householdOf(member), active: !!chosen && memberOf.has(chosen.id) }], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
           payments: requests.flatMap((r) => r.payments), pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
           showCatalog: await publishedShows(client), showClubs: [], breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
