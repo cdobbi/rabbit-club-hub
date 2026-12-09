@@ -65,6 +65,11 @@ function createAccounts(databaseUrl) {
       await client.query("BEGIN");
       await client.query("SELECT pg_advisory_xact_lock($1)", [1484751362]);
       await client.query(`
+        CREATE TABLE IF NOT EXISTS rch_clubs (
+          id uuid PRIMARY KEY,
+          name text NOT NULL,
+          workspace text NOT NULL CHECK (workspace IN ('show', 'breed'))
+        );
         CREATE TABLE IF NOT EXISTS rch_accounts (
           id uuid PRIMARY KEY,
           email text NOT NULL,
@@ -75,6 +80,7 @@ function createAccounts(databaseUrl) {
           created_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (email, workspace)
         );
+        ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS club_id uuid REFERENCES rch_clubs(id);
         ALTER TABLE rch_accounts DROP CONSTRAINT IF EXISTS rch_accounts_workspace_check;
         ALTER TABLE rch_accounts ADD CONSTRAINT rch_accounts_workspace_check
           CHECK (workspace IN ('member', 'show', 'breed', 'admin'));
