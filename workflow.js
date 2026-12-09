@@ -254,7 +254,7 @@ function createWorkflow(pool, ErrorClass) {
           version: 1, seq: 0, club: chosen ? clubObject(chosen) : clubObject({ id: "", name: "", settings: null }),
           households: [{ ...householdOf(member), active: !!chosen && memberOf.has(chosen.id) }], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
           payments: requests.flatMap((r) => r.payments), pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
-          showCatalog: await publishedShows(client), showClubs: [], breedClubs: breeds.map(clubObject),
+          showCatalog: (await publishedShows(client)).filter((s) => s.shows.length), showClubs: [], breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
         });
         const hosts = [...new Map(data.showCatalog.map((s) => [s.showClubId, { id: s.showClubId, name: s.club, secretary: s.secretary, email: s.secEmail, members: [], officers: [], judges: [], judgingHistory: [], votingUrl: "" }])).values()];
