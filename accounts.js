@@ -50,6 +50,15 @@ function createAccounts(databaseUrl) {
   if (typeof databaseUrl !== "string" || !databaseUrl) throw new Error("DATABASE_URL is required.");
   const pool = new Pool({ connectionString: databaseUrl });
 
+  async function createSession(connection, accountId) {
+    const token = crypto.randomBytes(32).toString("hex");
+    await connection.query(
+      "INSERT INTO rch_sessions (token_hash, account_id, expires_at) VALUES ($1, $2, now() + interval '12 hours')",
+      [sessionHash(token), accountId],
+    );
+    return token;
+  }
+
   async function migrate() {
     const client = await pool.connect();
     try {
@@ -96,16 +105,24 @@ function createAccounts(databaseUrl) {
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
     const passwordHash = await hashPassword(password);
+    const client = await pool.connect();
     try {
-      const { rows } = await pool.query(
+      await client.query("BEGIN");
+      const { rows } = await client.query(
         `INSERT INTO rch_accounts (id, email, workspace, password_hash, status)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, email, workspace, status`,
+         VALUES ($1, $2, $3, $4, $5) RETURNING id, email, workspace, status, is_admin`,
         [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" ? "approved" : "pending"],
       );
-      return rows[0];
+      const account = rows[0];
+      const token = account.status === "approved" ? await createSession(client, account.id) : null;
+      await client.query("COMMIT");
+      return { account, token };
     } catch (error) {
+      await client.query("ROLLBACK");
       if (error.code === "23505") throw new AccountError("An account already exists for this email and workspace.");
       throw error;
+    } finally {
+      client.release();
     }
   }
 
@@ -125,11 +142,7 @@ function createAccounts(databaseUrl) {
       throw new AccountError("Invalid email or password.");
     }
     if (account.status !== "approved") throw new AccountError("This account is awaiting approval.");
-    const token = crypto.randomBytes(32).toString("hex");
-    await pool.query(
-      "INSERT INTO rch_sessions (token_hash, account_id, expires_at) VALUES ($1, $2, now() + interval '12 hours')",
-      [sessionHash(token), account.id],
-    );
+    const token = await createSession(pool, account.id);
     return { token, account: { id: account.id, email: account.email, workspace: account.workspace } };
   }
 
@@ -168,11 +181,12 @@ function createAccounts(databaseUrl) {
       if (existing.rows.length) throw new AccountError("An administrator already exists.");
       const { rows } = await client.query(
         `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, is_admin)
-         VALUES ($1, $2, 'admin', $3, 'approved', true) RETURNING id, email, workspace`,
+         VALUES ($1, $2, 'admin', $3, 'approved', true) RETURNING id, email, workspace, status, is_admin`,
         [crypto.randomUUID(), email, passwordHash],
       );
+      const token = await createSession(client, rows[0].id);
       await client.query("COMMIT");
-      return rows[0];
+      return { account: rows[0], token };
     } catch (error) {
       await client.query("ROLLBACK");
       if (error.code === "23505") throw new AccountError("An administrator account already exists for this email.");
@@ -209,11 +223,11 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function pendingAccounts(token) {
+  async function listAccounts(token) {
     const administrator = await getSession(token);
     if (!administrator?.is_admin) throw new AccountError("Administrator access is required.");
     const { rows } = await pool.query(
-      "SELECT id, email, workspace, created_at FROM rch_accounts WHERE status = 'pending' ORDER BY created_at, id",
+      "SELECT id, email, workspace, status, created_at FROM rch_accounts ORDER BY created_at, id",
     );
     return rows;
   }
@@ -273,7 +287,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, signOut, changePassword, pendingAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };

@@ -92,8 +92,8 @@ async function createLocalServer(options = {}) {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
             return reply(200, { account: await accounts.getSession(sessionToken), bootstrapAvailable: !!bootstrapEmail && local && !await accounts.hasAdministrator() });
           }
-          if (url.pathname === "/api/accounts/pending" && req.method === "GET") {
-            return reply(200, { accounts: await accounts.pendingAccounts(sessionToken) });
+          if (url.pathname === "/api/accounts/list" && req.method === "GET") {
+            return reply(200, { accounts: await accounts.listAccounts(sessionToken) });
           }
           if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
           if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload the app before continuing." });
@@ -113,14 +113,17 @@ async function createLocalServer(options = {}) {
             return reply(400, { error: "Invalid account request." });
           }
           if (url.pathname === "/api/accounts/create") {
-            const account = await accounts.createAccount(body);
-            return reply(201, { account });
+            const result = await accounts.createAccount(body);
+            if (result.token) res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            return reply(201, { account: result.account, signedIn: !!result.token });
           }
           if (url.pathname === "/api/accounts/create-admin") {
             if (!bootstrapEmail || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
               return reply(403, { error: "Administrator setup is not available." });
             }
-            return reply(201, { account: await accounts.createFirstAdministrator(body, bootstrapEmail) });
+            const result = await accounts.createFirstAdministrator(body, bootstrapEmail);
+            res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            return reply(201, { account: result.account, signedIn: true });
           }
           if (url.pathname === "/api/accounts/signin") {
             const result = await accounts.authenticate(body);

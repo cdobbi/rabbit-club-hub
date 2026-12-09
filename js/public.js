@@ -318,9 +318,6 @@ ${workspace === "show" && !App.auth?.enabled ? `<p>Host club accounts</p><ul>${h
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Continue</button>
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
-${App.auth?.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Account approvals</a></p>' : ""}
-${App.auth?.session ? '<p><a href="#changepassword" data-go="changepassword">Change password</a></p>' : ""}
-${App.auth?.session ? '<p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
   V.createaccount = (choice = "member") => {
@@ -364,15 +361,20 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      const { account } = await App.accountRequest(form.dataset.workspace === "admin" ? "create-admin" : "create", {
+      const { account, signedIn } = await App.accountRequest(form.dataset.workspace === "admin" ? "create-admin" : "create", {
         email: App.$("#account-email").value,
         password: App.$("#account-password").value,
         confirmPassword: App.$("#account-confirm-password").value,
         workspace: form.dataset.workspace,
       });
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
-      App.go(account.workspace === "admin" ? "adminsignin" : "signin/" + account.workspace);
-      App.toast(account.status === "pending" ? "Account created. Approval is required." : "Account created. Sign in.");
+      if (signedIn) {
+        App.auth.session = account;
+        App.go(account.is_admin ? "accountapprovals" : "me");
+      } else {
+        App.go("signin/" + account.workspace);
+        App.toast("Account created. Approval is required.");
+      }
     } catch (error) {
       App.reportError(error);
       App.toast(error.message);
@@ -440,7 +442,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     if (App.ui.accountApprovalsLoading) return;
     App.ui.accountApprovalsLoading = true;
     try {
-      const result = await App.accountRequest("pending");
+      const result = await App.accountRequest("list");
       App.ui.accountApprovals = result.accounts;
       delete App.ui.accountApprovalsError;
       return true;
@@ -469,8 +471,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     const allowed = App.auth?.enabled && App.auth.session?.is_admin;
     const rows = App.ui.accountApprovals;
     return { workspace: "entry", signin: true, title: "Account approvals", html: `<div class="card">
-<h1>Account approvals</h1>
-${!allowed ? "<p>Administrator access is required.</p>" : App.ui.accountApprovalsError ? `<p class="err">${esc(App.ui.accountApprovalsError)}</p><button class="btn" data-act="loadAccountApprovals">Retry</button>` : !rows ? "<p>Loading accounts…</p>" : `<table><thead><tr><th>Email</th><th>Workspace</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.email)}</td><td>${row.workspace === "show" ? "HostClubHub" : "BreedClubHub"}</td><td><button class="btn sm" data-act="approveAccount" data-id="${esc(row.id)}">Approve</button></td></tr>`).join("") || '<tr><td colspan="3">No accounts awaiting approval.</td></tr>'}</tbody></table>`}
+<h1>Administration</h1>
+${!allowed ? "<p>Administrator access is required.</p>" : App.ui.accountApprovalsError ? `<p class="err">${esc(App.ui.accountApprovalsError)}</p><button class="btn" data-act="loadAccountApprovals">Retry</button>` : !rows ? "<p>Loading accounts…</p>" : `<h2>Accounts</h2><table><thead><tr><th>Email</th><th>Workspace</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.email)}</td><td>${esc({ show: "HostClubHub", breed: "BreedClubHub", member: "MemberClubHub", admin: "Administration" }[row.workspace] || row.workspace)}</td><td>${row.status === "pending" ? "Pending approval" : "Approved"}</td><td>${row.status === "pending" ? `<button class="btn sm" data-act="approveAccount" data-id="${esc(row.id)}">Approve</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4">No accounts found.</td></tr>'}</tbody></table>`}
 ${allowed ? '<p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</div>`,
       after: allowed && !rows && !App.ui.accountApprovalsError ? App.actions.loadAccountApprovals : null };
   };
