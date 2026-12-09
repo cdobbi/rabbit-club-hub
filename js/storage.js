@@ -70,6 +70,35 @@
     if (!response.ok) throw new Error(result.error || "Account request failed.");
     return result;
   };
+  App.loadRecords = async () => {
+    const account = App.auth.session;
+    const data = await App.accountRequest("records");
+    const db = BCH.ensureWorkspaces(Object.assign(BCH.buildSeed(), data));
+    if (account.workspace === "member") {
+      const chosen = db.breedClubs.find((club) => club.id === App.ui.breedClubId);
+      if (chosen) db.club = chosen;
+      App.ui.breedClubId = db.club.id;
+    }
+    if (account.workspace === "show") App.ui.showClubId = account.club_id;
+    App.db = db;
+    App.demoSessions = { [account.workspace]: true };
+  };
+  App.openAccountPages = async (account) => {
+    if (account.is_admin) return;
+    App.save = () => {};
+    await App.loadRecords();
+  };
+  App.workflow = async (name, body) => {
+    try {
+      const result = await App.accountRequest("action/" + name, body);
+      await App.loadRecords();
+      return result;
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+      return null;
+    }
+  };
   App.start = async () => {
     if (App.sampleMode || location.protocol === "file:") {
       status(App.sampleMode ? "" : "Browser-only mode · run npm start for JSON-file saving");
@@ -91,8 +120,9 @@
       if (result.accountsEnabled) {
         const session = await App.accountRequest("session");
         App.auth = { enabled: true, session: session.account, bootstrapAvailable: session.bootstrapAvailable };
+        if (session.account) await App.openAccountPages(session.account);
       }
-      App.save = () => {
+      App.save = App.fileSave = () => {
         try {
           pending = JSON.stringify(App.db);
           schedule();

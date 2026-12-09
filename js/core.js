@@ -126,6 +126,7 @@
   App.addYears = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setFullYear(d.getFullYear() + n); return d.toISOString().slice(0, 10); };
 
   App.status = (h) => {
+    if (h.active === undefined) return "Not recorded";
     if (!h.active) return "Inactive";
     if (!h.expires) return "Current";
     if (h.expires < App.today()) return "Expired";
@@ -169,7 +170,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   };
 
-  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["reviewapplications", "Applications"], ["clubpoints", "Points"], ["sanctions", "Sanctions"], ["sanctionhistory", "Sanction history"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["reviewapplications", "Applications"], ["clubpoints", "Points"], ["sanctions", "Sanctions"], ["showreports", "Show reports"], ["sanctionhistory", "Sanction history"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "HostClubHub", route: "showadmin", label: "Host club secretary" },
@@ -190,7 +191,7 @@ ${navigation(ADMIN_NAV, on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"]];
+    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"]];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a href="#me" data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
@@ -297,11 +298,6 @@ ${navigation(nav, on)}
       return;
     }
     const adminHostView = App.auth?.session?.is_admin && HOST_VIEWS.has(name);
-    if (App.auth?.enabled && !adminHostView && !["welcome", "signin", "createaccount", "adminsignin", "createadmin", "changepassword", "accountapprovals"].includes(name)) {
-      App.toast("Club access is not available yet.");
-      App.go("welcome");
-      return;
-    }
     if (adminHostView && name !== "showadmin" && !App.db.showClubs.length) {
       App.toast("No host clubs on file.");
       App.go("showadmin");
@@ -311,8 +307,11 @@ ${navigation(nav, on)}
     const result = view(arg);
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
-    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "registershows", "registershow", "host"].includes(name);
-    if (!["signin", "createaccount"].includes(name) && protectedView && !App.demoSessions[workspace] && !adminHostView) {
+    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host"].includes(name);
+    const workspaceSignedIn = App.auth?.enabled
+      ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
+      : App.demoSessions[workspace];
+    if (!["signin", "createaccount"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;

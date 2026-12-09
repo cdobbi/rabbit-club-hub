@@ -3,7 +3,8 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
-const { migrateSharedRecords } = require("./shared-records.js");
+const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
+const { migrateWorkflow, createWorkflow } = require("./workflow.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -99,6 +100,7 @@ function createAccounts(databaseUrl) {
         );
       `);
       await migrateSharedRecords(client);
+      await migrateWorkflow(client);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -108,10 +110,16 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace, clubName }) {
+  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName }) {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
+    if (workspace === "member") {
+      if (typeof memberName !== "string" || !memberName.trim() || memberName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(memberName)) {
+        throw new AccountError("Enter your name, up to 200 characters.");
+      }
+      memberName = memberName.trim();
+    }
     if (workspace !== "member") {
       if (typeof clubName !== "string" || !clubName.trim() || clubName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(clubName)) {
         throw new AccountError("Enter a club name of at most 200 characters.");
@@ -132,6 +140,9 @@ function createAccounts(databaseUrl) {
         [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" ? "approved" : "pending", clubId],
       );
       const account = rows[0];
+      if (workspace === "member") {
+        await client.query("INSERT INTO rch_members (id, name, email, account_id) VALUES ($1, $2, $3, $4)", [crypto.randomUUID(), memberName, email, account.id]);
+      }
       const token = account.status === "approved" ? await createSession(client, account.id) : null;
       await client.query("COMMIT");
       return { account, token };
@@ -187,6 +198,20 @@ function createAccounts(databaseUrl) {
     const hash = sessionHash(token);
     if (hash) await pool.query("DELETE FROM rch_sessions WHERE token_hash = $1", [hash]);
   }
+
+  async function sharedRecords(token) {
+    const account = await getSession(token);
+    if (!account) throw new AccountError("Sign in to view club records.");
+    if (!account.is_admin && ((account.workspace === "member" && !account.member_id) ||
+        (account.workspace !== "member" && !account.club_id))) {
+      throw new AccountError("This account is not linked to a club or member record.");
+    }
+    return readSharedRecords(pool, account);
+  }
+
+  const workflow = createWorkflow(pool, AccountError);
+  const records = async (token) => workflow.records(await getSession(token));
+  const operate = async (token, name, body) => workflow.operate(await getSession(token), name, body);
 
   async function hasAdministrator() {
     const { rows } = await pool.query("SELECT 1 FROM rch_accounts WHERE is_admin = true LIMIT 1");
@@ -312,7 +337,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };

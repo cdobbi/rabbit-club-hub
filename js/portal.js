@@ -15,7 +15,7 @@
     const end = new Date(Date.UTC(year, month - 1 - months + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, month - 1 - months, Math.min(day, end))).toISOString().slice(0, 10);
   };
-  const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
+  const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
   const breedClubs = () => B.membershipClubs(db()).filter((c) => c.key === "breed");
   App.clubChooser = (selected = "") => breedClubs().length < 2 ? "" : `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
   App.memberNav = memberNav;
@@ -199,7 +199,7 @@ ${sheet(["Date", breed ? "Member" : "Exhibitor", "Show / sanction", "Ear #", "Di
   V.pointentry = (id) => {
     const existing = id && db().pointEntries.find((r) => r.id === id);
     if (id && !existing) return view("breed", "clubpoints", "Points", '<h1>Points record not found</h1>');
-    const p = existing || { personId: db().households[0]?.people[0]?.id || "", category: "Sweepstakes", sanctionNumber: db().sanctions[0]?.number, variety: "Black", eventType: "Show", points: "", ear: "", award: "", source: "", rabbitCount: "", exhibitorCount: "" };
+    const p = existing || Object.assign({ personId: db().households[0]?.people[0]?.id || "", category: "Sweepstakes", sanctionNumber: db().sanctions[0]?.number, variety: "Black", eventType: "Show", points: "", ear: "", award: "", source: "", rabbitCount: "", exhibitorCount: "" }, App.ui.pointPrefill);
     const select = (name, label, values) => `<label>${label}<select name="${name}">${options(values, p[name])}</select></label>`;
     const input = (name, label, type = "text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(p[name])}" required ${type === "number" ? 'min="0" step="any"' : 'maxlength="300"'}></label>`;
     return view("breed", "clubpoints", "Score-sheet points", `<h1>${existing ? "Edit" : "Enter"} score-sheet points</h1><p class="demo-instruction">Enter awarded points for one rabbit and show.</p>

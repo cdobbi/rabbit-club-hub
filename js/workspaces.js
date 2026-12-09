@@ -34,7 +34,7 @@
   V.showadmin = () => {
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
-    const breedClubs = B.reportBreedClubs(db());
+    const breedClubs = B.reportBreedClubs(db()).filter((b) => b.name);
     const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
     const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
@@ -76,7 +76,7 @@ ${events.map((e) => {
         return issued ? esc(issued.number) : "Pending approval";
       });
       return `<tr><td>${App.fmt(e.date)}<br><small>${esc(e.city)}, ${esc(e.state)}</small></td><td>${e.shows.map((s) => esc(s.name)).join("<br>")}</td><td>${e.shows.map((s) => esc(s.type)).join("<br>")}</td><td class="mono">${e.shows.map((s) => esc(s.arba)).join("<br>")}</td><td class="mono">${numbers.join("<br>")}</td><td>${esc(breed.abbr)}</td>
-<td>${status}${eligible ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Report an issue"}</button>` : ""}</td></tr>`;
+<td>${status}${eligible ? `<br><button type="button" class="report-link" data-act="openReportUpload" data-id="${esc(e.id)}">${!e.reportDelivery && e.report !== "processed" && !B.reportReceived(e) ? "Upload report" : "Report an issue"}</button><br><a data-go="showoutcomes/${esc(e.id)}">Enter show outcomes</a>` : ""}</td></tr>`;
     }).join("") || (breed ? '<tr><td colspan="7">No breed-sanction requests for this host club yet.</td></tr>' : '<tr><td colspan="7">Choose a BreedClub to view sanctions and report handoffs.</td></tr>')}
 </tbody></table></div>
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>

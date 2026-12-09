@@ -20,7 +20,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "storage"].map((name) =>
+  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");
@@ -95,14 +95,21 @@ async function createLocalServer(options = {}) {
           if (url.pathname === "/api/accounts/list" && req.method === "GET") {
             return reply(200, { accounts: await accounts.listAccounts(sessionToken) });
           }
+          if (url.pathname === "/api/accounts/shared-records" && req.method === "GET") {
+            return reply(200, await accounts.sharedRecords(sessionToken));
+          }
+          if (url.pathname === "/api/accounts/records" && req.method === "GET") {
+            return reply(200, await accounts.records(sessionToken));
+          }
           if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
           if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload the app before continuing." });
           if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Expected JSON." });
           const chunks = [];
           let size = 0;
+          const limit = url.pathname.startsWith("/api/accounts/action/") ? 262144 : 8192;
           for await (const chunk of req) {
             size += chunk.length;
-            if (size > 8192) return reply(413, { error: "Account request is too large." });
+            if (size > limit) return reply(413, { error: "Account request is too large." });
             chunks.push(chunk);
           }
           let body;
@@ -111,6 +118,9 @@ async function createLocalServer(options = {}) {
             if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request");
           } catch {
             return reply(400, { error: "Invalid account request." });
+          }
+          if (url.pathname.startsWith("/api/accounts/action/")) {
+            return reply(200, await accounts.operate(sessionToken, url.pathname.slice("/api/accounts/action/".length), body));
           }
           if (url.pathname === "/api/accounts/create") {
             const result = await accounts.createAccount(body);

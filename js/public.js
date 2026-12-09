@@ -222,6 +222,7 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
 <h1>Request a Rhinelander sanction</h1>
 <p class="demo-instruction">Sanctions allow wins at a host club's show to count toward ${esc(c.abbr)} sweepstakes. Email: <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a>.</p>
 <p class="demo-instruction">After you submit a request, ${esc(c.abbr)} reviews it. Open sanctions are $${c.fees.open}; Youth are $${c.fees.youth}, or free with an Open.</p>
+${db().breedClubs?.length > 1 ? `<label for="rq-breed">Breed club<select id="rq-breed" onchange="App.actions.chooseRequestClub(this.value)">${db().breedClubs.map((b) => `<option value="${esc(b.id)}" ${b.id === c.id ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>` : ""}
 <div class="stepper" id="rq-steps">
 ${App.stepOpen(0, "Which show?", summaryShow, "rq-show")}
   <input id="show" placeholder="Search host club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
@@ -324,7 +325,7 @@ ${passwordField("signin-password", "Password", "current-password")}
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     return { workspace, signin: true, title: "Create an account", html: `<form id="create-account" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create an account</h1><p class="sub">${names[workspace]}</p>
-${workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : ""}
+${workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : '<label for="account-member-name">Your name</label><input id="account-member-name" maxlength="200" required>'}
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
@@ -367,10 +368,12 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         confirmPassword: App.$("#account-confirm-password").value,
         workspace: form.dataset.workspace,
         ...(form.dataset.workspace === "show" || form.dataset.workspace === "breed" ? { clubName: App.$("#account-club-name").value } : {}),
+        ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
       });
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (signedIn) {
-        App.auth.session = account;
+        App.auth.session = account.is_admin ? account : (await App.accountRequest("session")).account;
+        if (!account.is_admin) await App.openAccountPages(App.auth.session);
         App.go(account.is_admin ? "accountapprovals" : "me");
       } else {
         App.go("signin/" + account.workspace);
@@ -426,8 +429,9 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         location.reload();
       } else if (account.is_admin) App.go("accountapprovals");
       else {
-        App.toast("Club access is not available yet.");
-        App.render();
+        await App.openAccountPages(account);
+        const routes = { show: "showadmin", breed: "admin", member: "me" };
+        App.go(routes[account.workspace]);
       }
     } catch (error) {
       App.reportError(error);
@@ -442,6 +446,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       if (App.dataSaveFailed()) throw new Error("Resolve the data save error before signing out.");
       await App.accountRequest("signout", {});
       App.auth.session = null;
+      App.demoSessions = {};
+      if (App.fileSave) App.save = App.fileSave;
       App.db = B.buildSeed();
       delete App.ui.showClubId;
       delete App.ui.accountApprovals;
