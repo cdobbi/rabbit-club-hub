@@ -2,6 +2,8 @@
 
 async function migrateSharedRecords(client) {
   await client.query(`
+    ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS membership_fees jsonb;
+    ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS rule_sources jsonb;
     CREATE TABLE IF NOT EXISTS rch_members (
       id uuid PRIMARY KEY,
       name text NOT NULL CHECK (length(trim(name)) > 0),

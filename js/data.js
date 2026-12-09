@@ -30,14 +30,12 @@
     if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative fee amount.");
     return Math.round(Math.round(amount * 100) * SERVICE_PRICING.breedPercent / 100) / 100;
   }
-  const MEMBERSHIP_FEES = {
-    Domestic: { Individual: [15, 10, 30, 25], Youth: [11, 6, 20, 15], "Husband/Wife": [20, 15, 45, 40], Family: [30, 25, 75, 70] },
-    Foreign: { Individual: [25, 20, 55, 50], Youth: [20, 15, 45, 40], "Husband/Wife": [30, 25, 75, 70], Family: [40, 35, 95, 90] },
-  };
-  function membershipFee(plan, years, action, region) {
-    const fees = MEMBERSHIP_FEES[region]?.[plan];
-    if (!fees || ![1, 3].includes(years) || !["new", "renew"].includes(action)) throw new Error("Select a published membership plan, 1 or 3 years, new or renewal, and Domestic or Foreign.");
-    return fees[(years === 3 ? 2 : 0) + (action === "renew" ? 1 : 0)];
+  function membershipFee(club, plan, years, action, region) {
+    if (!club?.membershipFees) throw new Error("This club has not set its membership fees.");
+    if (![1, 3].includes(years) || !["new", "renew"].includes(action)) throw new Error("Select a valid membership term and action.");
+    const fee = club.membershipFees[region]?.[plan]?.[(years === 3 ? 2 : 0) + (action === "renew" ? 1 : 0)];
+    if (!Number.isFinite(fee) || fee < 0) throw new Error("This club has not set the fee for the selected membership.");
+    return fee;
   }
   function membershipPeopleError(plan, people) {
     const adults = people.filter((p) => p.division === "Adult").length;
@@ -120,7 +118,7 @@
     if (input.clubKey === "breed") {
       const h = db.households.find((r) => r.id === (input.householdId || input.currentMembershipId));
       if (input.action === "renew" && h?.expires && daysSince(h.expires, input.date) > 30) throw new Error("The RRCA 30-day renewal grace period has ended. Select New membership at the published new-member rate.");
-      return membershipFee(input.plan, input.years, input.action, input.region);
+      return membershipFee(db.club, input.plan, input.years, input.action, input.region);
     }
     const club = db.showClubs.find((c) => c.id === input.clubKey);
     if (input.years !== 1 || !["new", "renew"].includes(input.action) || !["Individual", "Youth", "Family"].includes(input.plan)) throw new Error("Host club memberships use an annual Individual, Youth or Family plan.");
@@ -583,6 +581,13 @@
   }
 
   function validatePortalRecords(db) {
+    if (db.club.membershipFees !== undefined && db.club.membershipFees !== null) {
+      const schedules = db.club.membershipFees;
+      if (typeof schedules !== "object" || Array.isArray(schedules) ||
+          Object.values(schedules).some((plans) => !plans || typeof plans !== "object" || Array.isArray(plans) ||
+            Object.values(plans).some((fees) => !Array.isArray(fees) || fees.length !== 4 ||
+              fees.some((fee) => !Number.isFinite(fee) || fee < 0)))) throw new Error("Invalid club membership fees.");
+    }
     for (const [method, link] of Object.entries(db.club?.payLinks || {})) paymentLink(link, method);
     for (const key of ["applications", "clubPayments", "pointEntries"]) {
       if (!Array.isArray(db[key]) || db[key].some((r) => !r || typeof r.id !== "string") ||
@@ -883,7 +888,7 @@
     });
   }
 
-  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
   Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });

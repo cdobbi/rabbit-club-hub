@@ -11,7 +11,7 @@ New member and administrator accounts are signed in automatically. Each new host
 
 For local first-administrator setup, set `ADMIN_BOOTSTRAP_EMAIL` to the authorized email before starting the server. The administration link is at the top-right of the header; the administrator can create their account there. Setup accepts local connections only and is disabled once an administrator exists. Alternatively, an existing account can be promoted with `npm run db:first-admin -- <email> <workspace>`, using `member`, `show`, or `breed` for the workspace.
 
-PostgreSQL also stores shared club, member, membership and show records. The hub screens do not yet read or save those shared records: in PostgreSQL account mode, only administrators can access the local JSON records and HostClubHub; other club access remains unavailable. The server remains local-only and is not ready for public deployment.
+PostgreSQL also stores shared club, member, membership and show records, with membership fees stored per club. The hub screens do not yet read or save those shared records: in PostgreSQL account mode, only administrators can access the local JSON records and HostClubHub; other club access remains unavailable. The server remains local-only and is not ready for public deployment.
 
 ## Run it
 
