@@ -120,7 +120,7 @@
   };
   App.fmt = (iso) => (iso ? new Date(iso.length > 10 ? iso : iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
   App.fmtShort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  App.today = () => B.TODAY;
+  App.today = () => B.today();
   App.days = (a, b) => B.daysBetween(a, b);
   App.initials = (n) => n.split(/\s+/).filter((w) => /[A-Za-z]/.test(w[0])).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   App.addYears = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setFullYear(d.getFullYear() + n); return d.toISOString().slice(0, 10); };

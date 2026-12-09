@@ -8,7 +8,7 @@
   }
 
   function runChecks(db, today) {
-    today = today || B.TODAY;
+    today = today || B.today();
     const out = [];
     const add = (id, label, level, message, items) => out.push({ id, label, level, message, items: items || [] });
     const events = new Map(db.events.map((e) => [e.id, e]));

@@ -1,7 +1,10 @@
 /* Rabbit Club Hub: fictional seed data and shared record rules.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
-  const TODAY = "2026-11-07";
+  function today() {
+    const date = new Date();
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  }
   const PAYMENT_METHODS = ["PayPal", "Venmo", "Zelle", "Check", "Card (demo)"];
   function personName(value, optional = false) {
     const name = officeText(value ?? "", "a person's name", 200, optional);
@@ -309,7 +312,7 @@
       source: officeText(input.source, "the report / score-sheet reference", 300),
     };
   }
-  function savePointEntry(db, input, id, onDate = TODAY) {
+  function savePointEntry(db, input, id, onDate = today()) {
     const fields = pointFields(db, input);
     officeDate(onDate);
     if (fields.status === "Reviewed" && fields.date > onDate) throw new Error("Points can be saved after the show has taken place.");
@@ -872,7 +875,7 @@
       seq: 0,
       club: {
         name: "", abbr: "", prefix: "", fees: { open: 0, youth: 0 },
-        pointsYear: Number(TODAY.slice(0, 4)), adminName: "", payLinks: {}, checkTo: "",
+        pointsYear: Number(today().slice(0, 4)), adminName: "", payLinks: {}, checkTo: "",
         secretary: { name: "", email: "", paypal: "", mail: "" },
       },
       households: [], payments: [], events: [], sanctions: [], exhibitors: [],
@@ -880,7 +883,9 @@
     });
   }
 
-  const api = { TODAY, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, MEMBERSHIP_FEES, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
+  Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
+  Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
