@@ -1,6 +1,6 @@
-# Breed Club Hub (demo)
+# Rabbit Club Hub
 
-A demo of a simpler portal for ARBA rabbit **breed clubs**: membership, sanctions, show reports, and audit-ready records. It's themed for the Rhinelander Rabbit Club of America (RRCA). **Member accounts, shows, results, and financial records are fictional.** The separate Breeders page uses factual public listings from [RRCA's directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/), not private membership records. It is a snapshot, not a live feed; contact the club for listing updates.
+Rabbit Club Hub is a portal for ARBA rabbit **breed clubs**: membership, sanctions, show reports, and audit-ready records. It's themed for the Rhinelander Rabbit Club of America (RRCA). **Member accounts, shows, results, and financial records are fictional.** The separate Breeders page uses factual public listings from [RRCA's directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/), not private membership records. It is a snapshot, not a live feed; contact the club for listing updates.
 
 > A product of **HopNcode** and **Warren Ledger**. © 2026 All rights reserved.
 

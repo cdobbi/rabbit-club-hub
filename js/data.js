@@ -1,4 +1,4 @@
-/* Breed Club Hub demo: fictional seed data and shared record rules.
+/* Rabbit Club Hub: fictional seed data and shared record rules.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const TODAY = "2026-11-07";

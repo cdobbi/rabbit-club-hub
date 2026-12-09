@@ -1,4 +1,4 @@
-/* Breed Club Hub demo: public and member pages.
+/* Rabbit Club Hub: public and member pages.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;

@@ -1,4 +1,4 @@
-/* Breed Club Hub demo: Records & Audit (view everything stored, run checks, download).
+/* Rabbit Club Hub: Records & Audit (view everything stored, run checks, download).
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
@@ -102,7 +102,7 @@ ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")
     App.audit("Records downloaded", "Records check (CSV)");
   };
   App.actions.dlBackup = () => {
-    const data = Object.assign({ _notice: "Breed Club Hub backup. A product of HopNcode and Warren Ledger. All rights reserved.", exportedAt: new Date().toISOString() }, App.db);
+    const data = Object.assign({ _notice: "Rabbit Club Hub backup. A product of HopNcode and Warren Ledger. All rights reserved.", exportedAt: new Date().toISOString() }, App.db);
     App.download(`${stamp()}-backup.json`, JSON.stringify(data, null, 2), "application/json");
     App.audit("Records downloaded", "Full backup (JSON)");
   };

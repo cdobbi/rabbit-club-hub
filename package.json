@@ -1,8 +1,8 @@
 {
-  "name": "breed-club-hub-demo",
+  "name": "rabbit-club-hub",
   "version": "0.1.0",
   "private": true,
-  "description": "Demo of a simpler membership, sanction and records portal for ARBA breed clubs.",
+  "description": "Rabbit Club Hub membership, sanction and records portal for ARBA breed clubs.",
   "license": "UNLICENSED",
   "author": "HopNcode and Warren Ledger",
   "scripts": {

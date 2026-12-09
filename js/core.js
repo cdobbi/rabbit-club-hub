@@ -1,4 +1,4 @@
-/* Breed Club Hub demo: app core (state, helpers, routing).
+/* Rabbit Club Hub: app core (state, helpers, routing).
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH;

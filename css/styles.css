@@ -1,4 +1,4 @@
-/* Breed Club Hub demo. © 2026 HopNcode and Warren Ledger. All rights reserved. */
+/* Rabbit Club Hub. © 2026 HopNcode and Warren Ledger. All rights reserved. */
 :root{--brand:#563449;--brand2:#70445f;--brand-dark:#30212d;--bg:#ebe7df;--card:#f8f6f1;--ink:#302d29;--muted:#6b6259;--line:#d8d0c3;--ok:#215e8a;--warn:#a96d12;--bad:#b3392f;--chip:#e9e4dc;--gold:#d9a441;--radius:17px;--shadow:0 16px 42px rgba(48,33,45,.09)}
 body[data-workspace=show]{--brand:#4a4b4d;--brand2:#626466;--brand-dark:#303133}
 body[data-workspace=member]{--brand:#85620c;--brand2:#947019;--brand-dark:#6c4d07}

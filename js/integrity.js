@@ -1,4 +1,4 @@
-/* Breed Club Hub demo: record integrity checks for audits.
+/* Rabbit Club Hub: record integrity checks for audits.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   const B = root.BCH || (typeof require !== "undefined" ? require("./data.js") : {});

@@ -128,7 +128,7 @@ if (require.main === module) {
     createLocalServer().then(({ server, filename }) => {
       server.on("error", (error) => { console.error("Unable to start local app:", error.message); process.exitCode = 1; });
       server.listen(port, "127.0.0.1", () => {
-        console.log(`Club Hub demo: http://127.0.0.1:${port}/`);
+        console.log(`Rabbit Club Hub: http://127.0.0.1:${port}/`);
         console.log(`Local data file: ${filename}`);
         console.log("Local testing only. No real authentication, email delivery or remote access.");
       });
