@@ -325,6 +325,7 @@ ${passwordField("signin-password", "Password", "current-password")}
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     return { workspace, signin: true, title: "Create an account", html: `<form id="create-account" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create an account</h1><p class="sub">${names[workspace]}</p>
+${workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : ""}
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
@@ -366,6 +367,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         password: App.$("#account-password").value,
         confirmPassword: App.$("#account-confirm-password").value,
         workspace: form.dataset.workspace,
+        ...(form.dataset.workspace === "show" || form.dataset.workspace === "breed" ? { clubName: App.$("#account-club-name").value } : {}),
       });
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (signedIn) {

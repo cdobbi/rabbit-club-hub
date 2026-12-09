@@ -106,18 +106,28 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace }) {
+  async function createAccount({ email, password, confirmPassword, workspace, clubName }) {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
+    if (workspace !== "member") {
+      if (typeof clubName !== "string" || !clubName.trim() || clubName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(clubName)) {
+        throw new AccountError("Enter a club name of at most 200 characters.");
+      }
+      clubName = clubName.trim();
+    }
     const passwordHash = await hashPassword(password);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const clubId = workspace === "member" ? null : crypto.randomUUID();
+      if (clubId) {
+        await client.query("INSERT INTO rch_clubs (id, name, workspace) VALUES ($1, $2, $3)", [clubId, clubName, workspace]);
+      }
       const { rows } = await client.query(
-        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, email, workspace, status, is_admin`,
-        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" ? "approved" : "pending"],
+        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, email, workspace, status, is_admin`,
+        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" ? "approved" : "pending", clubId],
       );
       const account = rows[0];
       const token = account.status === "approved" ? await createSession(client, account.id) : null;
