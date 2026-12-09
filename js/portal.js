@@ -309,7 +309,7 @@ ${sheet(["Date", "Judge", "Show", "Assignment"], history.map((r) => `<tr><td>${A
   V.showhistory = () => {
     const c = host();
     if (!c) return view("show", "showhistory", "Show history", "<h1>No host clubs on file</h1>");
-    const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
+    const breedClubs = B.reportBreedClubs(db());
     const examples = App.sampleMode ? (db().hostHistoryExamples || []).filter((r) => r.club === c.name) : [];
     const dates = [...new Set([...db().showCatalog.filter((e) => e.club === c.name).map((e) => e.date), ...breedClubs.flatMap((b) => b.events.filter((e) => e.club === c.name).map((e) => e.date)), ...examples.map((r) => r.date)])].filter((date) => date <= App.today()).sort().reverse();
     const range = Number(App.ui.historyRange || 12);

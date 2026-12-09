@@ -34,7 +34,7 @@
   V.showadmin = () => {
     const c = currentClub();
     if (!c) return showView("showadmin", "<h1>No host clubs on file</h1>", "My shows");
-    const breedClubs = B.reportBreedClubs(db()).filter((b) => ["breed", "demo-meadow"].includes(b.id));
+    const breedClubs = B.reportBreedClubs(db());
     const breed = breedClubs.find((b) => b.id === App.ui.hostBreedClubId);
     const events = breed ? breed.events.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date)) : [];
     const published = db().showCatalog.filter((e) => e.club === c.name);
