@@ -38,7 +38,7 @@
   const simulateForm = App.simulatePaymentForm = (kind, id, names) => {
     const event = kind === "Sanction" ? db().events.find((item) => item.id === id) : null;
     const application = kind === "Membership" ? db().applications.find((item) => item.id === id) : null;
-    const payer = (kind === "Entry" && names) || event?.requestedBy || (application?.requesterHouseholdId && App.household(application.requesterHouseholdId)?.people[0]?.name) || application?.people[0]?.name || App.household(ME)?.people[0]?.name || names || "Alex Sample";
+    const payer = (kind === "Entry" && names) || event?.requestedBy || (application?.requesterHouseholdId && App.household(application.requesterHouseholdId)?.people[0]?.name) || application?.people[0]?.name || App.household(ME)?.people[0]?.name || names || "";
     const beneficiary = names || payer;
     const action = kind === "Entry" ? "simulateStripeEntryPayment" : "simulateCardPayment";
     return `<form class="payment-form" data-kind="${esc(kind)}" data-id="${esc(id)}" onsubmit="event.preventDefault();App.actions.${action}(this)"><label>Who is this payment for?<input class="prefilled" name="beneficiary" maxlength="200" required value="${esc(beneficiary)}"${kind === "Entry" ? " readonly" : ""}></label><label>Payer's name<input class="prefilled" name="payer" maxlength="200" required value="${esc(payer)}"${kind === "Entry" ? " readonly" : ""}></label><label>Card number<input class="prefilled" value="4242 4242 4242 4242" readonly autocomplete="off"></label><label>Expiration<input class="prefilled" value="12/34" readonly autocomplete="off"></label><label>Security code<input class="prefilled" value="123" readonly autocomplete="off"></label><button class="btn sm" type="submit">Record card payment</button></form>`;

@@ -5,7 +5,7 @@
   const hostedPreview = (location.protocol === "http:" || location.protocol === "https:") &&
     location.hostname !== "localhost" && location.hostname !== "127.0.0.1";
   const sampleMode = hostedPreview || new URLSearchParams(location.search).get("sample") === "1";
-  const KEY = sampleMode ? "bch-sample-v2" : "bch-demo-v1";
+  const KEY = sampleMode ? "bch-sample-empty-v1" : "bch-empty-v1";
   let loadError;
 
   function load() {
@@ -295,7 +295,7 @@ ${navigation(nav, on)}
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
     const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "points", "registershows", "registershow", "host"].includes(name);
-    if (name !== "signin" && protectedView && !App.demoSessions[workspace]) {
+    if (!["signin", "createaccount"].includes(name) && protectedView && !App.demoSessions[workspace]) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;

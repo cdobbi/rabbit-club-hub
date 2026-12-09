@@ -300,27 +300,36 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     App.go("mysanctions");
   };
 
-  const hostDemoAccounts = [
-    { club: "Great Lakes Rabbit & Cavy Club", email: "glrcc.secretary@example.com" },
-    { club: "Golden Bear Rabbit Fanciers", email: "goldenbear.rf@example.com" },
-  ];
+  const hostDemoAccounts = () => db().showClubs.filter((club) => typeof club.email === "string" && club.email).map((club) => ({ club: club.name, email: club.email }));
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     const sampleEmail = workspace === "member" ? App.household(ME)?.email : db().club.secretary.email;
-    const email = workspace === "show" ? hostDemoAccounts[0].email : App.sampleMode ? sampleEmail : "user@example.com";
+    const email = workspace === "show" ? hostDemoAccounts()[0]?.email : sampleEmail;
     const pending = App.ui.signinVerification;
     if (pending?.workspace === workspace) return { workspace, signin: true, title: "Verify email", html: `<div class="login card">
 <h1>Verify email</h1><p>${esc(pending.email)}</p>
 <button class="btn block" type="button" data-act="completeDemoSignIn">Continue</button></div>` };
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
-${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts.map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
-<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "user@example.com")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required${App.sampleMode ? ' value="example-password"' : ""}><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
+<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<label for="signin-password">Password</label><div class="signin-field"><input id="signin-password" type="password" autocomplete="current-password" required><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="password" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
 <button class="btn block" type="submit">Continue</button>
+<p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
+  V.createaccount = (choice = "member") => {
+    const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
+    const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
+    return { workspace, signin: true, title: "Create an account", html: `<form class="login card" onsubmit="event.preventDefault();App.actions.createAccount()">
+<h1>Create an account</h1><p class="sub">${names[workspace]}</p>
+<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
+<label for="account-password">Password</label><input id="account-password" type="password" autocomplete="new-password" required>
+<button class="btn block" type="submit">Create account</button>
+<p style="font-size:13px;margin-bottom:0"><a href="#signin/${workspace}" data-go="signin/${workspace}">Sign in</a></p></form>` };
+  };
+  App.actions.createAccount = () => App.toast("Account creation is unavailable.");
   App.actions.demoSignIn = () => {
     const form = App.$("#demo-signin");
     if (!form.reportValidity()) return;
@@ -331,7 +340,7 @@ ${workspace === "show" ? `<p>Host club accounts</p><ul>${hostDemoAccounts.map((a
     catch (error) { return App.toast(error.message); }
     let clubId;
     if (workspace === "show") {
-      const account = hostDemoAccounts.find((item) => item.email === email);
+      const account = hostDemoAccounts().find((item) => item.email.toLowerCase() === email);
       const club = account && db().showClubs.find((item) => item.name === account.club);
       if (!club) {
         App.toast(account ? "This club is not available in the current data." : "Use one of the listed host-club email addresses.");
