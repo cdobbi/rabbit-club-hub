@@ -625,7 +625,7 @@ function createWorkflow(pool, ErrorClass) {
         const extension = !!a.recipientExisting && a.recipientExisting !== "no" && (a.action === "renew" || !!a.matchEvidence);
         const oldId = a.householdId;
         const h = await materializeMember(client, db, a, extension);
-        if (key === "breed") await upsertMembership(client, account.club_id, h.id, h);
+        if (key === "breed") await upsertMembership(client, account.club_id, h.id, { ...h, joined: h.joined || B.today() });
         else {
           const roster = db.showClubs[0].members.find((r) => r.householdId === oldId);
           await upsertMembership(client, account.club_id, h.id, { plan: a.plan, joined: B.today(), expires: roster?.expires || a.expires, active: true });
