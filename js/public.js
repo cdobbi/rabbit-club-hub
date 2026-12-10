@@ -110,18 +110,22 @@
     App.go("welcome");
   };
   const typeCounts = (e) => ["Open", "Youth"].map((type) => [type, e.shows.filter((s) => s.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type}${n > 1 ? " ×" + n : ""}`).join(" · ");
-  const payBtn = (method) => `<a class="btn pay-btn" href="${esc(db().club.payLinks?.[method] || "#")}" target="_blank" rel="noopener noreferrer">Pay with ${esc(method)} →</a>`;
-  App.payInstructions = (method, note = "") => {
-    const c = db().club;
-    if (method === "Check") return `<p class="demo-instruction">Mail a check payable to <b>${esc(c.checkTo || c.name)}</b> to <b>${esc(c.secretary.mail)}</b>. ${esc(note)}</p>`;
+  const payTarget = (club) => club || db().club;
+  const payBtn = (method, club) => method === "Zelle"
+    ? `<span class="btn pay-btn" style="cursor:default">Zelle: ${esc(payTarget(club).payLinks?.Zelle || "")}</span>`
+    : `<a class="btn pay-btn" href="${esc(payTarget(club).payLinks?.[method] || "#")}" target="_blank" rel="noopener noreferrer">Pay with ${esc(method)} →</a>`;
+  App.payInstructions = (method, note = "", club) => {
+    const c = payTarget(club);
+    if (method === "Check") return `<p class="demo-instruction">Mail a check payable to <b>${esc(c.checkTo || c.name)}</b> to <b>${esc(c.mail ?? c.secretary?.mail ?? "")}</b>. ${esc(note)}</p>`;
     if (method === "Card (demo)") return `<p class="demo-instruction">Save the request first, then use the payment form from your account.</p>`;
-    return B.paymentMethods(c).includes(method) ? `<div class="pay-info">${payBtn(method)}<span>${esc(note)}</span></div>` : `<div class="pay-info"><span>${esc(method)} isn't set up yet. Choose another way to pay.</span></div>`;
+    return B.payOptions(c).includes(method) ? `<div class="pay-info">${payBtn(method, c)}<span>${esc(note)}</span></div>` : `<div class="pay-info"><span>${esc(method)} isn't set up yet. Choose another way to pay.</span></div>`;
   };
-  App.payLine = () => {
-    const c = db().club, links = B.paymentMethods(c).filter((m) => m !== "Check").map((m) => `<a href="${esc(c.payLinks[m])}" target="_blank" rel="noopener noreferrer">${esc(m)}</a>`);
-    return `<p class="pay-line">Pay ${esc(c.abbr)}: ${links.join(" · ")}${links.length ? " · or " : ""}mail a check to ${esc(c.secretary.mail)}</p>`;
+  App.payLine = (club) => {
+    const c = payTarget(club), mail = c.mail ?? c.secretary?.mail ?? "";
+    const links = B.payOptions(c).filter((m) => m !== "Check" && m !== "Card (demo)").map((m) => m === "Zelle" ? `Zelle ${esc(c.payLinks.Zelle)}` : `<a href="${esc(c.payLinks[m])}" target="_blank" rel="noopener noreferrer">${esc(m)}</a>`);
+    return `<p class="pay-line">Pay ${esc(c.abbr || c.name)}: credit card${links.length ? " · " + links.join(" · ") : ""} · or mail a check${mail ? " to " + esc(mail) : ""}</p>`;
   };
-  App.payHow = (method) => method === "Check" ? "Mail a check" : B.paymentMethods(db().club).includes(method) ? `<a href="${esc(db().club.payLinks[method])}" target="_blank" rel="noopener noreferrer">Pay with ${esc(method)}</a>` : "";
+  App.payHow = (method, club) => { const c = payTarget(club); return method === "Check" ? "Mail a check" : method === "Card (demo)" ? "Credit card" : B.payOptions(c).includes(method) ? (method === "Zelle" ? `Zelle ${esc(c.payLinks.Zelle)}` : `<a href="${esc(c.payLinks[method])}" target="_blank" rel="noopener noreferrer">Pay with ${esc(method)}</a>`) : ""; };
   const showTile = (e) => `<article class="card tile"><span class="chip">${App.fmt(e.date)}</span><h2>${esc(e.club)}</h2><p>${esc(e.city)}, ${esc(e.state)} · ${typeCounts(e)}</p><small>${e.shows.map((s) => esc(s.name)).join(" · ")}<br>Secretary: ${esc(e.secretary)}</small></article>`;
 
   V.home = () => {
@@ -238,7 +242,7 @@ ${App.stepOpen(1, "About you", esc(r.name))}
   <p class="demo-instruction">Enter the exhibitor or exhibitors, even when someone else requests or pays for the sanction.</p>
 ${App.stepClose()}
 ${App.stepOpen(2, "How will you pay?", esc(r.pay === "Card (demo)" ? "Credit card" : r.pay))}
-  <div class="paypick">${["Card (demo)", "Check"].map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p === "Card (demo)" ? "Credit card" : p}</label>`).join("")}</div>
+  <div class="paypick">${B.payOptions(db().club).map((p) => `<label class="${r.pay === p ? "on" : ""}" onclick="App.ui.rq.pay='${p}';App.render()"><input type="radio" name="pay" ${r.pay === p ? "checked" : ""}> ${p === "Card (demo)" ? "Credit card" : p}</label>`).join("")}</div>
   ${payInfo}
   <input placeholder="Paying from another account or name? (optional)" value="${esc(r.from)}" oninput="App.ui.rq.from=this.value">
   <div class="rq-total"><b id="tot"></b><a class="btn" data-act="sendRequest">Send request</a></div>
@@ -589,6 +593,8 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
     const input = (key, label, type = "text", required = true) => `<div><label for="join-${key}">${label}</label><input id="join-${key}" type="${type}" ${required ? "required" : ""} value="${esc(j[key])}" oninput="App.ui.join.${key}=this.value"></div>`;
     const descriptions = { Individual: "One adult, age 19 or older.", Youth: "One youth, younger than 19.", "Husband/Wife": "Two adults in the same household.", Family: breed ? "Two adults and up to three children." : "2 to 10 people sharing an address." };
     const sumMembership = `${j.action === "new" ? "New" : "Renewal"} · ${esc(j.plan)} · ${j.years} yr`, sumPeople = esc(j.people.map((p) => p.name.trim()).filter(Boolean).join(", "));
+    const payClub = breed ? db().club : db().showClubs.find((c) => c.id === key) || db().club;
+    if (!B.payOptions(payClub).includes(j.payment)) j.payment = "Card (demo)";
     const lastStep = breed ? 4 : 3, otherRenewal = j.recipientChoice === "other" && (j.action === "renew" || !!j.matchEvidence);
     return pub("join", `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
 ${breed ? App.clubChooser(key) : ""}
@@ -609,10 +615,9 @@ ${App.stepOpen(2, "Contact details", esc(j.email))}<div class="grid contact-grid
 ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money(amount))}<div class="join-payment"><p><b>Payable to ${esc(club.name)}</b></p><div class="row"><span>${j.action === "new" ? "New" : "Renewal"} · ${j.years} year${j.years === 3 ? "s" : ""}</span><strong class="stat">${amount === undefined ? "Not available" : App.money(amount)}</strong></div>
  ${feeError ? `<p class="err" role="alert">${esc(feeError)}</p>` : ""}
  <p class="sub eligibility">${j.region} · USD · ${esc(j.plan)}</p>
- ${select("payment", "How will you pay?", (breed ? ["Card (demo)", "Check"] : B.paymentMethods(db().club)).map((m) => [m, m === "Card (demo)" ? "Credit card" : m]))}
- ${breed ? App.payInstructions(j.payment, "Include who the membership is for.") : `<p class="demo-instruction">Ask this host club's secretary how to pay.</p>`}
- ${breed ? "" : '<p class="demo-instruction">Contact the host club to arrange payment.</p>'}
- ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
+ ${select("payment", "How will you pay?", B.payOptions(payClub).map((m) => [m, m === "Card (demo)" ? "Credit card" : m]))}
+ ${App.payInstructions(j.payment, "Include who the membership is for.", payClub)}
+  ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
  <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save application</button>
  </div>${App.stepClose(true)}
 </div></form>`, "Join / Renew", () => App.promptRecipient("join"));

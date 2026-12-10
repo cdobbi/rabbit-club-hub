@@ -708,10 +708,12 @@ test("breed-club show names and points refer to memberships and members", () => 
 test("payment settings and demo payment options appear where applicable", () => {
   const App = browser(), db = App.db;
   assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Venmo", "Zelle", "Check"]);
-  B.savePaymentSettings(db, { PayPal: "https://paypal.example/rrca", Venmo: "", Zelle: "https://zelle.example/rrca", checkTo: "RRCA", mail: "PO Box 100, Logan, UT 84321" });
+  B.savePaymentSettings(db, { PayPal: "https://paypal.example/rrca", Venmo: "", Zelle: "pay@rrca.example", checkTo: "RRCA", mail: "PO Box 100, Logan, UT 84321" });
   assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Zelle", "Check"]);
   assert.throws(() => B.savePaymentSettings(db, { PayPal: "http://insecure.example", checkTo: "RRCA", mail: "PO Box 1" }), /HTTPS/);
-  assert.match(App.payInstructions("Zelle", "x"), /href="https:\/\/zelle\.example\/rrca"/);
+  assert.deepEqual(B.payOptions(db.club), ["Card (demo)", "Check", "PayPal", "Zelle"]);
+  assert.throws(() => B.savePaymentSettings(db, { Zelle: "not a contact", checkTo: "RRCA", mail: "PO Box 1" }), /Zelle/);
+  assert.match(App.payInstructions("Zelle", "x"), /pay@rrca\.example/);
   assert.match(App.payInstructions("Venmo"), /isn't set up/);
   assert.match(App.payInstructions("Check"), /PO Box 100, Logan/);
   App.demoSessions.member = true;

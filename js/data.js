@@ -399,6 +399,10 @@
   }
   function paymentLink(value, label) {
     const text = officeText(value ?? "", `a ${label} link`, 2000, true);
+    if (label === "Zelle") {
+      if (text && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) && !/^\+?[\d\s().-]{10,18}$/.test(text)) throw new Error("Enter the email address or phone number registered with Zelle.");
+      return text;
+    }
     if (text) {
       let url;
       try { url = new URL(text); } catch { throw new Error(`Enter a complete HTTPS ${label} link.`); }
@@ -406,8 +410,10 @@
     }
     return text;
   }
+  const OPTIONAL_PAYMENTS = ["PayPal", "Venmo", "Zelle"];
+  function paymentLinks(input) { return Object.fromEntries(OPTIONAL_PAYMENTS.map((m) => [m, paymentLink(input[m], m)])); }
   function savePaymentSettings(db, input) {
-    const payLinks = Object.fromEntries(["PayPal", "Venmo", "Zelle"].map((m) => [m, paymentLink(input[m], m)]));
+    const payLinks = paymentLinks(input);
     const checkTo = officeText(input.checkTo ?? "", "who checks are payable to", 200);
     const mail = officeText(input.mail ?? "", "a mailing address for checks", 300);
     Object.assign(db.club, { payLinks, checkTo });
@@ -415,6 +421,8 @@
     return db.club;
   }
   function paymentMethods(club) { return PAYMENT_METHODS.filter((m) => m === "Check" || club.payLinks?.[m]); }
+  /* Credit card and check are always offered; PayPal, Venmo and Zelle only when the club has set them up. */
+  function payOptions(club) { return ["Card (demo)", "Check", ...OPTIONAL_PAYMENTS.filter((m) => club?.payLinks?.[m])]; }
   function saveHostSettings(db, key, input) {
     const c = db.showClubs.find((r) => r.id === key);
     if (!c) throw new Error("Choose a host club.");
@@ -427,6 +435,11 @@
     const entryFee = input.entryFee === undefined ? c.entryFee : input.entryFee;
     if (entryFee !== undefined && (!Number.isFinite(entryFee) || entryFee < 0)) throw new Error("Enter a nonnegative entry fee per rabbit per show.");
     Object.assign(c, { dues, votingUrl });
+    if (OPTIONAL_PAYMENTS.some((m) => input[m] !== undefined) || input.checkTo !== undefined || input.mail !== undefined) {
+      c.payLinks = paymentLinks(input);
+      c.checkTo = officeText(input.checkTo ?? "", "who checks are payable to", 200, true);
+      c.mail = officeText(input.mail ?? "", "a mailing address for checks", 300, true);
+    }
     if (entryFee !== undefined) c.entryFee = entryFee;
     return c;
   }
@@ -888,7 +901,7 @@
     });
   }
 
-  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
   Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });

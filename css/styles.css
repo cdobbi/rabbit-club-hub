@@ -610,3 +610,10 @@ body[data-workspace=breed] main .checks{display:grid;grid-template-columns:1fr 1
 body[data-workspace=breed] main .checks>.row,body[data-workspace=breed] main .checks>p{grid-column:1/-1}
 body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 @media(max-width:760px){body[data-workspace=breed] main .checks{grid-template-columns:1fr}}
+.pay-opts{display:grid;gap:6px;margin:6px 0 12px}
+.pay-opt{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:12px;padding:6px 10px;border:1px solid rgba(48,45,41,.1);border-radius:10px;background:rgba(255,255,255,.5)}
+.pay-opt.fixed{grid-template-columns:150px auto;background:rgba(255,255,255,.3)}
+.pay-opt .pay-switch{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.pay-opt .pay-switch input{width:auto}
+.pay-opt input:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){.pay-opt,.pay-opt.fixed{grid-template-columns:1fr}}

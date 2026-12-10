@@ -384,6 +384,7 @@ const hostClubOf = (row, members) => ({
   officers: row.settings?.officers || [], judges: row.settings?.judges || [], judgingHistory: row.settings?.judgingHistory || [],
   votingUrl: row.settings?.votingUrl || "", ...(row.settings?.dues ? { dues: row.settings.dues } : {}),
   ...(Number.isFinite(row.settings?.entryFee) ? { entryFee: row.settings.entryFee } : {}),
+  payLinks: row.settings?.payLinks || {}, checkTo: row.settings?.checkTo || row.name, mail: row.settings?.mail || "",
 });
 
 function createWorkflow(pool, ErrorClass) {
@@ -459,7 +460,8 @@ function createWorkflow(pool, ErrorClass) {
   }
   async function saveHostSetup(client, clubId, host, c) {
     const settings = { ...(host.settings || {}), officers: c.officers, judges: c.judges, judgingHistory: c.judgingHistory, votingUrl: c.votingUrl,
-      ...(c.dues ? { dues: c.dues } : {}), ...(c.entryFee !== undefined ? { entryFee: c.entryFee } : {}) };
+      ...(c.dues ? { dues: c.dues } : {}), ...(c.entryFee !== undefined ? { entryFee: c.entryFee } : {}),
+      payLinks: Object.fromEntries(Object.entries(c.payLinks || {}).filter(([, v]) => v)), checkTo: c.checkTo || "", mail: c.mail || "" };
     await client.query("UPDATE rch_clubs SET settings = $2 WHERE id = $1", [clubId, JSON.stringify(settings)]);
   }
 
@@ -701,7 +703,7 @@ function createWorkflow(pool, ErrorClass) {
       try { name = B.personName(body.name); email = B.contactEmail(body.email); } catch (error) { fail(error.message); }
       const beneficiary = text(body.beneficiary, "who the sanction payment is for");
       try { beneficiary.split(/[,;&]/).forEach((n) => B.personName(n)); } catch (error) { fail(error.message); }
-      if (!["Card (demo)", "Check"].includes(body.pay)) fail("Choose how you will pay.");
+      if (!B.payOptions({ payLinks: breed.settings?.payLinks }).includes(body.pay)) fail("Choose how you will pay.");
       const { rows: taken } = await client.query(
         `SELECT e->>'arba' AS arba FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e
          WHERE r.status <> 'declined' AND e->>'arba' = ANY($1)`, [chosen.map((s) => s.arba)],
@@ -892,16 +894,8 @@ function createWorkflow(pool, ErrorClass) {
         settings.fees = { open: Math.max(0, Number(body.open) || 0), youth: Math.max(0, Number(body.youth) || 0) };
       }
       if (body.payments) {
-        const links = {};
-        for (const method of ["PayPal", "Venmo", "Zelle"]) {
-          const link = typeof body.payments[method] === "string" ? body.payments[method].trim() : "";
-          if (link) {
-            let url;
-            try { url = new URL(link); } catch { fail(`${method} link must be a web address.`); }
-            if (url.protocol !== "https:") fail(`${method} link must start with https://.`);
-          }
-          links[method] = link;
-        }
+        let links;
+        try { links = B.paymentLinks ? B.paymentLinks(body.payments) : {}; } catch (error) { fail(error.message); }
         settings.payLinks = Object.fromEntries(Object.entries(links).filter(([, link]) => link));
         settings.checkTo = text(body.payments.checkTo, "who checks are payable to");
         settings.secretary = { ...(settings.secretary || {}), mail: text(body.payments.mail, "a mailing address", 500) };
@@ -1056,6 +1050,7 @@ function createWorkflow(pool, ErrorClass) {
       const club = await clubRow(client, clubId);
       if ((key === "breed") !== (club.workspace === "breed")) fail("Choose a club.");
       if (MULTI_PERSON_PLANS.includes(body.plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
+      if (!B.payOptions({ payLinks: club.settings?.payLinks }).includes(body.payment)) fail("Choose one of this club's payment options.");
       const { db } = await clubLegacyData(client, clubId, [account.member_id]);
       await setSeq(client, db);
       const member = db.households.find((h) => h.id === account.member_id);
@@ -1286,7 +1281,8 @@ function createWorkflow(pool, ErrorClass) {
       role(account, "show");
       const { host, db } = await hostSettingsDb(client, account.club_id);
       const input = { Individual: Number(body.Individual), Youth: Number(body.Youth), Family: Number(body.Family), votingUrl: body.votingUrl,
-        entryFee: body.entryFee === undefined || body.entryFee === "" ? undefined : Number(body.entryFee) };
+        entryFee: body.entryFee === undefined || body.entryFee === "" ? undefined : Number(body.entryFee),
+        ...(body.payments ? { PayPal: body.payments.PayPal, Venmo: body.payments.Venmo, Zelle: body.payments.Zelle, checkTo: body.payments.checkTo, mail: body.payments.mail } : {}) };
       try { B.saveHostSettings(db, account.club_id, input); } catch (error) { fail(error.message); }
       await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
       return {};

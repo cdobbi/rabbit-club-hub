@@ -157,10 +157,9 @@
   });
 
   replace("savePayments", async () => {
-    const result = await App.workflow("saveSettings", { payments: {
-      PayPal: App.$("#setPayPal").value, Venmo: App.$("#setVenmo").value, Zelle: App.$("#setZelle").value,
-      checkTo: App.$("#setCheckTo").value, mail: App.$("#setMail").value,
-    } });
+    let payments;
+    try { payments = App.readPayOptions("set"); } catch (error) { return App.toast(error.message); }
+    const result = await App.workflow("saveSettings", { payments });
     if (!result) return;
     App.toast("Payment options saved");
     App.render();
@@ -233,7 +232,9 @@
   });
 
   replace("saveHostSettings", async (form) => {
-    const result = await App.workflow("saveHostSettings", Object.fromEntries(new FormData(form)));
+    let payments;
+    try { payments = App.readPayOptions("hset"); } catch (error) { return App.toast(error.message); }
+    const result = await App.workflow("saveHostSettings", { ...Object.fromEntries(new FormData(form)), payments });
     if (!result) return;
     App.toast("Dues, entry fee and voting link saved for this host club.");
     App.go("showmembers");

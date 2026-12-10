@@ -650,16 +650,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  </div>
  ${App.automationCard?.() || ""}
  <div class="card" style="grid-column:1/-1"><h2>Payments</h2>
-  <p class="demo-instruction">Payment links for club dues and sanctions. Leave a link blank to hide that option; checks are always offered.</p>
-  <div class="grid g3">
-   <div class="field"><label>PayPal link</label><input id="setPayPal" type="url" placeholder="https://" value="${esc(c.payLinks?.PayPal || "")}"></div>
-   <div class="field"><label>Venmo link</label><input id="setVenmo" type="url" placeholder="https://" value="${esc(c.payLinks?.Venmo || "")}"></div>
-   <div class="field"><label>Zelle link</label><input id="setZelle" type="url" placeholder="https://" value="${esc(c.payLinks?.Zelle || "")}"></div>
-  </div>
-  <div class="grid g11">
-   <div class="field"><label>Checks payable to</label><input id="setCheckTo" value="${esc(c.checkTo || c.name)}"></div>
-   <div class="field"><label>Mail checks to</label><input id="setMail" value="${esc(c.secretary.mail)}"></div>
-  </div>
+  ${App.payOptionFields(c, "set")}
   <a class="btn" data-act="savePayments">Save payment options</a>
  </div>
  <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
@@ -680,11 +671,36 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
     App.toast("Settings saved");
     App.render();
   };
+  const PAY_FIELDS = {
+    PayPal: ["PayPal", "url", "https://paypal.me/yourclub"], Venmo: ["Venmo", "url", "https://venmo.com/yourclub"],
+    Zelle: ["Zelle", "text", "Email or phone registered with Zelle"],
+  };
+  App.payOptionFields = (c, prefix) => {
+    const links = c.payLinks || {};
+    return `<p class="demo-instruction">Credit card and check are always offered. Switch on any others your members can use.</p>
+<div class="pay-opts">
+ <div class="pay-opt fixed"><b>Credit card</b><span class="chip ok">Always on</span></div>
+ <div class="pay-opt fixed"><b>Check</b><span class="chip ok">Always on</span></div>
+ ${Object.entries(PAY_FIELDS).map(([m, [label, type, hint]]) => `<div class="pay-opt"><label class="pay-switch"><input type="checkbox" id="${prefix}On${m}" ${links[m] ? "checked" : ""} onchange="App.$('#${prefix}${m}').disabled=!this.checked;if(this.checked)App.$('#${prefix}${m}').focus()"> ${label}</label><input id="${prefix}${m}" type="${type}" aria-label="${label}" placeholder="${hint}" value="${esc(links[m] || "")}" ${links[m] ? "" : "disabled"}></div>`).join("")}
+</div>
+<div class="grid g11"><div class="field"><label for="${prefix}CheckTo">Checks payable to</label><input id="${prefix}CheckTo" value="${esc(c.checkTo || c.name || "")}"></div>
+<div class="field"><label for="${prefix}Mail">Mail checks to</label><input id="${prefix}Mail" value="${esc(c.mail ?? c.secretary?.mail ?? "")}"></div></div>`;
+  };
+  App.readPayOptions = (prefix) => {
+    const out = {};
+    for (const [m, [label]] of Object.entries(PAY_FIELDS)) {
+      const on = App.$(`#${prefix}On${m}`).checked, value = App.$(`#${prefix}${m}`).value.trim();
+      if (on && !value) throw new Error(`Enter your ${label} ${m === "Zelle" ? "email or phone number" : "link"}, or switch ${label} off.`);
+      out[m] = on ? value : "";
+    }
+    out.checkTo = App.$(`#${prefix}CheckTo`).value.trim();
+    out.mail = App.$(`#${prefix}Mail`).value.trim();
+    return out;
+  };
   App.actions.savePayments = () => {
     try {
-      B.savePaymentSettings(App.db, { PayPal: App.$("#setPayPal").value.trim(), Venmo: App.$("#setVenmo").value.trim(), Zelle: App.$("#setZelle").value.trim(),
-        checkTo: App.$("#setCheckTo").value.trim(), mail: App.$("#setMail").value.trim() });
-      App.audit("Payment options changed", B.paymentMethods(App.db.club).join(", "));
+      B.savePaymentSettings(App.db, App.readPayOptions("set"));
+      App.audit("Payment options changed", B.payOptions(App.db.club).join(", "));
       App.toast("Payment options saved");
       App.render();
     } catch (error) { App.reportError(error); App.toast(error.message); }
