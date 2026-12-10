@@ -68,7 +68,7 @@
     App.ui.join = null;
     delete App.ui.steps["join-steps"];
     App.toast("Application saved for this club.");
-    App.go(j.clubKey === "breed" ? "memberships" : "welcome");
+    App.go("memberships");
   });
 
   replace("reviewClubApplication", async (form) => {
@@ -614,7 +614,14 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
 
   /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */
   const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
-  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
+  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), /^(local|state specialty)$/i.test(h.type || "") ? "" : h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
+  /* State and local breed clubs show their breed's national club logo. Only clear matches are used. */
+  const BREED_LOGOS = [["MINI REX", "National Mini Rex Rabbit Club"], ["REX", "National Rex Rabbit Club"], ["FUZZY LOP", "American Fuzzy Lop Rabbit Club"], ["HOLLAND LOP", "Holland Lop Rabbit Specialty Club"], ["MINI LOP", "American Mini Lop Rabbit Club"], ["LOP", "Lop Rabbit Club of America"], ["CHECKERED GIANT", "American Checkered Giant Rabbit Club"], ["FLEMISH", "National Federation of Flemish Giant Rabbit Breeders, Inc."], ["NEW ZEALAND", "American Federation of New Zealand Rabbit Breeders"], ["NETHERLAND DWARF", "American Netherland Dwarf Rabbit Club"], ["DUTCH", "American Dutch Rabbit Club"], ["POLISH", "American Polish Rabbit Club"], ["LIONHEAD", "North American Lionhead Rabbit Club"], ["CALIFORNIAN", "National Californian Rabbit Specialty Club"], ["TAN", "American Tan Rabbit Specialty Club"], ["SATIN", "American Satin Rabbit Breeders Association"], ["ANGORA", "National Angora Rabbit Breeders Club"], ["SILVER MARTEN", "Silver Marten Rabbit Club"], ["SILVER FOX", "National Silver Fox Rabbit Club"], ["HARLEQUIN", "American Harlequin Rabbit Club"], ["HIMALAYAN", "American Himalayan Rabbit Association"], ["ENGLISH SPOT", "American English Spot Rabbit Club"], ["BEVEREN", "American Beveren Rabbit Club"], ["DWARF HOTOT", "American Dwarf Hotot Rabbit Club"], ["HOTOT", "Hotot Rabbit Breeders International"], ["JERSEY WOOLY", "National Jersey Wooly Rabbit Club"], ["PALOMINO", "Palomino Rabbit CoBreeders Association"], ["RHINELANDER", "Rhinelander Rabbit Club of America"], ["THRIANTA", "American Thrianta Rabbit Breeders Assoc."], ["GIANT CHINCHILLA", "Giant Chinchilla Rabbit Association"], ["STANDARD CHINCHILLA", "American Standard Chinchilla Rabbit Breeders Assoc."], ["CZECH FROSTY", "Czech Frosty Rabbit Club"], ["BLUE HOLICER", "Blue Holicer Rabbit Club"], ["CREME D ARGENT", "Creme d'Argent Rabbit Federation"], ["BRITANNIA", "American Britannia Petite Rabbit Society"], ["PAPILLON", "Dwarf Papillon Rabbit Club of America"]];
+  const specialtyLogo = (name, nationals = db().nationalClubs || []) => {
+    const text = String(name).toUpperCase().replace(/[^A-Z ]/g, " ");
+    const hit = BREED_LOGOS.find(([key]) => new RegExp("\\b" + key + (key === "TAN" || key === "LOP" ? "\\b" : "")).test(text));
+    return hit ? nationals.find((n) => sameName(n.name, hit[1]))?.logo || "" : "";
+  };
   const sameName = (a, b) => String(a).toUpperCase().replace(/\s+/g, " ").trim() === String(b).toUpperCase().replace(/\s+/g, " ").trim();
   const joinBtn = (kind, id, label = "Join") => `<button type="button" class="btn sm" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">${label}</button>`;
   const isMember = (kind, id) => {
@@ -630,7 +637,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   const plainCard = (name, logo, note, action = "") => `<div class="club-card static" data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}</div>`;
   const breedCards = (joinable) => [
     ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : "", joinable && onHub ? hubAction("breed", n.name) : "") }; }),
-    ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, "", hostNote(s)) })),
+    ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(s)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
   const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "")).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
@@ -717,7 +724,7 @@ ${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" pl
     try {
       const [breed, host] = await Promise.all([App.accountRequest("national-clubs"), App.accountRequest("host-clubs")]);
       drift.clubs = {
-        breed: [...breed.clubs.map((n) => ({ name: n.name, logo: n.logo, note: "" })), ...(host.specialty || []).map((s) => ({ name: s.name, logo: "", note: hostNote(s) }))],
+        breed: [...breed.clubs.map((n) => ({ name: n.name, logo: n.logo, note: "" })), ...(host.specialty || []).map((s) => ({ name: s.name, logo: specialtyLogo(s.name, breed.clubs), note: hostNote(s) }))],
         host: host.clubs.map((h) => ({ name: h.name, logo: "", note: hostNote(h) })),
       };
     } catch { drift.clubs = { breed: [], host: [] }; }

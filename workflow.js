@@ -182,8 +182,9 @@ const NATIONAL_SQL = `
 
 // The public list shows only what is needed to pick a club; contacts and fees go to signed-in hosts.
 // Test clubs are listed only to test accounts, and test accounts see only test clubs.
-async function nationalClubs(client, detailed, test = false) {
-  const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 ORDER BY n.name", [!!test]);
+async function nationalClubs(client, detailed, test = false, withReal = false) {
+  // Test accounts browsing the club cards also get the real clubs, so their logos show; real accounts never get test clubs.
+  const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
   return rows.map((n) => ({
   id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id,
   ...(detailed ? {
@@ -540,7 +541,7 @@ function createWorkflow(pool, ErrorClass) {
         data.unlistedBreedClubs = (await client.query(
           "SELECT id, name, secretary, email, linked_club_id, claim_code, national_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
         )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id, claimCode: u.claim_code, nationalId: u.national_id }));
-        data.nationalClubs = await nationalClubs(client, true, account.is_test);
+        data.nationalClubs = await nationalClubs(client, true, account.is_test, true);
         data.specialtyClubs = await specialtyClubList(client);
       } else {
         role(account, "member");
@@ -570,7 +571,7 @@ function createWorkflow(pool, ErrorClass) {
         });
         data.showClubs = hostRows.map((row) => hostClubOf(row, memberships.filter((r) => r.club_id === row.id).map((r) => ({ ...member, ...r }))));
         data.hostClubs = await hostClubList(client, account.is_test);
-        data.nationalClubs = await nationalClubs(client, false, account.is_test);
+        data.nationalClubs = await nationalClubs(client, false, account.is_test, true);
         data.specialtyClubs = await specialtyClubList(client);
       }
       return data;

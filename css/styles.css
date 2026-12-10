@@ -625,3 +625,5 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 .club-card .btn.sm,.club-card .chip{margin-top:2px}
 .join-other{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .join-other label{margin:0}
+.join-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.join-actions .btn{flex:1 1 220px;text-align:center}

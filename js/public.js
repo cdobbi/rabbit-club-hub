@@ -629,7 +629,7 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
  ${select("payment", "How will you pay?", B.payOptions(payClub).map((m) => [m, m === "Card (demo)" ? "Credit card" : m]))}
  ${App.payInstructions(j.payment, "Include who the membership is for.", payClub)}
   ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
- <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save application</button>
+ <div class="join-actions"><button class="btn" type="submit" ${feeError ? "disabled" : ""}>Submit application</button><button class="btn pay-btn" type="button" data-act="submitJoinAndPay" ${feeError ? "disabled" : ""}>${({ "Card (demo)": "Submit and pay by credit card", Check: "Submit and pay by check", PayPal: "Submit and pay with PayPal →", Venmo: "Submit and pay with Venmo →", Zelle: "Submit and pay with Zelle" })[j.payment] || "Submit and pay"}</button></div>
  </div>${App.stepClose(true)}
 </div></form>`, "Join / Renew", () => App.promptJoin(key));
   };
@@ -643,8 +643,17 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
       App.ui.join = null;
       delete App.ui.steps["join-steps"];
       App.toast("Application saved for this club.");
-      App.go(j.clubKey === "breed" ? "memberships" : "welcome");
+      App.go("memberships");
     } catch (error) { App.reportError(error); j.err = error.message; App.render(); }
+  };
+  /* Same as Submit, and PayPal / Venmo open the club's payment link; card, check and Zelle payment details follow on My memberships. */
+  App.actions.submitJoinAndPay = () => {
+    const j = App.ui.join;
+    if (!App.$("#join-form").reportValidity()) return;
+    const club = j.clubKey === "breed" ? db().club : db().showClubs.find((c) => c.id === j.clubKey) || db().club;
+    const link = club.payLinks?.[j.payment];
+    if ((j.payment === "PayPal" || j.payment === "Venmo") && link) window.open(link, "_blank", "noopener");
+    return App.actions.submitJoin();
   };
   V.applications = () => V.memberships();
 })();
