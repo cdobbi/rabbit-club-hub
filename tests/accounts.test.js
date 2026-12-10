@@ -19,6 +19,11 @@ test("invalid account inputs are rejected before reaching the database", async (
     await assert.rejects(() => accounts.createAccount({ email: "not-an-email", password: "a sufficiently long password", workspace: "member" }), /email/i);
     await assert.rejects(() => accounts.createAccount({ email: "user@example.com", password: "a sufficiently long password", workspace: "other" }), /workspace/i);
     await assert.rejects(() => accounts.createAccount({ email: "user@example.com", password: "short", workspace: "member" }), /password/i);
+    const club = { email: "club@example.com", password: "a sufficiently long password", confirmPassword: "a sufficiently long password", clubName: "Test Club" };
+    for (const workspace of ["show", "breed"]) {
+      await assert.rejects(() => accounts.createAccount({ ...club, workspace }), /4-digit access code/);
+      await assert.rejects(() => accounts.createAccount({ ...club, workspace, accessCode: "1234" }), /4-digit access code/);
+    }
     assert.equal(await accounts.getSession("invalid"), null);
     await assert.rejects(() => accounts.approveAccount("invalid", "invalid"), /administrator/i);
   } finally {

@@ -366,12 +366,43 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <p><a href="#adminsignin" data-go="adminsignin">Sign in</a></p></form>`
       : '<div class="card"><h1>Administrator setup</h1><p>Administrator setup is not available.</p></div>',
   });
+  /* Host and breed club accounts need a 4-digit preview code; the server checks it. */
+  const askAccessCode = (message) => new Promise((resolve) => {
+    let dialog = App.$("#access-dialog");
+    if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "access-dialog"; dialog.setAttribute("aria-labelledby", "access-title"); document.body.append(dialog); }
+    dialog.innerHTML = `<form method="dialog" id="access-form"><h2 id="access-title">Enter your access code</h2>
+<p>Host and breed club accounts are in a private preview. Enter the 4-digit access code to continue.</p>
+<p>Want to try Rabbit Club Hub? You're welcome here. Email Christi at <a href="${App.devMailto("", "I'd like to try Rabbit Club Hub. Please send me a 4-digit access code.", "Rabbit Club Hub access code")}">HopNcode@gmail.com</a> to request a code.</p>
+<label for="access-code">4-digit access code</label><input id="access-code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" required>
+<p id="access-error" class="err" role="alert" ${message ? "" : "hidden"}>${message ? esc(message) : ""}</p>
+<button class="btn" type="submit">Continue</button> <button class="btn ghost" type="button" id="access-cancel">Cancel</button></form>`;
+    const form = dialog.querySelector("form"), input = dialog.querySelector("#access-code");
+    form.onsubmit = (event) => { event.preventDefault(); if (!form.reportValidity()) return; resolve({ code: input.value.trim(), dialog }); };
+    dialog.querySelector("#access-cancel").onclick = () => { dialog.close(); resolve(null); };
+    dialog.oncancel = () => resolve(null);
+    if (!dialog.open) dialog.showModal();
+    input.focus();
+  });
   App.actions.createAccount = async () => {
     if (!App.auth?.enabled) return App.toast("Account creation is unavailable.");
     const form = App.$("#create-account");
     if (!form.reportValidity()) return;
     if (form.dataset.workspace === "breed" && !App.ui.signupClub) return App.toast("Choose your breed club.");
     if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
+    const needsCode = form.dataset.workspace === "show" || form.dataset.workspace === "breed";
+    let dialog = null, accessCode, message = "";
+    while (true) {
+      if (needsCode) {
+        const answer = await askAccessCode(message);
+        if (!answer) return;
+        ({ code: accessCode, dialog } = answer);
+      }
+      const done = await App.submitCreateAccount(form, accessCode, dialog);
+      if (!done?.retry) return;
+      message = done.retry;
+    }
+  };
+  App.submitCreateAccount = async (form, accessCode, dialog) => {
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
@@ -383,7 +414,9 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         ...(form.dataset.workspace === "show" || (form.dataset.workspace === "breed" && !App.ui.signupClub.nationalId) ? { clubName: App.$("#account-club-name").value } : {}),
         ...(form.dataset.workspace === "breed" && App.ui.signupClub.nationalId ? { nationalClubId: App.ui.signupClub.nationalId } : {}),
         ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
+        ...(accessCode !== undefined ? { accessCode } : {}),
       });
+      dialog?.close();
       App.ui.signupClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (signedIn) {
@@ -395,6 +428,10 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         App.toast("Account created. Approval is required.");
       }
     } catch (error) {
+      if (dialog && /access code/i.test(error.message)) {
+        return { retry: error.message };
+      }
+      dialog?.close();
       App.reportError(error);
       App.toast(error.message);
     } finally {

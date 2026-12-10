@@ -38,7 +38,7 @@
     const forWhat = (p) => p.householdId ? esc(App.household(p.householdId)?.name || "?") : esc(App.event(p.eventId)?.club || "?");
 
     return admin("admin", `
-<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="demo-instruction">Your breed-club memberships, sanctions and reports.</p>
+<h1>Good morning, ${esc(d.club.adminName.split(" ")[0])}</h1><p class="demo-instruction">Your breed-club memberships, sanctions and reports.</p>${App.alertsCard?.() || ""}
 <div class="grid g4" style="margin-bottom:20px">
  <div class="card"><div class="stat">${people}<small>members · ${d.households.length} memberships</small></div></div>
  <div class="card"><div class="stat">${soon.length}<small>renewals due in 60 days</small></div></div>

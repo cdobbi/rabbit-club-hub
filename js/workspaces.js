@@ -56,7 +56,7 @@
     const eventRows = (events) => events.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${entryCount(e)}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("");
     const showHeadings = () => [["date", "Date"], ["location", "Location"], ["shows", "Shows / ARBA numbers"], ["entries", "Entries"]].map(([key, label]) =>
       `<th scope="col" aria-sort="${sort === key ? direction === 1 ? "ascending" : "descending" : "none"}"><button type="button" class="sort-heading" data-act="sortShows" data-key="${key}">${label}</button></th>`).join("") + "<th>Rabbit entries</th><th>Action</th>";
-    return showView("showadmin", `<h1>${esc(c.name)}</h1>
+    return showView("showadmin", `<h1>${esc(c.name)}</h1>${App.alertsCard?.() || ""}
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Shows &amp; Entries</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>

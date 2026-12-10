@@ -675,6 +675,21 @@ ${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" pl
     if (!App.applyRecipient("join", draft, snapshot, error)) { App.ui.join = null; return; }
     App.go("join/" + key);
   };
+  /* Alerts for host and breed clubs (for example, a member tried to pay entry fees online). */
+  App.alertsCard = () => (db().alerts || []).length ? `<div class="card alerts-card"><h2>Alerts</h2>${db().alerts.map((a) => `<div class="alert-row"><div>${esc(a.message)}<br><small>${App.fmt(a.createdAt.slice(0, 10))}</small></div><button type="button" class="btn sm ghost" data-act="dismissAlert" data-id="${esc(a.id)}">Dismiss</button></div>`).join("")}</div>` : "";
+  App.actions.dismissAlert = async (el) => { if (await App.workflow("dismissAlert", { id: el.dataset.id })) App.render(); };
+  const featureNotice = (html) => {
+    let dialog = App.$("#feature-dialog");
+    if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "feature-dialog"; document.body.append(dialog); }
+    dialog.innerHTML = `<h2>Coming soon</h2>${html}<button class="btn" type="button" onclick="this.closest('dialog').close()">OK</button>`;
+    dialog.showModal();
+  };
+  App.actions.payEntryFees = async (el) => {
+    const reg = db().registrations.find((r) => r.id === el.dataset.id);
+    const club = reg && db().showClubs.find((c) => c.id === reg.showClubId);
+    await App.workflow("entryPaymentAttempt", { id: el.dataset.id });
+    featureNotice(`<p>Paying entry fees online is currently being implemented.</p>${club ? App.payLine?.(club) || "" : ""}`);
+  };
   App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
     html: `<h1>Breed clubs</h1>${cardGrid(breedCards(), "No breed clubs are available.")}` });

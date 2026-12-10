@@ -100,6 +100,16 @@ async function migrateWorkflow(client) {
     CREATE INDEX IF NOT EXISTS rch_show_registrations_show_idx ON rch_show_registrations(show_id);
     CREATE INDEX IF NOT EXISTS rch_show_registrations_host_idx ON rch_show_registrations(host_club_id);
     CREATE INDEX IF NOT EXISTS rch_show_registrations_member_idx ON rch_show_registrations(member_id);
+    CREATE TABLE IF NOT EXISTS rch_alerts (
+      id bigserial PRIMARY KEY,
+      club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      kind text NOT NULL,
+      message text NOT NULL,
+      data jsonb NOT NULL DEFAULT '{}',
+      created_at timestamptz NOT NULL DEFAULT now(),
+      read_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS rch_alerts_club_idx ON rch_alerts(club_id, read_at);
     ALTER TABLE rch_sanction_requests ALTER COLUMN requester_member_id DROP NOT NULL;
     ALTER TABLE rch_sanction_requests ALTER COLUMN host_club_id DROP NOT NULL;
     ALTER TABLE rch_sanction_requests ALTER COLUMN show_id DROP NOT NULL;
@@ -573,6 +583,11 @@ function createWorkflow(pool, ErrorClass) {
         data.hostClubs = await hostClubList(client, account.is_test);
         data.nationalClubs = await nationalClubs(client, false, account.is_test, true);
         data.specialtyClubs = await specialtyClubList(client);
+      }
+      if (["breed", "show"].includes(account.workspace) && account.club_id) {
+        data.alerts = (await client.query(
+          "SELECT id, kind, message, created_at FROM rch_alerts WHERE club_id = $1 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20", [account.club_id],
+        )).rows.map((a) => ({ id: String(a.id), kind: a.kind, message: a.message, createdAt: a.created_at.toISOString() }));
       }
       return data;
     } finally {
@@ -1213,6 +1228,31 @@ function createWorkflow(pool, ErrorClass) {
         [id, catalogId, showClubId, account.member_id, JSON.stringify(data)],
       );
       return { id };
+    },
+
+    // Online entry-fee payment is not live yet: tell the host club that a member tried, so it can follow up.
+    async entryPaymentAttempt(client, account, body) {
+      role(account, "member");
+      const { rows: [reg] } = await client.query("SELECT show_id, host_club_id FROM rch_show_registrations WHERE id = $1 AND member_id = $2", [body.id, account.member_id]);
+      if (!reg) fail("Select a current registration for your household.");
+      const { db } = await entriesDb(client, reg.show_id, account.member_id);
+      const row = db.registrations.find((r) => r.id === body.id);
+      const balance = row && B.entryBalance(db, row);
+      if (!balance?.due) fail("Nothing is due on this registration.");
+      const show = db.showCatalog[0];
+      const message = `${row.exhibitor} tried to pay ${B.money ? B.money(balance.due) : "$" + balance.due.toFixed(2)} in entry fees by card for the ${show?.date || ""} show. This was a virtual payment: nothing was charged. Contact the exhibitor about paying you directly.`;
+      const { rowCount } = await client.query(
+        "UPDATE rch_alerts SET message = $3, created_at = now() WHERE club_id = $1 AND read_at IS NULL AND kind = 'entry-payment' AND data->>'registrationId' = $2",
+        [reg.host_club_id, body.id, message],
+      );
+      if (!rowCount) await client.query("INSERT INTO rch_alerts (club_id, kind, message, data) VALUES ($1, 'entry-payment', $2, $3)", [reg.host_club_id, message, JSON.stringify({ registrationId: body.id })]);
+      return {};
+    },
+
+    async dismissAlert(client, account, body) {
+      if (!["breed", "show"].includes(account.workspace)) fail("This account cannot do that.");
+      await client.query("UPDATE rch_alerts SET read_at = now() WHERE id = $1 AND club_id = $2", [Number(body.id) || 0, account.club_id]);
+      return {};
     },
 
     async withdrawRegistration(client, account, body) {

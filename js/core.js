@@ -149,8 +149,11 @@
   };
   /* Every visible error, and the server-down banner, carries a notice to email the developer. */
   const DEV_EMAIL = "HopNcode@gmail.com";
-  App.devMailto = (detail) => `mailto:${DEV_EMAIL}?subject=${encodeURIComponent("Rabbit Club Hub problem")}&body=${encodeURIComponent(`What I was doing:\n\n\nWhat happened: ${String(detail || "").replace(/\s+/g, " ").trim().slice(0, 300)}\nPage: ${location.hash || "#"}\nTime: ${new Date().toString()}\n\n(Please do not include passwords.)`)}`;
-  const devNote = (detail) => `Still seeing this? Please email the developer at <a href="${App.devMailto(detail)}">${DEV_EMAIL}</a> and tell us what you were doing.`;
+  App.devMailto = (detail, ask, subject = "Rabbit Club Hub problem") => {
+    const body = ask || `I ran into a problem in Rabbit Club Hub.\n\nWhat I was doing when it happened:\n\n\nWhat I saw: ${String(detail || "").replace(/\s+/g, " ").trim().slice(0, 300)}\nPage: ${location.hash || "#"}\nTime: ${new Date().toString()}\n\n(Please do not include passwords.)`;
+    return `mailto:${DEV_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent("Hi Christi,\n\n" + body)}`;
+  };
+  const devNote = (detail) => `Something went wrong? Please email Christi at <a href="${App.devMailto(detail)}">${DEV_EMAIL}</a> and describe what you were doing when this appeared, so it can be fixed.`;
   App.syncDevNotes = () => {
     document.querySelectorAll(".err").forEach((el) => {
       const next = el.nextElementSibling, has = next?.classList.contains("dev-note");

@@ -49,6 +49,9 @@ function sessionHash(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+// Host and breed club accounts are limited to a private preview for now; the code is checked here, never in the browser.
+const PREVIEW_ACCESS_CODE = "9876";
+
 function createAccounts(databaseUrl) {
   if (typeof databaseUrl !== "string" || !databaseUrl) throw new Error("DATABASE_URL is required.");
   const pool = new Pool({ connectionString: databaseUrl });
@@ -111,7 +114,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId }) {
+  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId, accessCode }) {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
@@ -129,6 +132,9 @@ function createAccounts(databaseUrl) {
         throw new AccountError("Enter a club name of at most 200 characters.");
       }
       clubName = clubName.trim();
+    }
+    if (workspace !== "member" && String(accessCode ?? "").trim() !== PREVIEW_ACCESS_CODE) {
+      throw new AccountError("Enter the 4-digit access code. To try Rabbit Club Hub, email Christi at HopNcode@gmail.com for a code.");
     }
     const passwordHash = await hashPassword(password);
     const client = await pool.connect();

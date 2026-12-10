@@ -651,3 +651,10 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 [data-join-list] .club-name{font-size:11.5px;line-height:1.2}
 [data-join-list] .club-card small{font-size:10.5px}
 [data-join-list] .club-card .btn.sm{padding:3px 12px;font-size:12px}
+.alerts-card{border-left:4px solid var(--gold);margin:0 0 16px}
+.alert-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.alert-row:first-of-type{border-top:0}
+#feature-dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
+#feature-dialog::backdrop,#access-dialog::backdrop{background:#00000070}
+#access-dialog{width:min(480px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
+#access-dialog label{display:block;margin:10px 0 4px}
