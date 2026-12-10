@@ -154,7 +154,7 @@
     return `mailto:${DEV_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent("Hi Christi,\n\n" + body)}`;
   };
   /* Opens the user's own email app with the message already filled in; the app never sends mail itself. */
-  App.mailTo = (to, subject, lines) => `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+  App.mailTo = (to, subject, lines, bcc = []) => `mailto:${encodeURIComponent(to || "")}?${bcc.length ? "bcc=" + bcc.map(encodeURIComponent).join(",") + "&" : ""}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
   const devNote = (detail) => `Something went wrong? Please email Christi at <a href="${App.devMailto(detail)}">${DEV_EMAIL}</a> and describe what you were doing when this appeared, so it can be fixed.`;
   App.syncDevNotes = () => {
     document.querySelectorAll(".err").forEach((el) => {
@@ -340,7 +340,7 @@ ${navigation(nav, on)}
     const workspaceSignedIn = App.auth?.enabled
       ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
       : App.demoSessions[workspace];
-    if (!["signin", "createaccount", "chooseclub"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
+    if (!["signin", "createaccount", "chooseclub", "checkemail"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;

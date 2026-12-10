@@ -423,8 +423,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Step-by-step cards */
 .stepper{display:grid;gap:12px;margin:14px 0}
 .step-card{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 20px rgba(48,33,45,.05);transition:box-shadow .2s,border-color .2s,opacity .2s}
-.step-card::after{content:"";position:absolute;right:-16px;top:-22px;width:70px;height:70px;border:10px solid color-mix(in srgb,var(--brand) 9%,transparent);border-radius:50%;pointer-events:none}
-.step-card.open{border-color:var(--brand);box-shadow:var(--shadow)}.step-card.open::after{border-color:color-mix(in srgb,var(--gold) 32%,transparent)}
+.step-card::after,.card.ripple::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:repeating-radial-gradient(circle at 96% -10%,transparent 0 54px,color-mix(in srgb,var(--brand) 8%,transparent) 55px 56px),
+  repeating-radial-gradient(circle at 4% 118%,transparent 0 70px,color-mix(in srgb,var(--gold) 12%,transparent) 71px 72px);
+  -webkit-mask-image:linear-gradient(115deg,transparent 12%,#000 60%,#000);mask-image:linear-gradient(115deg,transparent 12%,#000 60%,#000)}
+.step-card.open{border-color:var(--brand);box-shadow:var(--shadow)}
 .step-card.locked{opacity:.55}
 .step-head{position:relative;z-index:1;display:flex;align-items:center;gap:14px;width:100%;padding:15px 20px;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .step-head:disabled{cursor:default}
@@ -684,3 +687,10 @@ body[data-workspace=member] main th,body[data-workspace=member] main td{padding-
 main .login.card .access-row{margin-top:2px}
 .access-error{margin:6px 0 0;font-size:12.5px;color:var(--bad)}
 .access-help{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+
+/* Cards with soft concentric waves, like the page background */
+.card.ripple{position:relative;overflow:hidden}
+.card.ripple>*{position:relative;z-index:1}
+.entry-fields{align-items:end}
+.join-note{margin:2px 0 10px;font-size:12.5px;color:var(--muted)}
+.step-card>*{position:relative;z-index:1}

@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
+const { createMailer } = require("./mailer.js");
 const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
 const { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs } = require("./workflow.js");
 
@@ -55,6 +56,7 @@ const PREVIEW_ACCESS_CODE = "9876";
 function createAccounts(databaseUrl) {
   if (typeof databaseUrl !== "string" || !databaseUrl) throw new Error("DATABASE_URL is required.");
   const pool = new Pool({ connectionString: databaseUrl });
+  const mailer = createMailer();
 
   async function createSession(connection, accountId) {
     const token = crypto.randomBytes(32).toString("hex");
@@ -87,6 +89,12 @@ function createAccounts(databaseUrl) {
           UNIQUE (email, workspace)
         );
         ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS club_id uuid REFERENCES rch_clubs(id);
+        ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT true;
+        CREATE TABLE IF NOT EXISTS rch_email_tokens (
+          token_hash text PRIMARY KEY,
+          account_id uuid NOT NULL REFERENCES rch_accounts(id) ON DELETE CASCADE,
+          expires_at timestamptz NOT NULL
+        );
         ALTER TABLE rch_accounts DROP CONSTRAINT IF EXISTS rch_accounts_workspace_check;
         ALTER TABLE rch_accounts ADD CONSTRAINT rch_accounts_workspace_check
           CHECK (workspace IN ('member', 'show', 'breed', 'admin'));
@@ -114,7 +122,56 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId, accessCode }) {
+  async function createEmailToken(connection, accountId) {
+    const token = crypto.randomBytes(32).toString("hex");
+    await connection.query("DELETE FROM rch_email_tokens WHERE account_id = $1", [accountId]);
+    await connection.query("INSERT INTO rch_email_tokens (token_hash, account_id, expires_at) VALUES ($1, $2, now() + interval '24 hours')", [sessionHash(token), accountId]);
+    return token;
+  }
+  async function sendVerification(email, name, token, origin) {
+    const link = `${origin}/api/accounts/verify?token=${token}`;
+    const result = await mailer.send({
+      to: email,
+      subject: "Confirm your email for Rabbit Club Hub",
+      text: `Hello${name ? " " + name : ""},\n\nPlease confirm your email address to finish setting up your Rabbit Club Hub account:\n\n${link}\n\nThis link works for 24 hours. If you did not create an account, you can ignore this message.\n\nRabbit Club Hub\nQuestions? Email Christi at HopNcode@gmail.com.`,
+    });
+    if (result.status !== "sent") console.error("Verification email not sent:", result.error || result.status);
+    return result.status === "sent" ? "sent" : "failed";
+  }
+  async function resendVerification(email, origin) {
+    email = normalizeEmail(email);
+    if (!mailer.configured || !origin) return;
+    const { rows } = await pool.query("SELECT id, email, workspace FROM rch_accounts WHERE email = $1 AND email_verified = false AND is_admin = false", [email]);
+    for (const row of rows) {
+      const token = await createEmailToken(pool, row.id);
+      await sendVerification(row.email, "", token, origin);
+    }
+  }
+  // Marks the email confirmed and signs the person in, so the link takes them straight into their hub.
+  async function verifyEmail(rawToken) {
+    const hash = typeof rawToken === "string" && /^[0-9a-f]{64}$/.test(rawToken) ? sessionHash(rawToken) : null;
+    if (!hash) return null;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows: [row] } = await client.query(
+        `SELECT t.account_id, a.workspace, a.status FROM rch_email_tokens t JOIN rch_accounts a ON a.id = t.account_id
+         WHERE t.token_hash = $1 AND t.expires_at > now() FOR UPDATE OF t`, [hash]);
+      if (!row) { await client.query("ROLLBACK"); return null; }
+      await client.query("UPDATE rch_accounts SET email_verified = true WHERE id = $1", [row.account_id]);
+      await client.query("DELETE FROM rch_email_tokens WHERE account_id = $1", [row.account_id]);
+      const token = row.status === "approved" ? await createSession(client, row.account_id) : null;
+      await client.query("COMMIT");
+      return { token, workspace: row.workspace, status: row.status };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId, accessCode }, origin = "") {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
@@ -164,9 +221,16 @@ function createAccounts(databaseUrl) {
       if (workspace === "member") {
         await client.query("INSERT INTO rch_members (id, name, email, account_id) VALUES ($1, $2, $3, $4)", [crypto.randomUUID(), memberName, email, account.id]);
       }
-      const token = account.status === "approved" ? await createSession(client, account.id) : null;
+      const verify = mailer.configured && !!origin;
+      let emailToken = null;
+      if (verify) {
+        await client.query("UPDATE rch_accounts SET email_verified = false WHERE id = $1", [account.id]);
+        emailToken = await createEmailToken(client, account.id);
+      }
+      const token = account.status === "approved" && !verify ? await createSession(client, account.id) : null;
       await client.query("COMMIT");
-      return { account, token };
+      const verification = verify ? await sendVerification(email, memberName || clubName || "", emailToken, origin) : "none";
+      return { account, token, verification };
     } catch (error) {
       await client.query("ROLLBACK");
       if (error.code === "23505") throw new AccountError(error.constraint === "rch_accounts_national_idx" ? "That breed club already has an account." : "An account already exists for this email and workspace.");
@@ -182,7 +246,7 @@ function createAccounts(databaseUrl) {
       throw new AccountError("Invalid email or password.");
     }
     const { rows } = await pool.query(
-      `SELECT id, email, workspace, password_hash, status FROM rch_accounts
+      `SELECT id, email, workspace, password_hash, status, email_verified FROM rch_accounts
        WHERE email = $1 AND (($2 = 'admin' AND is_admin = true) OR ($2 <> 'admin' AND (workspace = $2 OR is_admin = true)))
        ORDER BY (workspace = $2) DESC`,
       [email, workspace],
@@ -197,6 +261,7 @@ function createAccounts(databaseUrl) {
     }
     if (!rows.length) await verifyPassword(password, dummyHash);
     if (!account) throw new AccountError("Invalid email or password.");
+    if (!account.email_verified) throw new AccountError("Please verify your email first. Open the link we emailed you, or request a new one.");
     if (account.status !== "approved") throw new AccountError("This account is awaiting approval.");
     const token = await createSession(pool, account.id);
     return { token, account: { id: account.id, email: account.email, workspace: account.workspace } };
@@ -402,7 +467,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, listNationalClubs, listHostClubs, importNational, importHosts, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  return { migrate, listNationalClubs, listHostClubs, importNational, importHosts, createAccount, resendVerification, verifyEmail, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };

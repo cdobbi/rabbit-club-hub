@@ -25,6 +25,8 @@ const STATIC_FILES = new Map([
   ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
+// The page builds its screens with inline handlers, so inline scripts stay allowed; everything else is limited to this site (club logos load from https).
+const CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");
 const publicHosts = new Set([process.env.RENDER_EXTERNAL_HOSTNAME, ...(process.env.ALLOWED_HOSTS || "").split(",")]
   .map((name) => (name || "").trim().toLowerCase()).filter(Boolean));
@@ -81,7 +83,9 @@ async function createLocalServer(options = {}) {
     const hosts = ["localhost:" + port, "127.0.0.1:" + port];
     const host = req.headers.host;
     const secure = !hosts.includes(host);
-    const headers = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", ...(secure ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
+    const headers = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()", "Cross-Origin-Opener-Policy": "same-origin", ...(secure ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
+    const securityHeaders = headers;
     const reply = (status, value) => {
       res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers });
       res.end(JSON.stringify(value));
@@ -100,6 +104,15 @@ async function createLocalServer(options = {}) {
           if (url.pathname === "/api/accounts/session" && req.method === "GET") {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
             return reply(200, { account: await accounts.getSession(sessionToken), bootstrapAvailable: !!bootstrapEmail && local && !await accounts.hasAdministrator() });
+          }
+          if (url.pathname === "/api/accounts/verify" && req.method === "GET") {
+            const result = await accounts.verifyEmail(url.searchParams.get("token"));
+            const home = { member: "me", show: "showadmin", breed: "admin" };
+            const headers = { "Cache-Control": "no-store", ...securityHeaders };
+            if (result?.token) headers["Set-Cookie"] = sessionCookie(result.token, 43200);
+            headers.Location = !result ? "/?verify=expired#signin/member" : result.token ? `/?verify=ok#${home[result.workspace] || "me"}` : `/?verify=pending#signin/${result.workspace}`;
+            res.writeHead(302, headers);
+            return res.end();
           }
           if (url.pathname === "/api/accounts/list" && req.method === "GET") {
             return reply(200, { accounts: await accounts.listAccounts(sessionToken) });
@@ -143,9 +156,16 @@ async function createLocalServer(options = {}) {
             return reply(200, await accounts.operate(sessionToken, url.pathname.slice("/api/accounts/action/".length), body));
           }
           if (url.pathname === "/api/accounts/create") {
-            const result = await accounts.createAccount(body);
+            const result = await accounts.createAccount(body, origin);
             if (result.token) res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
-            return reply(201, { account: result.account, signedIn: !!result.token });
+            return reply(201, { account: result.account, signedIn: !!result.token, verification: result.verification });
+          }
+          if (url.pathname === "/api/accounts/resend-verification") {
+            const key = "resend:" + String(body.email || "").trim().toLowerCase();
+            if (failedSignins.get(key) && Date.now() - failedSignins.get(key).first < 60000) return reply(429, { error: "A link was just sent. Please wait a minute before asking for another." });
+            failedSignins.set(key, { first: Date.now(), count: 1 });
+            await accounts.resendVerification(body.email, origin);
+            return reply(200, { sent: true });
           }
           if (url.pathname === "/api/accounts/create-admin") {
             if (!bootstrapEmail || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {

@@ -332,6 +332,23 @@ ${passwordField("signin-password", "Password", "current-password")}
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
+  V.checkemail = () => {
+    const v = App.ui.verifyEmail || { email: "", workspace: "member" };
+    return { workspace: v.workspace, signin: true, title: "Check your email", html: `<div class="login card">
+<h1>Check your email</h1><p class="sub">Confirm your address</p>
+<p>${v.failed ? "Your account is created, but we could not send the email just now." : "We sent a confirmation link to"} <b>${esc(v.email)}</b>.${v.failed ? " Use the button below to try again." : " Open it to finish setting up your account; it takes you straight into your hub. The link works for 24 hours."}</p>
+<p id="resend-note" class="access-help" hidden></p>
+<button class="btn block" type="button" data-act="resendVerification">Send the link again</button>
+<p style="font-size:13px"><a href="#signin/${esc(v.workspace)}" data-go="signin/${esc(v.workspace)}">Back to sign in</a></p></div>` };
+  };
+  App.actions.resendVerification = async () => {
+    const note = App.$("#resend-note");
+    try {
+      await App.accountRequest("resend-verification", { email: App.ui.verifyEmail?.email || "" });
+      note.textContent = "If that address has an account waiting to be confirmed, a new link is on its way.";
+    } catch (error) { note.textContent = error.message; }
+    note.hidden = false;
+  };
   V.createaccount = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
@@ -386,7 +403,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      const { account, signedIn } = await App.accountRequest(form.dataset.workspace === "admin" ? "create-admin" : "create", {
+      const signupEmail = App.$("#account-email").value;
+      const { account, signedIn, verification } = await App.accountRequest(form.dataset.workspace === "admin" ? "create-admin" : "create", {
         email: App.$("#account-email").value,
         password: App.$("#account-password").value,
         confirmPassword: App.$("#account-confirm-password").value,
@@ -398,6 +416,11 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       });
       App.ui.signupClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
+      if (verification === "sent" || verification === "failed") {
+        App.ui.verifyEmail = { email: signupEmail, workspace: account.workspace, failed: verification === "failed" };
+        App.go("checkemail");
+        return;
+      }
       if (signedIn) {
         App.auth.session = account.is_admin ? account : (await App.accountRequest("session")).account;
         if (!account.is_admin) await App.openAccountPages(App.auth.session);
@@ -407,7 +430,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         App.toast("Account created. Approval is required.");
       }
     } catch (error) {
-      if (/access code/i.test(error.message) && App.accessError(error.message)) return;
+      if (/access code/i.test(error.message) && App.accessError("That code is not right. Check it and try again.")) return;
       App.reportError(error);
       App.toast(error.message);
     } finally {
@@ -462,6 +485,11 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         App.go(routes[account.workspace]);
       }
     } catch (error) {
+      if (/verify your email/i.test(error.message)) {
+        App.ui.verifyEmail = { email: App.$("#signin-email").value, workspace: form.dataset.workspace };
+        App.go("checkemail");
+        return;
+      }
       App.reportError(error);
       App.toast(error.message);
     } finally {

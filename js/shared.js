@@ -369,6 +369,12 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     const result = await App.workflow("enterOutcomes", { requestId: draft.requestId, rows: draft.rows });
     if (!result) return;
     App.ui.outcomes = null;
+    const e = hostEvent(draft.requestId);
+    const emails = [...new Set(db().registrations.filter((r) => e && r.catalogId === e.catalogId && r.status !== "Withdrawn" && r.email).map((r) => r.email))];
+    if (emails.length) {
+      const lines = [`Hello,`, "", `${e.club} has posted results for the show on ${App.fmt(e.date)}:`, "", ...draft.rows.map((r) => `${r.award} · ear ${String(r.ear).toUpperCase()} · ${r.variety}`), "", `Thank you for showing with us.`, e.club];
+      setTimeout(() => featureNotice(`<p>Results are saved. Email the exhibitors who entered this show; your email app opens with the message already written.</p><p><a class="btn" href="${esc(App.mailTo("", `Results from ${e.club}`, lines, emails))}">Email the exhibitors</a></p>`, "Results saved"), 300);
+    }
     App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} sent to the breed club and exhibitors.${result.pointsPosted ? ` ${result.pointsPosted} sweeps points row${result.pointsPosted === 1 ? "" : "s"} posted automatically.` : ""}`);
     App.go("showadmin");
   };
@@ -658,7 +664,7 @@ ${w.recipient === "other" ? `<div class="join-other">${field("Name", "name", 'ma
 <fieldset class="join-type"><legend>What kind of club?</legend>${radio("join-type", "breed", "Breed club", type === "breed", "App.ui.joinType=this.value;App.render()")}${radio("join-type", "host", "Host club", type === "host", "App.ui.joinType=this.value;App.render()")}</fieldset>
 <p id="join-who-error" class="err" role="alert" hidden></p>
 </form>
-${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div>${type === "breed" ? '<p class="demo-instruction">Clubs marked "Not on Club Hub yet" take membership requests and fees on their own website. Click <b>Join on website</b> on the club\'s card to submit your request and pay your fees there.</p>' : ""}<div data-join-list>${cards}</div>` : ""}` };
+${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div>${type === "breed" ? '<p class="join-note">Clubs marked "Not on Club Hub yet" take membership requests and fees on their own website. Click <b>Join on website</b> on the club\'s card to submit your request and pay your fees there.</p>' : ""}<div data-join-list>${cards}</div>` : ""}` };
   };
   App.rememberJoinWho = (form) => {
     const w = who();
@@ -681,10 +687,10 @@ ${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" pl
   /* Alerts for host and breed clubs (for example, a member tried to pay entry fees online). */
   App.alertsCard = () => (db().alerts || []).length ? `<div class="card alerts-card"><h2>Alerts</h2>${db().alerts.map((a) => `<div class="alert-row"><div>${esc(a.message)}<br><small>${App.fmt(a.createdAt.slice(0, 10))}</small></div><button type="button" class="btn sm ghost" data-act="dismissAlert" data-id="${esc(a.id)}">Dismiss</button></div>`).join("")}</div>` : "";
   App.actions.dismissAlert = async (el) => { if (await App.workflow("dismissAlert", { id: el.dataset.id })) App.render(); };
-  const featureNotice = (html) => {
+  const featureNotice = (html, title = "Coming soon") => {
     let dialog = App.$("#feature-dialog");
     if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "feature-dialog"; document.body.append(dialog); }
-    dialog.innerHTML = `<h2>Coming soon</h2>${html}<button class="btn" type="button" onclick="this.closest('dialog').close()">OK</button>`;
+    dialog.innerHTML = `<h2>${title}</h2>${html}<button class="btn" type="button" onclick="this.closest('dialog').close()">OK</button>`;
     dialog.showModal();
   };
   App.actions.payEntryFees = async (el) => {

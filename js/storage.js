@@ -137,6 +137,11 @@
         App.auth = { enabled: true, session: session.account, bootstrapAvailable: session.bootstrapAvailable };
         if (session.account) await App.openAccountPages(session.account);
       }
+      const verified = new URLSearchParams(location.search).get("verify");
+      if (verified) {
+        history.replaceState(null, "", location.pathname + location.hash);
+        setTimeout(() => App.toast(verified === "ok" ? "Your email is confirmed. Welcome to Rabbit Club Hub." : verified === "pending" ? "Your email is confirmed. Your account is waiting for approval." : "That link has expired or was already used. Sign in to get a new one."), 700);
+      }
       App.save = App.fileSave = () => {
         try {
           pending = JSON.stringify(App.db);
