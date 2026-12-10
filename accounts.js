@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
 const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
-const { migrateWorkflow, createWorkflow } = require("./workflow.js");
+const { migrateWorkflow, createWorkflow, linkUnlistedBreedClubs } = require("./workflow.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -141,6 +141,7 @@ function createAccounts(databaseUrl) {
         [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" || !REQUIRE_APPROVAL ? "approved" : "pending", clubId],
       );
       const account = rows[0];
+      if (workspace === "breed") await linkUnlistedBreedClubs(client, clubId, email);
       if (workspace === "member") {
         await client.query("INSERT INTO rch_members (id, name, email, account_id) VALUES ($1, $2, $3, $4)", [crypto.randomUUID(), memberName, email, account.id]);
       }

@@ -117,7 +117,32 @@ async function migrateWorkflow(client) {
       uploaded_on date NOT NULL
     );
     CREATE INDEX IF NOT EXISTS rch_report_files_request_idx ON rch_report_files(request_id);
+    CREATE TABLE IF NOT EXISTS rch_unlisted_breed_clubs (
+      id uuid PRIMARY KEY,
+      host_club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      name text NOT NULL,
+      secretary text NOT NULL,
+      email text NOT NULL,
+      linked_club_id uuid REFERENCES rch_clubs(id),
+      created_on date NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_host_email_idx ON rch_unlisted_breed_clubs(host_club_id, lower(email));
+    ALTER TABLE rch_show_results ALTER COLUMN request_id DROP NOT NULL;
+    ALTER TABLE rch_show_results ALTER COLUMN breed_club_id DROP NOT NULL;
+    ALTER TABLE rch_show_results ADD COLUMN IF NOT EXISTS show_id uuid REFERENCES rch_shows(id);
+    ALTER TABLE rch_show_results ADD COLUMN IF NOT EXISTS unlisted_id uuid REFERENCES rch_unlisted_breed_clubs(id);
+    CREATE INDEX IF NOT EXISTS rch_show_results_unlisted_idx ON rch_show_results(unlisted_id);
   `);
+}
+
+// A breed club that was added by a host before it joined: its saved results link to it when an account with the same email signs up.
+async function linkUnlistedBreedClubs(client, clubId, email) {
+  const { rows } = await client.query(
+    "UPDATE rch_unlisted_breed_clubs SET linked_club_id = $1 WHERE lower(email) = lower($2) AND linked_club_id IS NULL RETURNING id", [clubId, email],
+  );
+  if (rows.length) {
+    await client.query("UPDATE rch_show_results SET breed_club_id = $1 WHERE unlisted_id = ANY($2::uuid[]) AND breed_club_id IS NULL", [clubId, rows.map((r) => r.id)]);
+  }
 }
 
 const REQUEST_SQL = `
@@ -136,16 +161,17 @@ const REQUEST_SQL = `
   LEFT JOIN rch_shows s ON s.id = r.show_id`;
 
 const RESULT_SQL = `
-  SELECT x.id, x.request_id, x.host_club_id, x.breed_club_id, x.member_id, x.arba, x.show_name, x.division, x.variety,
+  SELECT x.id, x.request_id, x.host_club_id, x.breed_club_id, x.unlisted_id, x.member_id, x.arba, x.show_name, x.division, x.variety,
          x.ear, x.award, x.rabbit_count, x.exhibitor_count, to_char(x.entered_on, 'YYYY-MM-DD') AS entered_on,
-         m.name AS member_name, h.name AS host_name, b.name AS breed_name, b.settings AS breed_settings,
+         m.name AS member_name, h.name AS host_name, COALESCE(b.name, u.name) AS breed_name, b.settings AS breed_settings,
          r.sanctions AS request_sanctions, s.city, s.state, to_char(s.show_date, 'YYYY-MM-DD') AS show_date
   FROM rch_show_results x
   JOIN rch_members m ON m.id = x.member_id
   JOIN rch_clubs h ON h.id = x.host_club_id
-  JOIN rch_clubs b ON b.id = x.breed_club_id
-  JOIN rch_sanction_requests r ON r.id = x.request_id
-  JOIN rch_shows s ON s.id = r.show_id`;
+  LEFT JOIN rch_clubs b ON b.id = x.breed_club_id
+  LEFT JOIN rch_unlisted_breed_clubs u ON u.id = x.unlisted_id
+  LEFT JOIN rch_sanction_requests r ON r.id = x.request_id
+  JOIN rch_shows s ON s.id = COALESCE(r.show_id, x.show_id)`;
 
 const pointsYear = () => {
   const today = B.today();
@@ -205,7 +231,7 @@ function eventOf(r) {
 
 function resultOf(x) {
   return {
-    id: x.id, requestId: x.request_id, hostClubId: x.host_club_id, hostClub: x.host_name, breedClubId: x.breed_club_id,
+    id: x.id, requestId: x.request_id, hostClubId: x.host_club_id, hostClub: x.host_name, breedClubId: x.breed_club_id, unlistedId: x.unlisted_id,
     breedClub: x.breed_name, breedAbbr: x.breed_settings?.abbr || "", memberId: x.member_id, member: x.member_name,
     arba: x.arba, show: x.show_name, division: x.division, variety: x.variety, ear: x.ear, award: x.award,
     rabbitCount: x.rabbit_count, exhibitorCount: x.exhibitor_count, enteredOn: x.entered_on, date: x.show_date,
@@ -372,8 +398,12 @@ function createWorkflow(pool, ErrorClass) {
         data.showResults = await resultRows(client, "x.host_club_id = $1", [account.club_id]);
         const exhibitors = new Map();
         for (const id of breedIds) for (const m of await clubMembers(client, id)) exhibitors.set(m.id, { id: m.id, name: m.name });
-        for (const r of requests) exhibitors.set(r.requester_member_id, { id: r.requester_member_id, name: r.requested_by });
+        for (const r of requests) if (r.requester_member_id) exhibitors.set(r.requester_member_id, { id: r.requester_member_id, name: r.requested_by });
+        for (const m of await membersById(client, [...new Set(data.registrations.map((r) => r.householdId))])) exhibitors.set(m.id, { id: m.id, name: m.name });
         data.exhibitors = [...exhibitors.values()].sort((a, b) => a.name.localeCompare(b.name));
+        data.unlistedBreedClubs = (await client.query(
+          "SELECT id, name, secretary, email, linked_club_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
+        )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id }));
       } else {
         role(account, "member");
         const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
@@ -702,6 +732,52 @@ function createWorkflow(pool, ErrorClass) {
       }
       await client.query("UPDATE rch_clubs SET settings = $2 WHERE id = $1", [account.club_id, JSON.stringify(settings)]);
       return {};
+    },
+
+    async addUnlistedBreedClub(client, account, body) {
+      role(account, "show");
+      let secretary, email;
+      try { secretary = B.personName(body.secretary); email = B.contactEmail(body.email); } catch (error) { fail(error.message); }
+      if (!email) fail("Enter the breed club secretary's email.");
+      const name = text(body.name, "the breed club's name");
+      const { rows: [onHub] } = await client.query(
+        `SELECT c.name FROM rch_accounts a JOIN rch_clubs c ON c.id = a.club_id WHERE a.workspace = 'breed' AND lower(a.email) = lower($1)`, [email],
+      );
+      if (onHub) fail(`${onHub.name} is already on Club Hub. Choose it from the list.`);
+      const { rows: [dup] } = await client.query("SELECT name FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 AND lower(email) = lower($2)", [account.club_id, email]);
+      if (dup) fail(`${dup.name} is already in your list with that email.`);
+      const id = crypto.randomUUID();
+      await client.query(
+        "INSERT INTO rch_unlisted_breed_clubs (id, host_club_id, name, secretary, email, created_on) VALUES ($1, $2, $3, $4, $5, $6)",
+        [id, account.club_id, name, secretary, email, B.today()],
+      );
+      return { id };
+    },
+
+    async enterUnlistedOutcomes(client, account, body) {
+      role(account, "show");
+      const { rows: [club] } = await client.query("SELECT id, linked_club_id FROM rch_unlisted_breed_clubs WHERE id = $1 AND host_club_id = $2", [UUID.test(body.unlistedId || "") ? body.unlistedId : null, account.club_id]);
+      if (!club) fail("Breed club not found.");
+      const [show] = UUID.test(body.showId || "") ? await publishedShows(client, "s.id = $1 AND s.host_club_id = $2", [body.showId, account.club_id]) : [];
+      if (!show) fail("Choose one of your published shows.");
+      if (show.date > B.today()) fail("Show outcomes can be entered after the show date.");
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      if (!rows.length || rows.length > 200) fail("Enter between 1 and 200 results.");
+      for (const row of rows) {
+        const part = show.shows.find((s) => s.arba === row.arba);
+        if (!part) fail("Choose one of the shows listed for this event.");
+        const { rows: [member] } = await client.query("SELECT id FROM rch_members WHERE id = $1", [UUID.test(row.memberId || "") ? row.memberId : null]);
+        if (!member) fail("Choose an exhibitor.");
+        await client.query(
+          `INSERT INTO rch_show_results (id, request_id, host_club_id, breed_club_id, unlisted_id, show_id, member_id, arba, show_name, division, variety, ear, award,
+             rabbit_count, exhibitor_count, entered_on)
+           VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+          [await nextId(client, "R"), account.club_id, club.linked_club_id, club.id, show.id, member.id, part.arba, part.name, part.type,
+            text(row.variety, "a variety", 100), text(row.ear, "an ear number", 100), text(row.award, "a placement or award", 100),
+            whole(row.rabbitCount, "rabbits in the breed"), whole(row.exhibitorCount, "exhibitors in the breed"), B.today()],
+        );
+      }
+      return { saved: rows.length };
     },
 
     async enterOutcomes(client, account, body) {
@@ -1038,4 +1114,4 @@ function createWorkflow(pool, ErrorClass) {
   return { records, operate, readReportFile };
 }
 
-module.exports = { migrateWorkflow, createWorkflow };
+module.exports = { migrateWorkflow, createWorkflow, linkUnlistedBreedClubs };
