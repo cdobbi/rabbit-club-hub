@@ -50,7 +50,7 @@
     App.render();
   };
 
-  App.plans = (list) => (live() ? list.filter((plan) => !["Family", "Husband/Wife"].includes(plan)) : list);
+  App.plans = (list) => list;
   App.applyClub = () => {
     const d = App.db;
     if (!d.memberships) return;

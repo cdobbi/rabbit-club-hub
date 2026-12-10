@@ -69,6 +69,10 @@ async function migrateWorkflow(client) {
     ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT '';
     ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS division text NOT NULL DEFAULT 'Adult';
     ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS dob date;
+    ALTER TABLE rch_sanction_requests DROP CONSTRAINT IF EXISTS rch_sanction_requests_status_check;
+    ALTER TABLE rch_sanction_requests ADD CONSTRAINT rch_sanction_requests_status_check CHECK (status IN ('requested', 'sanctioned', 'declined', 'cancelled'));
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS household_of uuid REFERENCES rch_members(id);
+    CREATE INDEX IF NOT EXISTS rch_members_household_idx ON rch_members(household_of);
     ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS plan text;
     ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS region text;
     ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS joined date;
@@ -332,7 +336,6 @@ function clubObject(row) {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MULTI_PERSON_PLANS = ["Family", "Husband/Wife"];
 const REPORT_TYPES = { csv: "text/csv", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", tif: "image/tiff", tiff: "image/tiff" };
 function reportLooksValid(type, data) {
   const starts = (...bytes) => bytes.every((byte, i) => data[i] === byte);
@@ -365,9 +368,9 @@ function sweepsPointsFor(table, award, rabbitCount) {
 }
 
 const householdOf = (m, member = true) => ({
-  id: m.id, name: m.name, plan: m.plan || "Individual", region: m.region || "Domestic", joined: m.joined || "", expires: m.expires || "",
+  id: m.id, name: m.extras?.length ? `${m.name.split(" ").pop()} household` : m.name, plan: m.plan || "Individual", region: m.region || "Domestic", joined: m.joined || "", expires: m.expires || "",
   email: m.email, phone: m.phone || "", address: m.address || "", state: m.state || "", notes: "", active: member && m.active !== false,
-  people: [{ id: m.id, name: m.name, division: m.division || "Adult", dob: m.dob || "" }],
+  people: [{ id: m.id, name: m.name, division: m.division || "Adult", dob: m.dob || "" }, ...(m.extras || []).map((x) => ({ id: x.id, name: x.name, division: x.division || "Adult", dob: x.dob || "" }))],
 });
 
 function eventOf(r) {
@@ -496,13 +499,21 @@ function createWorkflow(pool, ErrorClass) {
   )).rows.map(catalogOf);
   const MEMBER_FIELDS = `m.id, m.name, m.email, m.phone, m.address, m.state, m.division, to_char(m.dob, 'YYYY-MM-DD') AS dob`;
   const MEMBERSHIP_FIELDS = `cm.plan, cm.region, to_char(cm.joined, 'YYYY-MM-DD') AS joined, to_char(cm.expires, 'YYYY-MM-DD') AS expires, cm.active`;
-  const clubMembers = async (client, clubId) => (await client.query(
+  /* Other people in a family or husband/wife membership are stored as member rows pointing at the household's main member. */
+  const withExtras = async (client, rows) => {
+    if (!rows.length) return rows;
+    const { rows: extras } = await client.query(
+      `SELECT ${MEMBER_FIELDS}, m.household_of FROM rch_members m WHERE m.household_of = ANY($1::uuid[]) ORDER BY m.name, m.id`, [rows.map((r) => r.id)],
+    );
+    return rows.map((r) => ({ ...r, extras: extras.filter((x) => x.household_of === r.id) }));
+  };
+  const clubMembers = async (client, clubId) => withExtras(client, (await client.query(
     `SELECT ${MEMBER_FIELDS}, ${MEMBERSHIP_FIELDS} FROM rch_members m JOIN rch_club_memberships cm ON cm.member_id = m.id
-     WHERE cm.club_id = $1 ORDER BY m.name, m.id`, [clubId],
-  )).rows;
-  const membersById = async (client, ids) => ids.length ? (await client.query(
+     WHERE cm.club_id = $1 AND m.household_of IS NULL ORDER BY m.name, m.id`, [clubId],
+  )).rows);
+  const membersById = async (client, ids) => ids.length ? withExtras(client, (await client.query(
     `SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = ANY($1::uuid[]) ORDER BY m.name, m.id`, [ids],
-  )).rows : [];
+  )).rows) : [];
   const applicationRows = async (client, where, params) => (await client.query(
     `SELECT id, club_id, member_id, data, payments FROM rch_membership_applications WHERE ${where} ORDER BY id`, params,
   )).rows;
@@ -511,12 +522,12 @@ function createWorkflow(pool, ErrorClass) {
     "SELECT id, member_id, data FROM rch_club_payments WHERE club_id = $1 ORDER BY id", [clubId],
   )).rows.map((p) => ({ ...p.data, id: p.id, householdId: p.member_id }));
 
-  const registrationOf = (r) => ({ ...r.data, id: r.id, catalogId: r.show_id, showClubId: r.host_club_id, householdId: r.member_id, exhibitorId: r.member_id });
+  const registrationOf = (r) => ({ ...r.data, id: r.id, catalogId: r.show_id, showClubId: r.host_club_id, householdId: r.member_id, exhibitorId: r.data.exhibitorId || r.member_id });
   const registrationRows = async (client, where, params) => (await client.query(
     `SELECT id, show_id, host_club_id, member_id, data FROM rch_show_registrations WHERE ${where} ORDER BY id`, params,
   )).rows.map(registrationOf);
   const saveRegistration = (client, row) => {
-    const { id, catalogId, showClubId, householdId, exhibitorId, ...data } = row;
+    const { id, catalogId, showClubId, householdId, ...data } = row;
     return client.query("UPDATE rch_show_registrations SET data = $2 WHERE id = $1", [id, JSON.stringify(data)]);
   };
   async function entriesDb(client, showId, memberId) {
@@ -619,7 +630,7 @@ function createWorkflow(pool, ErrorClass) {
         data.specialtyClubs = await specialtyClubList(client);
       } else {
         role(account, "member");
-        const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
+        const [member] = await membersById(client, [account.member_id]);
         const breeds = (await client.query(
           "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'breed' AND is_test = $1 ORDER BY name, id", [!!account.is_test],
         )).rows;
@@ -738,7 +749,28 @@ function createWorkflow(pool, ErrorClass) {
         [h.id, person.name, contact.email, contact.phone, contact.address, contact.state, person.division || "Adult", person.dob || null],
       );
     }
+    if (!extension && (application.people || []).length > 1) await syncHousehold(client, h, application.people, person, contact);
     return h;
+  }
+
+  /* Saves everyone else on a family membership as linked member rows, keeping the ones already on file. */
+  async function syncHousehold(client, h, people, main, contact) {
+    const { rows: existing } = await client.query("SELECT id, lower(name) AS name FROM rch_members WHERE household_of = $1", [h.id]);
+    const keep = new Set();
+    for (const p of people) {
+      if (p.name.trim().toLowerCase() === main.name.trim().toLowerCase()) continue;
+      const found = existing.find((r) => r.name === p.name.trim().toLowerCase());
+      const id = found?.id || crypto.randomUUID();
+      keep.add(id);
+      if (found) await client.query("UPDATE rch_members SET division = $2, dob = $3, email = $4, phone = $5, address = $6, state = $7 WHERE id = $1", [id, p.division || "Adult", p.dob || null, contact.email, contact.phone, contact.address, contact.state]);
+      else await client.query("INSERT INTO rch_members (id, name, email, phone, address, state, division, dob, household_of) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [id, p.name.trim(), contact.email, contact.phone, contact.address, contact.state, p.division || "Adult", p.dob || null, h.id]);
+      const match = h.people.find((o) => o.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+      if (match) match.id = id; else h.people.push({ id, name: p.name.trim(), division: p.division || "Adult", dob: p.dob || "" });
+    }
+    for (const r of existing.filter((r) => !keep.has(r.id))) {
+      await client.query("SAVEPOINT drop_person");
+      try { await client.query("DELETE FROM rch_members WHERE id = $1", [r.id]); } catch { await client.query("ROLLBACK TO SAVEPOINT drop_person"); }
+    }
   }
 
   const OPS = {
@@ -762,7 +794,7 @@ function createWorkflow(pool, ErrorClass) {
       if (new Set(numbers).size !== numbers.length) fail("Each ARBA number must be unique.");
       const { rows: used } = await client.query(
         `SELECT e->>'arba' AS arba FROM rch_shows s, jsonb_array_elements(s.shows) e WHERE e->>'arba' = ANY($1)
-         UNION SELECT e->>'arba' FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e WHERE r.status <> 'declined' AND e->>'arba' = ANY($1)`,
+         UNION SELECT e->>'arba' FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e WHERE r.status NOT IN ('declined', 'cancelled') AND e->>'arba' = ANY($1)`,
         [numbers],
       );
       if (used.length) fail(`${used[0].arba} is already published or requested.`);
@@ -790,7 +822,7 @@ function createWorkflow(pool, ErrorClass) {
       if (!B.payOptions({ payLinks: breed.settings?.payLinks }).includes(body.pay)) fail("Choose how you will pay.");
       const { rows: taken } = await client.query(
         `SELECT e->>'arba' AS arba FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e
-         WHERE r.status <> 'declined' AND e->>'arba' = ANY($1)`, [chosen.map((s) => s.arba)],
+         WHERE r.status NOT IN ('declined', 'cancelled') AND e->>'arba' = ANY($1)`, [chosen.map((s) => s.arba)],
       );
       if (taken.length) fail(`${taken[0].arba} is already sanctioned or requested.`);
       const id = await nextId(client, "E");
@@ -891,7 +923,7 @@ function createWorkflow(pool, ErrorClass) {
             shows.some((s) => !show.shows.some((p) => p.arba === s.arba && p.name === s.name && p.type === s.type))) errors.push("The published event changed. Select it again before saving.");
       }
       const { rows: taken } = await client.query(
-        `SELECT DISTINCT e->>'arba' AS arba FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e WHERE r.status <> 'declined' AND e->>'arba' = ANY($1)`,
+        `SELECT DISTINCT e->>'arba' AS arba FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e WHERE r.status NOT IN ('declined', 'cancelled') AND e->>'arba' = ANY($1)`,
         [shows.map((s) => s.arba)],
       );
       const seen = new Set();
@@ -1136,14 +1168,16 @@ function createWorkflow(pool, ErrorClass) {
       if (!UUID.test(clubId || "")) fail("Choose a club.");
       const club = await clubRow(client, clubId);
       if ((key === "breed") !== (club.workspace === "breed")) fail("Choose a club.");
-      if (MULTI_PERSON_PLANS.includes(body.plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
       if (!B.payOptions({ payLinks: club.settings?.payLinks }).includes(body.payment)) fail("Choose one of this club's payment options.");
       const { db } = await clubLegacyData(client, clubId, [account.member_id]);
       await setSeq(client, db);
       const member = db.households.find((h) => h.id === account.member_id);
       const other = body.recipientChoice === "other";
-      if (!other && (!Array.isArray(body.people) || body.people.length !== 1 || String(body.people[0]?.name || "").trim().toLowerCase() !== member.name.toLowerCase())) {
-        fail("Enter your name exactly as it appears on your account.");
+      if (!other) {
+        const people = Array.isArray(body.people) ? body.people : [];
+        const mine = people.findIndex((p) => String(p?.name || "").trim().toLowerCase() === member.name.toLowerCase());
+        if (mine < 0) fail("Enter your name exactly as it appears on your account.");
+        body = { ...body, people: [people[mine], ...people.filter((p, i) => i !== mine)] };
       }
       let row;
       try {
@@ -1190,8 +1224,9 @@ function createWorkflow(pool, ErrorClass) {
       }
       await saveApplication(client, db, a.id);
       const { rows: [applicant] } = await client.query("SELECT member_id FROM rch_membership_applications WHERE id = $1", [a.id]);
-      await queueMail(client, applicant?.member_id, "membership-decision", `Your ${db.showClubs[0]?.name && key !== "breed" ? db.showClubs[0].name : db.club.name} membership application`, [
-        `Your membership application for ${key === "breed" ? db.club.name : db.showClubs[0]?.name} was ${String(a.status).toLowerCase()}.`, ...(a.status === "Approved" && a.expires ? [`Your membership is good through ${a.expires}.`] : []),
+      const clubName = key === "breed" ? db.club.name : db.showClubs?.[0]?.name;
+      await queueMail(client, applicant?.member_id, "membership-decision", `Your ${clubName} membership application`, [
+        `Your membership application for ${clubName} was ${String(a.status).toLowerCase()}.`, ...(a.status === "Approved" && a.expires ? [`Your membership is good through ${a.expires}.`] : []),
       ]);
       return { status: a.status };
     },
@@ -1204,7 +1239,6 @@ function createWorkflow(pool, ErrorClass) {
       if (!h) fail("Member not found.");
       const years = Number(body.years), plan = body.plan, region = body.region, today = B.today();
       if (!plan) fail("Choose a published plan before recording a renewal.");
-      if (MULTI_PERSON_PLANS.includes(plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
       if (!["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"].includes(body.method)) fail("Choose how the payment was received.");
       let amount, expires;
       try {
@@ -1234,9 +1268,9 @@ function createWorkflow(pool, ErrorClass) {
       const { db, members } = await clubLegacyData(client, account.club_id);
       await setSeq(client, db);
       const people = (Array.isArray(body.people) ? body.people : []).filter((p) => String(p?.[0] || "").trim());
-      if (people.length !== 1) fail("Each membership covers one person right now. Enter one person's name.");
-      if (MULTI_PERSON_PLANS.includes(body.plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
+      if (!people.length) fail("Enter at least one person's name.");
       const [name, division, dob] = [String(people[0][0]).trim(), people[0][1], people[0][2] || ""];
+      const everyone = people.map((p) => ({ name: String(p[0]).trim(), division: p[1], dob: p[2] || "" }));
       const years = Number(body.years), today = B.today();
       if (!["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order", "Not paid yet"].includes(body.method)) fail("Choose how the payment was received.");
       let email, phone, amount;
@@ -1244,15 +1278,16 @@ function createWorkflow(pool, ErrorClass) {
         B.personName(name);
         email = B.contactEmail(body.email);
         phone = B.contactPhone(body.phone, true);
-        const peopleError = B.membershipPeopleError(body.plan, [{ name, division }]);
+        for (const p of everyone) B.personName(p.name);
+        const peopleError = B.membershipPeopleError(body.plan, everyone);
         if (peopleError) throw new Error(peopleError);
-        const ageError = B.ageEligibilityError([{ name, division, dob }], today);
+        const ageError = B.ageEligibilityError(everyone, today);
         if (ageError) throw new Error(ageError);
         amount = B.membershipFee(db.club, body.plan, years, "new", body.region);
       } catch (error) { fail(error.message); }
       const address = typeof body.address === "string" ? body.address.trim().slice(0, 500) : "";
       const state = typeof body.state === "string" ? body.state.trim().slice(0, 100) : "";
-      const { rows: [existing] } = await client.query("SELECT id FROM rch_members WHERE lower(email) = lower($1) ORDER BY account_id IS NULL LIMIT 1", [email]);
+      const { rows: [existing] } = await client.query("SELECT id FROM rch_members WHERE lower(email) = lower($1) AND household_of IS NULL ORDER BY account_id IS NULL LIMIT 1", [email]);
       if (existing && members.some((m) => m.id === existing.id)) fail("This person is already a member of this club.");
       const id = existing?.id || crypto.randomUUID();
       if (!existing) {
@@ -1261,6 +1296,7 @@ function createWorkflow(pool, ErrorClass) {
           [id, name, email, phone, address, state, division, dob || null],
         );
       }
+      if (everyone.length > 1) await syncHousehold(client, { id, people: [{ id, name, division, dob }] }, everyone, { name }, { email, phone, address, state });
       const expires = `${db.club.pointsYear + years}-06-30`;
       await upsertMembership(client, account.club_id, id, { plan: body.plan, region: body.region, joined: today, expires, active: true });
       if (body.method !== "Not paid yet" && amount > 0) {
@@ -1295,9 +1331,9 @@ function createWorkflow(pool, ErrorClass) {
       await setSeq(client, db);
       let row;
       try {
-        row = B.submitRegistration(db, body.catalogId, { ...body, householdId: account.member_id, exhibitorId: account.member_id }, B.today());
+        row = B.submitRegistration(db, body.catalogId, { ...body, householdId: account.member_id, exhibitorId: body.exhibitorId }, B.today());
       } catch (error) { fail(error.message); }
-      const { id, catalogId, showClubId, householdId, exhibitorId, ...data } = row;
+      const { id, catalogId, showClubId, householdId, ...data } = row;
       await client.query(
         "INSERT INTO rch_show_registrations (id, show_id, host_club_id, member_id, data) VALUES ($1, $2, $3, $4, $5)",
         [id, catalogId, showClubId, account.member_id, JSON.stringify(data)],
@@ -1312,7 +1348,7 @@ function createWorkflow(pool, ErrorClass) {
       if (!reg) fail("Select a current registration for your household.");
       const { db } = await entriesDb(client, reg.show_id, account.member_id);
       let row;
-      try { row = B.updateRegistration(db, account.member_id, body.id, { ...body, exhibitorId: account.member_id }, B.today()); } catch (error) { fail(error.message); }
+      try { row = B.updateRegistration(db, account.member_id, body.id, { ...body, exhibitorId: body.exhibitorId }, B.today()); } catch (error) { fail(error.message); }
       await saveRegistration(client, row);
       await rememberRabbits(client, account.member_id, row.rabbits);
       const show = db.showCatalog[0];
