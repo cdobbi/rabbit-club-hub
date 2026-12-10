@@ -102,6 +102,9 @@ async function createLocalServer(options = {}) {
           if (url.pathname === "/api/accounts/list" && req.method === "GET") {
             return reply(200, { accounts: await accounts.listAccounts(sessionToken) });
           }
+          if (url.pathname === "/api/accounts/national-clubs" && req.method === "GET") {
+            return reply(200, { clubs: await accounts.listNationalClubs() });
+          }
           if (url.pathname === "/api/accounts/shared-records" && req.method === "GET") {
             return reply(200, await accounts.sharedRecords(sessionToken));
           }

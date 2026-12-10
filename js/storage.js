@@ -3,6 +3,11 @@
 (function () {
   const browserSave = App.save, start = App.start;
   let revision, token, pending = null, active = null, blocked = false;
+  const claimCode = new URLSearchParams(location.search).get("claim");
+  if (/^[0-9a-f]{32}$/.test(claimCode || "")) {
+    sessionStorage.setItem("rch-claim", claimCode);
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   const status = (message, error = false) => {
     const el = App.$("#storage-state");
     el.textContent = message;
@@ -72,6 +77,14 @@
   };
   App.loadRecords = async () => {
     const account = App.auth.session;
+    const claim = account.workspace === "breed" ? sessionStorage.getItem("rch-claim") : null;
+    if (claim) {
+      sessionStorage.removeItem("rch-claim");
+      try {
+        await App.accountRequest("action/claimUnlistedResults", { code: claim });
+        App.toast("Show results added to your club.");
+      } catch (error) { App.toast(error.message); }
+    }
     const data = await App.accountRequest("records");
     const db = BCH.ensureWorkspaces(Object.assign(BCH.buildSeed(), data));
     if (account.workspace === "member") {

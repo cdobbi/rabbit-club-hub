@@ -18,6 +18,7 @@
   const posted = (r) => db().pointEntries
     .filter((p) => p.personId === r.memberId && p.sanctionNumber === sanctionOf(r) && p.ear.toUpperCase() === r.ear.toUpperCase() && p.status === "Reviewed")
     .map((p) => `${esc(p.category)} ${p.points}`).join("<br>") || "Not posted yet";
+  const mark = (logo) => logo ? `<img class="club-mark" src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
   const resultCells = (r) => `<td>${esc(r.show)}<br><small>${esc(r.division)}</small></td><td class="mono">${esc(sanctionOf(r))}</td><td>${esc(r.variety)}</td><td class="mono">${esc(r.ear)}</td><td>${esc(r.award)}</td><td>${r.rabbitCount} / ${r.exhibitorCount}</td><td>${posted(r)}</td>`;
 
   replace("sendRequest", async () => {
@@ -374,7 +375,6 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
   const selectedUnlisted = () => unlistedClubs().find((c) => "unlisted:" + c.id === App.ui.hostBreedClubId);
   const resultsFor = (id) => (db().showResults || []).filter((r) => r.unlistedId === id);
   App.unlistedSelected = () => live() && (App.ui.hostBreedClubId === "__new" || !!selectedUnlisted());
-  App.unlistedOptions = () => (live() ? `${unlistedClubs().map((c) => `<option value="unlisted:${esc(c.id)}" ${selectedUnlisted()?.id === c.id ? "selected" : ""}>${esc(c.name)}${c.linkedClubId ? "" : " (not on Club Hub yet)"}</option>`).join("")}<option value="__new" ${App.ui.hostBreedClubId === "__new" ? "selected" : ""}>Add a breed club that isn't listed…</option>` : "");
   App.unlistedPanel = () => {
     if (!live()) return "";
     if (App.ui.hostBreedClubId === "__new") {
@@ -384,7 +384,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     }
     const club = selectedUnlisted();
     if (!club) return "";
-    return `<div class="card"><h2>${esc(club.name)}</h2><p>Secretary: ${esc(club.secretary)} · <a href="mailto:${esc(club.email)}">${esc(club.email)}</a></p>
+    return `<div class="card"><h2>${mark((db().nationalClubs || []).find((n) => n.id === club.nationalId)?.logo)}${esc(club.name)}</h2>${club.nationalId ? "" : `<p>Secretary: ${esc(club.secretary)} · <a href="mailto:${esc(club.email)}">${esc(club.email)}</a></p>`}${nationalDetails(club)}
 <div class="quick-actions"><a class="btn sm" data-go="unlistedoutcomes/${esc(club.id)}">Enter show outcomes</a><button type="button" class="btn sm ghost" data-act="emailUnlistedReport" data-id="${esc(club.id)}">Email report</button></div></div>
 ${sheet(["Date", "Show / division", "Exhibitor", "Variety", "Ear #", "Award", "Rabbits / exhibitors"],
       resultsFor(club.id).map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.show)}<br><small>${esc(r.division)}</small></td><td>${esc(r.member)}</td><td>${esc(r.variety)}</td><td class="mono">${esc(r.ear)}</td><td>${esc(r.award)}</td><td>${r.rabbitCount} / ${r.exhibitorCount}</td></tr>`).join(""), "No outcomes entered for this breed club yet.")}`;
@@ -452,7 +452,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     const rows = resultsFor(el.dataset.id).slice().sort((a, b) => a.date.localeCompare(b.date) || a.show.localeCompare(b.show));
     if (!club || !rows.length) return App.toast("Enter show outcomes first.");
     const host = db().showClubs[0];
-    const closing = `\nThank you,\n${host.secretary || host.name}, ${host.name}`;
+    const closing = `\nTo see these results on Club Hub, sign up or sign in with this link:\n${location.origin}/?claim=${club.claimCode}#signin/breed\n\nThank you,\n${host.secretary || host.name}, ${host.name}`;
     let body = `Hello ${club.secretary},\n\nShow results from ${host.name}:\n`, used = 0;
     for (const r of rows) {
       const line = `\n${App.fmt(r.date)} · ${r.show} (${r.arba}) · ${r.member} · ${r.variety} · Ear ${r.ear} · ${r.award} · ${r.rabbitCount} rabbits / ${r.exhibitorCount} exhibitors`;
@@ -465,13 +465,107 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     catch (error) { App.toast(error.message); }
   };
 
+  /* ---------- National breed clubs: host picker (modal) and sign-up chooser (page) ---------- */
+  const initials = (name) => {
+    const words = name.split(/[\s,]+/).filter((w) => w && !/^(the|of|and|american|national|rabbit|rabbits|club|breeders|breeder|association|assoc\.?|society|specialty|federation|international|america|inc\.?|cobreeders|nsc)$/i.test(w));
+    return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || name).slice(0, 2)).toUpperCase();
+  };
+  const cardHtml = (act, id, name, logo, note) => `<button type="button" class="club-card" data-act="${act}" data-id="${esc(id)}" data-name="${esc(name.toLowerCase())}"><span class="club-logo">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(initials(name))}" onerror="this.outerHTML='&lt;b&gt;'+this.dataset.i+'&lt;/b&gt;'">` : `<b>${esc(initials(name))}</b>`}</span><span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>`;
+  const searchBox = `<input type="search" class="club-search" placeholder="Search clubs" aria-label="Search breed clubs" oninput="App.filterClubCards(this)">`;
+  App.filterClubCards = (input) => {
+    const q = input.value.trim().toLowerCase();
+    input.closest("[data-club-list]").querySelectorAll(".club-card").forEach((card) => { card.hidden = !!q && !card.dataset.name.includes(q); });
+  };
+  const contactLine = (c) => !c ? "Not listed" : c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">Online form</a>` : [c.name && esc(c.name), c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`, c.phone && esc(c.phone)].filter(Boolean).join(" · ") || "Not listed";
+  const nationalDetails = (club) => {
+    const n = club.nationalId && (db().nationalClubs || []).find((x) => x.id === club.nationalId);
+    if (!n) return "";
+    const fees = n.openFee != null && n.youthFee != null ? `Open $${n.openFee} · Youth $${n.youthFee}` : n.sanctionFees || "Not listed";
+    return `<p>Sanction fees: ${esc(fees)}<br>Send sanction requests to: ${contactLine(n.requestsTo)}<br>Send show reports to: ${contactLine(n.reportsTo)}${n.website ? `<br><a href="${esc(n.website)}" target="_blank" rel="noopener noreferrer">${esc(n.website)}</a>` : ""}</p>${n.membership ? `<details><summary>Membership fees</summary><p>${esc(n.membership)}</p></details>` : ""}`;
+  };
+  const hostCards = () => {
+    const national = db().nationalClubs || [];
+    const claimed = new Set(national.map((n) => n.claimedClubId).filter(Boolean));
+    return [
+      ...national.map((n) => cardHtml("pickNationalClub", n.id, n.name, n.logo, n.claimedClubId ? "On Club Hub" : "")),
+      ...B.reportBreedClubs(db()).filter((b) => b.name && !claimed.has(b.id)).map((b) => cardHtml("pickHubClub", b.id, b.name, null, "On Club Hub")),
+      ...unlistedClubs().filter((u) => !u.nationalId).map((u) => cardHtml("pickTypedClub", u.id, u.name, null, u.linkedClubId ? "On Club Hub" : "")),
+    ].join("");
+  };
+  App.breedClubToolbar = (breed) => live() ? `<div class="toolbar"><label>Breed club</label><strong>${esc(breed?.name || selectedUnlisted()?.name || (App.ui.hostBreedClubId === "__new" ? "New breed club" : "None chosen"))}</strong><button type="button" class="btn sm" data-act="openClubPicker">Find a breed club</button></div>` : "";
+  const pickerDialog = () => {
+    let dialog = App.$("#club-picker-dialog");
+    if (!dialog) {
+      dialog = document.createElement("dialog");
+      dialog.id = "club-picker-dialog";
+      dialog.setAttribute("aria-label", "Find a breed club");
+      document.body.append(dialog);
+    }
+    return dialog;
+  };
+  App.actions.openClubPicker = () => {
+    const dialog = pickerDialog();
+    dialog.innerHTML = `<div data-club-list><div class="toolbar"><h2 style="margin:0;flex:1">Find a breed club</h2><button type="button" class="btn sm ghost" data-act="closeClubPicker">Close</button></div>
+<div class="toolbar">${searchBox}<button type="button" class="btn sm" data-act="enterClubManually">Enter a club that isn't listed</button></div><div class="club-cards">${hostCards()}</div></div>`;
+    dialog.showModal();
+    dialog.querySelector("input").focus();
+  };
+  App.actions.closeClubPicker = () => App.$("#club-picker-dialog")?.close();
+  const chooseHostClub = (id) => { App.actions.closeClubPicker(); App.ui.hostBreedClubId = id; App.render(); };
+  App.actions.pickNationalClub = async (el) => {
+    const club = (db().nationalClubs || []).find((n) => n.id === el.dataset.id);
+    if (!club) return;
+    if (club.claimedClubId && B.reportBreedClubs(db()).some((b) => b.id === club.claimedClubId)) return chooseHostClub(club.claimedClubId);
+    const result = await App.workflow("chooseNationalClub", { nationalId: club.id });
+    if (result) chooseHostClub("unlisted:" + result.id);
+  };
+  App.actions.pickHubClub = (el) => chooseHostClub(el.dataset.id);
+  App.actions.pickTypedClub = (el) => chooseHostClub("unlisted:" + el.dataset.id);
+  App.actions.enterClubManually = () => chooseHostClub("__new");
+
+  const loadNationalClubs = async () => {
+    if (App.ui.nationalClubs || App.ui.nationalLoading) return;
+    App.ui.nationalLoading = true;
+    try { App.ui.nationalClubs = (await App.accountRequest("national-clubs")).clubs; }
+    catch (error) { App.toast(error.message); }
+    App.ui.nationalLoading = false;
+    if (App.ui.nationalClubs) App.render();
+  };
+  App.breedSignupField = () => {
+    const chosen = App.ui.signupClub;
+    if (chosen?.nationalId) return `<label>Breed club</label><div class="club-cards" style="grid-template-columns:124px">${cardHtml("chooseSignupClub", chosen.nationalId, chosen.name, chosen.logo, "")}</div>`;
+    if (chosen) return `<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required value="${esc(chosen.name || "")}"><p style="font-size:13px"><a data-act="chooseSignupClub">Choose from the list</a></p>`;
+    return `<label>Breed club</label><p><button type="button" class="btn sm" data-act="chooseSignupClub">Choose your breed club</button></p>`;
+  };
+  App.actions.chooseSignupClub = () => {
+    const email = App.$("#account-email")?.value;
+    App.ui.signupDraft = { email: email || App.ui.signupDraft?.email || "" };
+    App.go("chooseclub");
+  };
+  V.chooseclub = () => {
+    loadNationalClubs();
+    const clubs = (App.ui.nationalClubs || []).filter((n) => !n.taken);
+    return { workspace: "breed", signin: true, title: "Choose your breed club", html: `<div class="club-chooser" data-club-list><h1>Choose your breed club</h1>
+<div class="toolbar">${searchBox}<button type="button" class="btn sm" data-act="signupClubNotListed">My club isn't listed</button></div>
+${App.ui.nationalClubs ? `<div class="club-cards">${clubs.map((n) => cardHtml("pickSignupClub", n.id, n.name, n.logo, "")).join("")}</div>` : '<p class="sub">Loading…</p>'}
+<p><a href="#createaccount/breed" data-go="createaccount/breed">Back</a></p></div>` };
+  };
+  App.actions.pickSignupClub = (el) => {
+    const club = (App.ui.nationalClubs || []).find((n) => n.id === el.dataset.id);
+    if (!club) return;
+    App.ui.signupClub = { nationalId: club.id, name: club.name, logo: club.logo };
+    App.go("createaccount/breed");
+  };
+  App.actions.signupClubNotListed = () => { App.ui.signupClub = { name: "" }; App.go("createaccount/breed"); };
+
   /* ---------- Breed club: received show reports ---------- */
   V.showreports = () => {
     App.ui.pointPrefill = null;
     const results = db().showResults || [];
-    const groups = [...new Set(results.map((r) => r.requestId))].map((id) => results.filter((r) => r.requestId === id));
+    const keyOf = (r) => r.requestId || `${r.hostClubId}|${r.date}`;
+    const groups = [...new Set(results.map(keyOf))].map((key) => results.filter((r) => keyOf(r) === key));
     return { admin: true, area: "showreports", title: "Show reports", html: `<h1>Show reports</h1><p class="sub">Outcomes entered by host clubs.</p>
-${groups.map((rows) => `<div class="card"><h2>${esc(rows[0].hostClub)} · ${App.fmt(rows[0].date)}</h2><p class="sub">${esc(rows[0].city)}, ${esc(rows[0].state)} · received ${App.fmt(rows[0].enteredOn)}</p>
+${groups.map((rows) => `<div class="card"><h2>${mark(rows[0].breedLogo)}${esc(rows[0].hostClub)} · ${App.fmt(rows[0].date)}</h2><p class="sub">${esc(rows[0].city)}, ${esc(rows[0].state)} · received ${App.fmt(rows[0].enteredOn)}</p>
 ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points", ""], rows.map((r) => `<tr><td>${esc(r.member)}</td>${resultCells(r)}<td><a data-act="pointsFromResult" data-id="${esc(r.id)}">Enter points</a></td></tr>`).join(""), "")}</div>`).join("") || '<div class="card"><p class="sub" style="margin:0">No show reports received yet.</p></div>'}` };
   };
   App.actions.pointsFromResult = (el) => {
@@ -489,7 +583,7 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
     const results = db().showResults || [];
     return { admin: false, area: "myresults", title: "Show reports", html: `<h1>My show reports</h1>${App.memberNav("myresults")}
 ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points"],
-      results.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.hostClub)}<br><small>${esc(r.breedClub)}</small></td>${resultCells(r)}</tr>`).join(""), "No show reports yet.")}
+      results.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.hostClub)}<br><small>${mark(r.breedLogo)}${esc(r.breedClub)}</small></td>${resultCells(r)}</tr>`).join(""), "No show reports yet.")}
 <p>${link("points", "View my points and Sweepstakes totals")}</p>` };
   };
 })();

@@ -126,23 +126,83 @@ async function migrateWorkflow(client) {
       linked_club_id uuid REFERENCES rch_clubs(id),
       created_on date NOT NULL
     );
-    CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_host_email_idx ON rch_unlisted_breed_clubs(host_club_id, lower(email));
     ALTER TABLE rch_show_results ALTER COLUMN request_id DROP NOT NULL;
     ALTER TABLE rch_show_results ALTER COLUMN breed_club_id DROP NOT NULL;
     ALTER TABLE rch_show_results ADD COLUMN IF NOT EXISTS show_id uuid REFERENCES rch_shows(id);
     ALTER TABLE rch_show_results ADD COLUMN IF NOT EXISTS unlisted_id uuid REFERENCES rch_unlisted_breed_clubs(id);
     CREATE INDEX IF NOT EXISTS rch_show_results_unlisted_idx ON rch_show_results(unlisted_id);
+    ALTER TABLE rch_unlisted_breed_clubs ADD COLUMN IF NOT EXISTS claim_code text;
+  `);
+  const { rows: unclaimed } = await client.query("SELECT id FROM rch_unlisted_breed_clubs WHERE claim_code IS NULL");
+  for (const row of unclaimed) {
+    await client.query("UPDATE rch_unlisted_breed_clubs SET claim_code = $1 WHERE id = $2", [crypto.randomBytes(16).toString("hex"), row.id]);
+  }
+  await client.query("CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_claim_idx ON rch_unlisted_breed_clubs(claim_code)");
+  await client.query(`
+  CREATE TABLE IF NOT EXISTS rch_national_clubs (
+    id uuid PRIMARY KEY,
+    name text NOT NULL UNIQUE,
+    secretary text,
+    email text,
+    phone text,
+    membership text,
+    sanction_fees text,
+    open_fee numeric,
+    youth_fee numeric,
+    requests_to jsonb,
+    reports_to jsonb,
+    website text,
+    logo_url text
+  );
+  ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS national_club_id uuid REFERENCES rch_national_clubs(id);
+  CREATE UNIQUE INDEX IF NOT EXISTS rch_accounts_national_idx ON rch_accounts(national_club_id) WHERE national_club_id IS NOT NULL AND status = 'approved';
+  ALTER TABLE rch_unlisted_breed_clubs ADD COLUMN IF NOT EXISTS national_id uuid REFERENCES rch_national_clubs(id);
+  DROP INDEX IF EXISTS rch_unlisted_host_email_idx;
+  CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_typed_email_idx ON rch_unlisted_breed_clubs(host_club_id, lower(email)) WHERE national_id IS NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_national_idx ON rch_unlisted_breed_clubs(host_club_id, national_id) WHERE national_id IS NOT NULL;
   `);
 }
 
-// A breed club that was added by a host before it joined: its saved results link to it when an account with the same email signs up.
-async function linkUnlistedBreedClubs(client, clubId, email) {
+const NATIONAL_SQL = `
+  SELECT n.id, n.name, n.secretary, n.email, n.phone, n.membership, n.sanction_fees, n.open_fee, n.youth_fee, n.requests_to, n.reports_to, n.website, n.logo_url,
+       (SELECT a.club_id FROM rch_accounts a WHERE a.national_club_id = n.id AND a.status = 'approved') AS claimed_club_id
+  FROM rch_national_clubs n`;
+
+// The public list shows only what is needed to pick a club; contacts and fees go to signed-in hosts.
+async function nationalClubs(client, detailed) {
+  const { rows } = await client.query(NATIONAL_SQL + " ORDER BY n.name");
+  return rows.map((n) => ({
+  id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id,
+  ...(detailed ? {
+    secretary: n.secretary, email: n.email, phone: n.phone, membership: n.membership, sanctionFees: n.sanction_fees,
+    openFee: n.open_fee === null ? null : Number(n.open_fee), youthFee: n.youth_fee === null ? null : Number(n.youth_fee),
+    requestsTo: n.requests_to, reportsTo: n.reports_to, website: n.website,
+  } : {}),
+  }));
+}
+
+// An account that took a national club also takes the results hosts saved for it before it joined.
+async function claimNationalClub(client, clubId, nationalId) {
   const { rows } = await client.query(
-    "UPDATE rch_unlisted_breed_clubs SET linked_club_id = $1 WHERE lower(email) = lower($2) AND linked_club_id IS NULL RETURNING id", [clubId, email],
+  "UPDATE rch_unlisted_breed_clubs SET linked_club_id = $1 WHERE national_id = $2 AND linked_club_id IS NULL RETURNING id", [clubId, nationalId],
   );
   if (rows.length) {
-    await client.query("UPDATE rch_show_results SET breed_club_id = $1 WHERE unlisted_id = ANY($2::uuid[]) AND breed_club_id IS NULL", [clubId, rows.map((r) => r.id)]);
+  await client.query("UPDATE rch_show_results SET breed_club_id = $1 WHERE unlisted_id = ANY($2::uuid[]) AND breed_club_id IS NULL", [clubId, rows.map((r) => r.id)]);
   }
+}
+
+async function importNationalClubs(client, list) {
+  for (const c of list) {
+  await client.query(
+    `INSERT INTO rch_national_clubs (id, name, secretary, email, phone, membership, sanction_fees, open_fee, youth_fee, requests_to, reports_to, website, logo_url)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     ON CONFLICT (name) DO UPDATE SET secretary = $3, email = $4, phone = $5, membership = $6, sanction_fees = $7, open_fee = $8, youth_fee = $9,
+       requests_to = $10, reports_to = $11, website = $12, logo_url = $13`,
+    [crypto.randomUUID(), c.name, c.secretary, c.email, c.phone, c.membership, c.sanctionFees, c.openFee, c.youthFee,
+      c.requestsTo ? JSON.stringify(c.requestsTo) : null, c.reportsTo ? JSON.stringify(c.reportsTo) : null, c.website, c.logo],
+  );
+  }
+  return list.length;
 }
 
 const REQUEST_SQL = `
@@ -163,13 +223,14 @@ const REQUEST_SQL = `
 const RESULT_SQL = `
   SELECT x.id, x.request_id, x.host_club_id, x.breed_club_id, x.unlisted_id, x.member_id, x.arba, x.show_name, x.division, x.variety,
          x.ear, x.award, x.rabbit_count, x.exhibitor_count, to_char(x.entered_on, 'YYYY-MM-DD') AS entered_on,
-         m.name AS member_name, h.name AS host_name, COALESCE(b.name, u.name) AS breed_name, b.settings AS breed_settings,
+         m.name AS member_name, h.name AS host_name, COALESCE(b.name, u.name) AS breed_name, b.settings AS breed_settings, n.logo_url AS breed_logo,
          r.sanctions AS request_sanctions, s.city, s.state, to_char(s.show_date, 'YYYY-MM-DD') AS show_date
   FROM rch_show_results x
   JOIN rch_members m ON m.id = x.member_id
   JOIN rch_clubs h ON h.id = x.host_club_id
   LEFT JOIN rch_clubs b ON b.id = x.breed_club_id
   LEFT JOIN rch_unlisted_breed_clubs u ON u.id = x.unlisted_id
+  LEFT JOIN rch_national_clubs n ON n.id = COALESCE(u.national_id, (SELECT a.national_club_id FROM rch_accounts a WHERE a.club_id = x.breed_club_id AND a.status = 'approved' LIMIT 1))
   LEFT JOIN rch_sanction_requests r ON r.id = x.request_id
   JOIN rch_shows s ON s.id = COALESCE(r.show_id, x.show_id)`;
 
@@ -232,7 +293,7 @@ function eventOf(r) {
 function resultOf(x) {
   return {
     id: x.id, requestId: x.request_id, hostClubId: x.host_club_id, hostClub: x.host_name, breedClubId: x.breed_club_id, unlistedId: x.unlisted_id,
-    breedClub: x.breed_name, breedAbbr: x.breed_settings?.abbr || "", memberId: x.member_id, member: x.member_name,
+    breedClub: x.breed_name, breedLogo: x.breed_logo || "", breedAbbr: x.breed_settings?.abbr || "", memberId: x.member_id, member: x.member_name,
     arba: x.arba, show: x.show_name, division: x.division, variety: x.variety, ear: x.ear, award: x.award,
     rabbitCount: x.rabbit_count, exhibitorCount: x.exhibitor_count, enteredOn: x.entered_on, date: x.show_date,
     city: x.city, state: x.state, sanctionNumber: (x.request_sanctions || []).find((s) => s.arba === x.arba)?.number || "",
@@ -402,8 +463,9 @@ function createWorkflow(pool, ErrorClass) {
         for (const m of await membersById(client, [...new Set(data.registrations.map((r) => r.householdId))])) exhibitors.set(m.id, { id: m.id, name: m.name });
         data.exhibitors = [...exhibitors.values()].sort((a, b) => a.name.localeCompare(b.name));
         data.unlistedBreedClubs = (await client.query(
-          "SELECT id, name, secretary, email, linked_club_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
-        )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id }));
+          "SELECT id, name, secretary, email, linked_club_id, claim_code, national_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
+        )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id, claimCode: u.claim_code, nationalId: u.national_id }));
+        data.nationalClubs = await nationalClubs(client, true);
       } else {
         role(account, "member");
         const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
@@ -748,10 +810,37 @@ function createWorkflow(pool, ErrorClass) {
       if (dup) fail(`${dup.name} is already in your list with that email.`);
       const id = crypto.randomUUID();
       await client.query(
-        "INSERT INTO rch_unlisted_breed_clubs (id, host_club_id, name, secretary, email, created_on) VALUES ($1, $2, $3, $4, $5, $6)",
-        [id, account.club_id, name, secretary, email, B.today()],
+        "INSERT INTO rch_unlisted_breed_clubs (id, host_club_id, name, secretary, email, created_on, claim_code) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [id, account.club_id, name, secretary, email, B.today(), crypto.randomBytes(16).toString("hex")],
       );
       return { id };
+    },
+
+    async chooseNationalClub(client, account, body) {
+      role(account, "show");
+      const { rows: [club] } = await client.query(NATIONAL_SQL + " WHERE n.id = $1", [UUID.test(body.nationalId || "") ? body.nationalId : null]);
+      if (!club) fail("Breed club not found.");
+      const { rows: [have] } = await client.query("SELECT id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 AND national_id = $2", [account.club_id, club.id]);
+      if (have) return { id: have.id };
+      const email = club.reports_to?.email || club.email;
+      if (!email) fail("This breed club has no email on file.");
+      const id = crypto.randomUUID();
+      await client.query(
+        `INSERT INTO rch_unlisted_breed_clubs (id, host_club_id, name, secretary, email, created_on, claim_code, national_id, linked_club_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [id, account.club_id, club.name, club.reports_to?.name || club.secretary || club.name, email, B.today(), crypto.randomBytes(16).toString("hex"), club.id, club.claimed_club_id],
+      );
+      return { id };
+    },
+
+    async claimUnlistedResults(client, account, body) {
+      role(account, "breed");
+      const code = typeof body.code === "string" && /^[0-9a-f]{32}$/.test(body.code) ? body.code : null;
+      const { rows: [club] } = code ? await client.query("SELECT id, linked_club_id FROM rch_unlisted_breed_clubs WHERE claim_code = $1", [code]) : { rows: [] };
+      if (!club || (club.linked_club_id && club.linked_club_id !== account.club_id)) fail("This link is not valid or has already been used.");
+      await client.query("UPDATE rch_unlisted_breed_clubs SET linked_club_id = $1 WHERE id = $2", [account.club_id, club.id]);
+      await client.query("UPDATE rch_show_results SET breed_club_id = $1 WHERE unlisted_id = $2", [account.club_id, club.id]);
+      return { linked: true };
     },
 
     async enterUnlistedOutcomes(client, account, body) {
@@ -1114,4 +1203,4 @@ function createWorkflow(pool, ErrorClass) {
   return { records, operate, readReportFile };
 }
 
-module.exports = { migrateWorkflow, createWorkflow, linkUnlistedBreedClubs };
+module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs };

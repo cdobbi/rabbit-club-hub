@@ -318,7 +318,7 @@ ${navigation(nav, on)}
     const workspaceSignedIn = App.auth?.enabled
       ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
       : App.demoSessions[workspace];
-    if (!["signin", "createaccount"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
+    if (!["signin", "createaccount", "chooseclub"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;

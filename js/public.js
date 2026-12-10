@@ -318,7 +318,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     return { workspace, signin: true, title: "Sign in", html: `<form id="demo-signin" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.demoSignIn()">
 <h1>Sign in</h1><p class="sub">${names[workspace]}</p>
 ${workspace === "show" && !App.auth?.enabled ? `<p>Host club accounts</p><ul>${hostDemoAccounts().map((account) => `<li>${esc(account.club)}: ${esc(account.email)}</li>`).join("")}</ul>` : ""}
-<label for="signin-email">Email</label><div class="signin-field"><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "")}"><button type="button" class="visibility-toggle" data-act="toggleSigninVisibility" data-field="email" aria-label="Hide email" aria-pressed="false" title="Hide email"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<label for="signin-email">Email</label><input id="signin-email" type="email" autocomplete="username" required value="${esc(email || "")}">
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Continue</button>
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
@@ -329,8 +329,8 @@ ${passwordField("signin-password", "Password", "current-password")}
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     return { workspace, signin: true, title: "Create an account", html: `<form id="create-account" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create an account</h1><p class="sub">${names[workspace]}</p>
-${workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : '<label for="account-member-name">Your name</label><input id="account-member-name" maxlength="200" required>'}
-<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
+${workspace === "breed" && App.breedSignupField ? App.breedSignupField() : workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : '<label for="account-member-name">Your name</label><input id="account-member-name" maxlength="200" required>'}
+<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required value="${esc(App.ui.signupDraft?.email || "")}">
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <button class="btn block" type="submit">Create account</button>
@@ -362,6 +362,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     if (!App.auth?.enabled) return App.toast("Account creation is unavailable.");
     const form = App.$("#create-account");
     if (!form.reportValidity()) return;
+    if (form.dataset.workspace === "breed" && !App.ui.signupClub) return App.toast("Choose your breed club.");
     if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
@@ -371,9 +372,11 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         password: App.$("#account-password").value,
         confirmPassword: App.$("#account-confirm-password").value,
         workspace: form.dataset.workspace,
-        ...(form.dataset.workspace === "show" || form.dataset.workspace === "breed" ? { clubName: App.$("#account-club-name").value } : {}),
+        ...(form.dataset.workspace === "show" || (form.dataset.workspace === "breed" && !App.ui.signupClub.nationalId) ? { clubName: App.$("#account-club-name").value } : {}),
+        ...(form.dataset.workspace === "breed" && App.ui.signupClub.nationalId ? { nationalClubId: App.ui.signupClub.nationalId } : {}),
         ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
       });
+      App.ui.signupClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (signedIn) {
         App.auth.session = account.is_admin ? account : (await App.accountRequest("session")).account;
@@ -532,16 +535,6 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
     } finally {
       button.disabled = false;
     }
-  };
-  App.actions.toggleSigninVisibility = (button) => {
-    const field = button.dataset.field;
-    if (!["email", "password"].includes(field)) return;
-    const input = App.$("#signin-" + field);
-    const visible = input.type === "password";
-    input.type = visible ? (field === "email" ? "email" : "text") : "password";
-    button.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${field}`);
-    button.setAttribute("title", `${visible ? "Hide" : "Show"} ${field}`);
-    button.setAttribute("aria-pressed", String(field === "password" ? visible : !visible));
   };
   App.actions.togglePasswordVisibility = (button) => {
     const input = document.getElementById(button.dataset.target);

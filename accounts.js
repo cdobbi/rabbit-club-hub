@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
 const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
-const { migrateWorkflow, createWorkflow, linkUnlistedBreedClubs } = require("./workflow.js");
+const { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs } = require("./workflow.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -111,7 +111,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName }) {
+  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId }) {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
@@ -121,7 +121,10 @@ function createAccounts(databaseUrl) {
       }
       memberName = memberName.trim();
     }
-    if (workspace !== "member") {
+    if (nationalClubId !== undefined && (workspace !== "breed" || typeof nationalClubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(nationalClubId))) {
+      throw new AccountError("Choose a breed club from the list.");
+    }
+    if (workspace !== "member" && !nationalClubId) {
       if (typeof clubName !== "string" || !clubName.trim() || clubName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(clubName)) {
         throw new AccountError("Enter a club name of at most 200 characters.");
       }
@@ -131,17 +134,27 @@ function createAccounts(databaseUrl) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      let national = null, matches = false;
+      if (nationalClubId) {
+        ({ rows: [national] } = await client.query("SELECT id, name, email, requests_to, reports_to FROM rch_national_clubs WHERE id = $1 FOR UPDATE", [nationalClubId]));
+        if (!national) throw new AccountError("Choose a breed club from the list.");
+        const { rows: taken } = await client.query("SELECT 1 FROM rch_accounts WHERE national_club_id = $1 AND status = 'approved'", [national.id]);
+        if (taken.length) throw new AccountError("That breed club already has an account.");
+        const listed = [national.email, national.requests_to?.email, national.reports_to?.email].filter(Boolean).map((e) => e.toLowerCase());
+        matches = listed.includes(email);
+        clubName = national.name;
+      }
       const clubId = workspace === "member" ? null : crypto.randomUUID();
       if (clubId) {
         await client.query("INSERT INTO rch_clubs (id, name, workspace) VALUES ($1, $2, $3)", [clubId, clubName, workspace]);
       }
       const { rows } = await client.query(
-        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, email, workspace, status, is_admin`,
-        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" || !REQUIRE_APPROVAL ? "approved" : "pending", clubId],
+        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id, national_club_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, email, workspace, status, is_admin`,
+        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" || (national ? matches : !REQUIRE_APPROVAL) ? "approved" : "pending", clubId, national?.id || null],
       );
       const account = rows[0];
-      if (workspace === "breed") await linkUnlistedBreedClubs(client, clubId, email);
+      if (national && account.status === "approved") await claimNationalClub(client, clubId, national.id);
       if (workspace === "member") {
         await client.query("INSERT INTO rch_members (id, name, email, account_id) VALUES ($1, $2, $3, $4)", [crypto.randomUUID(), memberName, email, account.id]);
       }
@@ -150,7 +163,7 @@ function createAccounts(databaseUrl) {
       return { account, token };
     } catch (error) {
       await client.query("ROLLBACK");
-      if (error.code === "23505") throw new AccountError("An account already exists for this email and workspace.");
+      if (error.code === "23505") throw new AccountError(error.constraint === "rch_accounts_national_idx" ? "That breed club already has an account." : "An account already exists for this email and workspace.");
       throw error;
     } finally {
       client.release();
@@ -305,11 +318,14 @@ function createAccounts(databaseUrl) {
         [accountId],
       );
       if (!updated.rows.length) throw new AccountError("The account is not awaiting approval.");
+      const { rows: [held] } = await client.query("SELECT club_id, national_club_id FROM rch_accounts WHERE id = $1", [accountId]);
+      if (held.national_club_id) await claimNationalClub(client, held.club_id, held.national_club_id);
       await client.query("INSERT INTO rch_approval_log (account_id, approved_by) VALUES ($1, $2)", [accountId, rows[0].id]);
       await client.query("COMMIT");
       return updated.rows[0];
     } catch (error) {
       await client.query("ROLLBACK");
+      if (error.code === "23505" && error.constraint === "rch_accounts_national_idx") throw new AccountError("That breed club already has an approved account.");
       throw error;
     } finally {
       client.release();
@@ -340,7 +356,27 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  async function listNationalClubs() {
+    const client = await pool.connect();
+    try { return await nationalClubs(client, false); } finally { client.release(); }
+  }
+
+  async function importNational(list) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const count = await importNationalClubs(client, list);
+      await client.query("COMMIT");
+      return count;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return { migrate, listNationalClubs, importNational, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };
@@ -357,6 +393,8 @@ if (require.main === module) {
     const command = process.argv[2];
     const operation = command === "--first-admin"
       ? accounts.setFirstAdministrator(process.argv[3], process.argv[4]).then(() => console.log("Administrator account is ready."))
+      : command === "--import-national-clubs"
+      ? accounts.migrate().then(() => accounts.importNational(JSON.parse(require("node:fs").readFileSync(process.argv[3] || "private-data/national-clubs.json", "utf8")))).then((count) => console.log(`${count} national clubs are ready.`))
       : command === undefined
         ? accounts.migrate().then(() => console.log("Account tables are ready."))
         : Promise.reject(new Error("Unknown account command."));
