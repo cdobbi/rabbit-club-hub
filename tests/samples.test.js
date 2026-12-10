@@ -12,7 +12,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {}, querySelectorAll: () => [], insertAdjacentHTML() {} });
     return elements.get(selector);
   };
-  const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);
+  const saved = new Map([["bch-empty-v1", JSON.stringify({ working: "untouched" })]]);
   const sessionSaved = new Map();
   const listeners = {};
   let fetches = 0;
@@ -20,7 +20,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     BCH: Object.assign({}, B, samples),
     URLSearchParams,
     location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
-    localStorage: { getItem: (key) => isolated && key === "bch-demo-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    localStorage: { getItem: (key) => isolated && key === "bch-empty-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     sessionStorage: { getItem: (key) => sessionSaved.get(key), setItem: (key, value) => sessionSaved.set(key, value) },
     document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
@@ -51,12 +51,12 @@ test("recent pages menu tracks five other pages in tab session storage", () => {
   assert.match(menu, /Page 2 · BreedClubHub/);
   assert.doesNotMatch(menu, /Page 7 ·|Page 1 ·/);
   assert.equal((menu.match(/data-go=/g) || []).length, 5);
-  const stored = JSON.parse(sessionSaved.get("bch-sample-v2-recent-pages"));
+  const stored = JSON.parse(sessionSaved.get("bch-sample-empty-v1-recent-pages"));
   assert.equal(stored.length, 6);
   assert.equal(stored[0].route, "recent7");
   context.location.hash = "#recent4";
   App.render();
-  assert.equal(JSON.parse(sessionSaved.get("bch-sample-v2-recent-pages"))[0].route, "recent4");
+  assert.equal(JSON.parse(sessionSaved.get("bch-sample-empty-v1-recent-pages"))[0].route, "recent4");
   assert.doesNotMatch(element("#recent-pages").innerHTML, /Page 4 ·/);
 });
 
@@ -252,12 +252,12 @@ test("sample judge migration does not add fictional assignments to existing judg
 
 test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
   const { context, saved, fetches, element } = browser();
-  const before = saved.get("bch-demo-v1");
+  const before = saved.get("bch-empty-v1");
   await context.App.start();
   context.App.db.households[0].notes = "Sample edit";
   context.App.save();
-  assert.equal(saved.get("bch-demo-v1"), before);
-  assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Sample edit");
+  assert.equal(saved.get("bch-empty-v1"), before);
+  assert.equal(JSON.parse(saved.get("bch-sample-empty-v1")).households[0].notes, "Sample edit");
   assert.equal(fetches(), 0);
   assert.equal(element("#storage-state").textContent, "");
 });
@@ -271,8 +271,8 @@ test("hosted previews default to isolated sample data without contacting a data 
     assert.ok(context.App.db.applications.length > 0);
     context.App.db.households[0].notes = "Browser-only hosted edit";
     context.App.save();
-    assert.equal(JSON.parse(saved.get("bch-sample-v2")).households[0].notes, "Browser-only hosted edit");
-    assert.equal(saved.get("bch-demo-v1"), JSON.stringify({ working: "untouched" }));
+    assert.equal(JSON.parse(saved.get("bch-sample-empty-v1")).households[0].notes, "Browser-only hosted edit");
+    assert.equal(saved.get("bch-empty-v1"), JSON.stringify({ working: "untouched" }));
     assert.equal(fetches(), 0);
     assert.equal(element("#storage-state").textContent, "");
   }
