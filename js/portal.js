@@ -131,6 +131,7 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + ho
       App.render();
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
+  const exampleApplications = [["Dec 2, 2026", "Morgan Ellis · Open", "New · Individual · 1 yr", "morgan.ellis@example.com", "(555) 010-0142", "$15.00", "Waiting for check", "Pending review"], ["Nov 28, 2026", "Casey Brooks · Youth · age 14", "New · Youth · 1 yr", "casey.brooks@example.com", "(555) 010-0177", "$6.00", "Card payment recorded", "Pending review"], ["Nov 19, 2026", "Taylor Reed · Open", "Renew · Family · 3 yr", "taylor.reed@example.com", "(555) 010-0119", "$75.00", "Payment recorded", "Approved"]].map((r) => `<tr class="ex-row"><td>${r[0]}</td><td>${r[1]}<br><small>${r[2]}</small></td><td>${r[3]}<br>${r[4]}</td><td class="num">${r[5]}<br>${r[6]}</td><td>${r[7]}</td></tr>`).join("");
   function applicationReview(key) {
     const scope = B.officeScope(db(), key), isHost = key !== "breed";
     const list = B.clubApplications(db(), key).slice().reverse();
@@ -151,7 +152,7 @@ ${a.paymentStatus === "Recorded" ? "<p>Payment already recorded; no second recei
     }).join("");
     return view(isHost ? "show" : "breed", isHost ? "showmembers" : "members", "Membership applications", `<h1>Membership applications</h1><p class="demo-instruction">${esc(scope.name)} · Record dues received before approving.</p>${isHost ? hostPicker() : ""}
 <p>${link(isHost ? "showmembers" : "members", "Back to members")}</p>${search("application-rows", "Search this club's applications")}
-${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"], rows || empty(5, "No applications for this club."), "application-rows", ["text", "text", "text", "number", "text"], isHost ? "host-applications" : "breed-applications")}`);
+${!rows && !isHost ? '<p class="pts-note">New membership applications appear here for review.</p>' : ""}${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"], rows || (isHost ? empty(5, "No applications for this club.") : exampleApplications), "application-rows", ["text", "text", "text", "number", "text"], isHost ? "host-applications" : "breed-applications")}`);
   }
   V.reviewapplications = () => applicationReview("breed");
   V.showapplications = () => host() ? applicationReview(host().id) : view("show", "showmembers", "Applications", "<h1>No host clubs on file</h1>");
@@ -232,10 +233,12 @@ ${input("ear", "Ear #")}${input("award", "Placement / award")}${input("points", 
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
 
-  V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
+  const exampleNote = '<p class="pts-note">Your sanctions appear here as they are issued.</p>';
+  const exampleSanctionHistory = [["Nov 14, 2026", "Front Range Rabbit Fanciers", "Front Range Fall Show", "Open", "TLDMA0041", "Nov 2, 2026", "Received; awaiting review"], ["Oct 24, 2026", "Foothills Rabbit Breeders", "Foothills Classic", "Youth", "TLDMA0033", "Oct 5, 2026", "Not received"], ["Oct 3, 2026", "Front Range Rabbit Fanciers", "Front Range Harvest Show", "Open", "TLDMA0021", "Sep 14, 2026", "Processed"]].map((r) => `<tr class="ex-row"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="mono">${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td></tr>`).join("");
+  V.sanctionhistory = () => view("breed", "sanctionhistory", "Sanction history", `<h1>Sanction history</h1><p class="sub">Issued sanctions only, with their report history. ${link("sanctions", "Current requests and reports")}</p>${App.breedHostFilter()}${search("sanction-history", "Search issued sanctions")}${db().sanctions.length ? "" : exampleNote}${sheet(["Show date", "Host club", "Show", "Division", "Sanction #", "Issued", "Report"], db().sanctions.filter((s) => App.matchesBreedHost(db().events.find((e) => e.id === s.eventId))).sort((a, b) => b.issuedOn.localeCompare(a.issuedOn)).map((s) => {
     const e = db().events.find((r) => r.id === s.eventId);
     return `<tr><td data-sort-value="${esc(e.date)}">${App.fmt(e.date)}</td><td>${esc(e.club)}</td><td>${esc(s.show)}</td><td>${esc(s.type)}</td><td class="mono">${esc(s.number)}</td><td data-sort-value="${esc(s.issuedOn)}">${App.fmt(s.issuedOn)}</td><td>${esc(e.report === "processed" ? "Processed" : e.reportHandoffOverride?.status === "issue" ? "Handoff issue reported" : B.reportReceived(e) ? "Received; awaiting review" : "Not received")}</td></tr>`;
-  }).join("") || empty(7, "No issued sanctions."), "sanction-history", ["text", "text", "text", "text", "text", "text", "text"], "sanction-history")}`);
+  }).join("") || (db().sanctions.length ? empty(7, "No issued sanctions.") : exampleSanctionHistory), "sanction-history", ["text", "text", "text", "text", "text", "text", "text"], "sanction-history")}`);
 
   V.showmembers = () => {
     const c = host();

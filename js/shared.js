@@ -560,6 +560,8 @@ ${App.ui.nationalClubs ? `<div class="club-cards">${clubs.map((n) => cardHtml("p
   App.actions.signupClubNotListed = () => { App.ui.signupClub = { name: "" }; App.go("createaccount/breed"); };
 
   /* ---------- Breed club: received show reports ---------- */
+  const exampleReport = `<p class="pts-note">Show reports from host clubs appear here as they are received.</p><div class="card"><h2>Front Range Rabbit Fanciers · Nov 14, 2026</h2><p class="sub">Denver, CO · received Nov 16, 2026</p>
+${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points", ""], [["Alex Rivera", "Fall Show · Open", "TLDMA0041", "Black", "A214", "Best of Breed", "14 / 6", "19"], ["Jordan Lee", "Fall Show · Youth", "TLDMA0042", "Blue", "B087", "1st Place", "9 / 4", "5"], ["Morgan Ellis", "Fall Show · Open", "TLDMA0041", "Black", "C310", "Best Opposite Sex", "14 / 6", "16"]].map((r) => `<tr class="ex-row">${r.map((c) => `<td>${c}</td>`).join("")}<td></td></tr>`).join(""))}</div>`;
   V.showreports = () => {
     App.ui.pointPrefill = null;
     const results = db().showResults || [];
@@ -567,7 +569,7 @@ ${App.ui.nationalClubs ? `<div class="club-cards">${clubs.map((n) => cardHtml("p
     const groups = [...new Set(results.map(keyOf))].map((key) => results.filter((r) => keyOf(r) === key));
     return { admin: true, area: "showreports", title: "Show reports", html: `<h1>Show reports</h1><p class="sub">Outcomes entered by host clubs.</p>
 ${groups.map((rows) => `<div class="card"><h2>${mark(rows[0].breedLogo)}${esc(rows[0].hostClub)} · ${App.fmt(rows[0].date)}</h2><p class="sub">${esc(rows[0].city)}, ${esc(rows[0].state)} · received ${App.fmt(rows[0].enteredOn)}</p>
-${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points", ""], rows.map((r) => `<tr><td>${esc(r.member)}</td>${resultCells(r)}<td><a data-act="pointsFromResult" data-id="${esc(r.id)}">Enter points</a></td></tr>`).join(""), "")}</div>`).join("") || '<div class="card"><p class="sub" style="margin:0">No show reports received yet.</p></div>'}` };
+${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points", ""], rows.map((r) => `<tr><td>${esc(r.member)}</td>${resultCells(r)}<td><a data-act="pointsFromResult" data-id="${esc(r.id)}">Enter points</a></td></tr>`).join(""), "")}</div>`).join("") || exampleReport}` };
   };
   App.actions.pointsFromResult = (el) => {
     const r = (db().showResults || []).find((x) => x.id === el.dataset.id);

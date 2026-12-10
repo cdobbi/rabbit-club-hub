@@ -171,7 +171,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   };
 
-  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["reviewapplications", "Applications"], ["clubpoints", "Points"], ["sanctions", "Sanctions"], ["showreports", "Show reports"], ["sanctionhistory", "Sanction history"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
+  const ADMIN_NAV = [["admin", "Dashboard"], ["members", "Members"], ["reviewapplications", "Applications"], ["clubpoints", "Points"], ["sanctions", "Sanctions"], ["showreports", "Show reports"], ["sanctionhistory", "Sanction history"], ["payments", "Payments"], ["records", "Records & Audit"], ["comms", "Communications"], ["settings", "Settings"]];
   const WORKSPACES = {
     breed: { name: "BreedClubHub", route: "admin", label: "Breed-club secretary" },
     show: { name: "HostClubHub", route: "showadmin", label: "Host club secretary" },

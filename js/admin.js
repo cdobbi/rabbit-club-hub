@@ -55,7 +55,8 @@
    <a class="btn sm ghost" data-go="newsanction">+ Enter sanction</a>
    <a class="btn sm ghost" data-go="records">Records &amp; downloads</a>
    <a class="btn sm ghost" data-go="reviewapplications">Membership applications</a>
-   <a class="btn sm ghost" data-go="clubpoints">Member points</a></div>
+   <a class="btn sm ghost" data-go="clubpoints">Member points</a>
+   <a class="btn sm ghost" data-go="payments">Payments</a></div>
   </div>
   <a class="card" data-go="records" style="color:inherit;text-decoration:none"><h2 style="margin-bottom:4px">Records check</h2>
    ${fails ? `<span class="chip bad">${fails} problem${fails > 1 ? "s" : ""}</span> ` : ""}${warns ? `<span class="chip warn">${warns} to review</span> ` : ""}<span class="chip ok">${checks.length - fails - warns} passed</span>
@@ -601,13 +602,37 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
   };
 
   /* ---------- Communications & Settings ---------- */
+  /* ---------- Payments ---------- */
+  const PAY_METHODS = ["Card", "PayPal", "Zelle", "Venmo", "Check"];
+  const payMethod = (p) => /card|stripe/i.test(p.method || "") ? "Card" : (p.method || "Other");
+  const examplePayments = [["Dec 3, 2026", "Morgan Ellis", "Membership dues", "Check", "Check #1042", 15], ["Dec 1, 2026", "Dana Whitfield", "Sanction TLDMA0103", "Card", "Online checkout", 10], ["Nov 28, 2026", "Casey Brooks", "Membership dues", "Card", "Online checkout", 6], ["Nov 22, 2026", "Sam Ortiz", "Sanction TLDMA0104", "PayPal", "Payment link", 5], ["Nov 18, 2026", "Dana Whitfield", "Sanction TLDMA0102", "Zelle", "Payment link", 10], ["Nov 15, 2026", "Taylor Reed", "Membership dues", "Venmo", "Payment link", 75]];
+  V.payments = () => {
+    const d = db(), filter = App.ui.payMethod || "";
+    const real = d.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    const noData = !real.length;
+    const rows = noData ? examplePayments.map((r) => ({ date: r[0], from: r[1], what: r[2], method: r[3], ref: r[4], amount: r[5], example: true })) : real.map((p) => ({
+      date: App.fmt(p.date), from: p.householdId ? App.household(p.householdId)?.name : App.event(p.eventId)?.club || "", method: payMethod(p), amount: p.amount, ref: p.ref || p.note || "",
+      what: p.eventId ? "Sanction " + (numbersFor(App.event(p.eventId) || {}).join(", ") || "fee") : "Membership dues",
+    }));
+    const totals = Object.fromEntries(PAY_METHODS.map((m) => [m, rows.filter((r) => r.method === m)]));
+    const shown = filter ? rows.filter((r) => r.method === filter) : rows;
+    const sum = (list) => list.reduce((n, r) => n + (Number(r.amount) || 0), 0);
+    return admin("payments", `
+<div class="row" style="flex-wrap:wrap"><div><h1>Payments</h1><p class="sub">${rows.length} payment${rows.length === 1 ? "" : "s"} · ${App.money(sum(rows))} received</p></div>
+<div class="no-print"><a class="btn ghost" data-go="settings">Payment options</a></div></div>
+<div class="pts-cats${noData ? " ex-fade" : ""}">${PAY_METHODS.map((m) => `<a class="card pts-cat${filter === m ? " on" : ""}" onclick="App.ui.payMethod='${filter === m ? "" : m}';App.render()"><b>${App.money(sum(totals[m]))}</b><span>${m} · ${totals[m].length}</span></a>`).join("")}</div>
+${noData ? '<p class="pts-note">Card, PayPal, Zelle, Venmo and mailed check payments appear here as they come in.</p>' : ""}
+<div class="toolbar"><input type="search" aria-label="Search payments" placeholder="Search payments…" oninput="App.filterRows('#payrows',this.value)" style="max-width:260px;margin-left:auto">${filter ? `<a class="btn sm ghost" onclick="App.ui.payMethod='';App.render()">Show all methods</a>` : ""}</div>
+<div class="card scroll sheet"><table><thead><tr><th>Date</th><th>From</th><th>For</th><th>Method</th><th>Reference</th><th>Amount</th></tr></thead><tbody id="payrows">
+${shown.map((r) => `<tr${r.example ? ' class="ex-row"' : ""}><td>${esc(r.date)}</td><td><b>${esc(r.from)}</b></td><td>${esc(r.what)}</td><td><span class="chip">${esc(r.method)}</span></td><td>${esc(r.ref)}</td><td class="num">${App.money(r.amount)}</td></tr>`).join("") || `<tr><td colspan="6" class="sub">No payments for this method.</td></tr>`}</tbody></table></div>`, { title: "Payments" });
+  };
   V.comms = () => admin("comms", `
-<h1>Communications</h1>
-<div class="grid g2"><div class="card scroll" style="padding:0 10px"><table><thead><tr><th>Email</th><th>When</th><th>On</th><th></th></tr></thead><tbody>
+<div class="row" style="flex-wrap:wrap"><div><h1>Communications</h1><p class="sub">Automatic emails and messages to your members.</p></div>
+<div class="comms-actions"><a class="btn" data-act="emailAllBreedMembers">✉ Email all members</a><a class="btn ghost" data-act="placeholder">📣 Post an announcement</a><a class="btn ghost" data-act="placeholder">🗳 New survey or election</a></div></div>
+<div class="card scroll sheet comms-list"><table><thead><tr><th>Email</th><th>When</th><th>On</th><th></th></tr></thead><tbody>
 ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the expiry date"], ["Last chance", "30 days after expiry"], ["Application received", "Someone joins"], ["Welcome", "Application approved"], ["Sanction confirmation", "Sanctions issued"], ["Show report reminder", "30 days after a show, then every 30 days until it arrives"], ["Survey or election open", "A poll opens"]]
   .map(([n, w]) => `<tr><td><b>${n}</b></td><td>${w}</td><td><input type="checkbox" checked style="width:auto"></td><td><a class="btn sm ghost" data-act="placeholder">Edit</a></td></tr>`).join("")}
-</tbody></table></div>
-<div class="card" style="align-self:start"><h2>Send something</h2><p><a class="btn block" data-act="emailAllBreedMembers">✉ Email all members</a></p><p><a class="btn ghost block" data-act="placeholder">📣 Post an announcement</a></p><p style="margin:0"><a class="btn ghost block" data-act="placeholder">🗳 New survey or election</a></p></div></div>`, { title: "Communications" });
+</tbody></table></div>`, { title: "Communications" });
 
   V.settings = () => {
     const c = db().club;
@@ -623,9 +648,8 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
   <p class="demo-instruction">Youth is free when an Open show is sanctioned the same day. Changes apply to new sanctions only; numbers already issued keep their prefix.</p>
   <a class="btn" data-act="saveSettings">Save</a>
  </div>
- <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
  ${App.automationCard?.() || ""}
- <div class="card"><h2>Payments</h2>
+ <div class="card" style="grid-column:1/-1"><h2>Payments</h2>
   <p class="demo-instruction">Payment links for club dues and sanctions. Leave a link blank to hide that option; checks are always offered.</p>
   <div class="grid g3">
    <div class="field"><label>PayPal link</label><input id="setPayPal" type="url" placeholder="https://" value="${esc(c.payLinks?.PayPal || "")}"></div>
@@ -638,6 +662,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
   </div>
   <a class="btn" data-act="savePayments">Save payment options</a>
  </div>
+ <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
  <p class="demo-instruction">Youth age out on their 19th birthday. RRCA membership years run July 1-June 30, with a 30-day renewal grace period. Adult voting and membership approval remain club responsibilities. <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA Constitution &amp; By-Laws</a> · <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">2026 Code of Conduct</a>.</p>
  <p class="demo-instruction"><a href="${B.RULE_SOURCES.beehiveMembership}" target="_blank" rel="noopener">Beehive membership</a> also uses youth through 18 and adults 19+. Its <a href="${B.RULE_SOURCES.beehive}" target="_blank" rel="noopener">constitution download</a> currently returns an image; unverified policies have not been automated. Sources checked November 9, 2026. Category names verified on <a href="${B.RULE_SOURCES.categories}" target="_blank" rel="noopener">RRCA's Breed Club Services site</a>. A full approved scoring formula is still needed.</p>
  ${App.auth?.enabled ? "" : `<div class="card"><h2>Reset data</h2><p class="demo-instruction">The footer shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces member, show and payment records with the starting sample data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset data</a></div>`}

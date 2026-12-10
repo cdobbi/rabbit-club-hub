@@ -520,19 +520,19 @@ main .login.card::after{content:"";position:absolute;left:10%;right:10%;bottom:-
 @keyframes login-ground{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.86);opacity:.7}}
 @media(prefers-reduced-motion:reduce){main .login.card,main .login.card::after{animation:none}}
 
-body[data-workspace=breed] main h1{font-size:30px;font-weight:600;margin:0 0 4px}
-body[data-workspace=breed] main h2{font-size:17px;font-weight:600;margin:0 0 10px}
-body[data-workspace=breed] .sub{margin:0 0 20px;font-size:14px}
+body[data-workspace=breed] main h1{font-size:27px;font-weight:600;margin:0 0 2px}
+body[data-workspace=breed] main h2{font-size:15px;font-weight:600;margin:0 0 8px}
+body[data-workspace=breed] .sub{margin:0 0 14px;font-size:13px}
 body[data-workspace=breed] main .card{background:rgba(248,246,241,.84);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.6);border-radius:16px;box-shadow:0 22px 50px rgba(48,33,45,.13),0 4px 10px rgba(48,33,45,.06),inset 0 1px 0 rgba(255,255,255,.75)}
 body[data-workspace=breed] main a.card:hover,body[data-workspace=breed] main .card.click:hover,body[data-workspace=breed] main .card[data-go]:hover{transform:translateY(-4px);box-shadow:0 30px 60px rgba(48,33,45,.2),0 6px 14px rgba(48,33,45,.08),inset 0 1px 0 rgba(255,255,255,.75)}
-body[data-workspace=breed] .stat{font-size:34px;font-weight:600;letter-spacing:-.01em;color:var(--brand)}
-body[data-workspace=breed] .stat small{margin-top:2px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-body[data-workspace=breed] main .btn{padding:8px 15px;font-size:14px;letter-spacing:.02em;border-radius:8px;box-shadow:0 6px 14px rgba(48,33,45,.18);transition:transform .15s ease,box-shadow .15s ease}
-body[data-workspace=breed] main .btn.sm{padding:5px 11px;font-size:13px}
+body[data-workspace=breed] .stat{font-size:26px;font-weight:600;letter-spacing:-.01em;color:var(--brand)}
+body[data-workspace=breed] .stat small{margin-top:0;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+body[data-workspace=breed] main .btn{padding:6px 13px;font-size:13px;letter-spacing:.02em;border-radius:8px;box-shadow:0 6px 14px rgba(48,33,45,.18);transition:transform .15s ease,box-shadow .15s ease}
+body[data-workspace=breed] main .btn.sm{padding:4px 10px;font-size:12px}
 body[data-workspace=breed] main .btn.ghost{background:rgba(255,255,255,.55);color:var(--brand);border:1px solid rgba(86,52,73,.2);box-shadow:none}
 body[data-workspace=breed] main .btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px rgba(48,33,45,.22)}
 body[data-workspace=breed] main .btn.ghost:hover{background:#fff;box-shadow:0 6px 14px rgba(48,33,45,.12)}
-body[data-workspace=breed] main input,body[data-workspace=breed] main select,body[data-workspace=breed] main textarea{padding:8px 11px;font-size:14px;border:1px solid rgba(48,45,41,.18);border-radius:8px;background:rgba(255,255,255,.85)}
+body[data-workspace=breed] main input,body[data-workspace=breed] main select,body[data-workspace=breed] main textarea{padding:5px 10px;font-size:13px;border:1px solid rgba(48,45,41,.18);border-radius:8px;background:rgba(255,255,255,.85)}
 body[data-workspace=breed] main input:focus,body[data-workspace=breed] main select:focus,body[data-workspace=breed] main textarea:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,164,65,.28)}
 body[data-workspace=breed] main label{font-size:12px;font-weight:600;letter-spacing:.03em}
 body[data-workspace=breed] main .tabs{gap:6px;margin-bottom:16px}
@@ -575,3 +575,34 @@ body[data-workspace=breed] main .pts-bar .toolbar{margin:0 0 0 auto;flex:0 1 260
 body[data-workspace=breed] main .pts-bar .toolbar input{min-width:0;width:100%}
 body[data-workspace=breed] main .card:has(.ex-row){opacity:.62;border-style:dashed;border-color:rgba(86,52,73,.35);filter:saturate(.8)}
 body[data-workspace=breed] main .ex-row td:empty{display:none}
+
+body[data-workspace=breed] main{padding-top:18px}
+body[data-workspace=breed] main .card{padding:14px 16px}
+body[data-workspace=breed] main .card.scroll,body[data-workspace=breed] main .card.sheet{padding-left:0;padding-right:0}
+body[data-workspace=breed] main .grid{gap:12px}
+body[data-workspace=breed] main .g4{margin-bottom:14px!important}
+body[data-workspace=breed] main .toolbar select,body[data-workspace=breed] main .toolbar input{height:30px}
+body[data-workspace=breed] main .toolbar label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+body[data-workspace=breed] main .field{margin-bottom:8px}
+body[data-workspace=breed] main .field label{margin:0 0 3px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+body[data-workspace=breed] main th,body[data-workspace=breed] main td{padding-top:7px;padding-bottom:7px}
+body[data-workspace=breed] main .demo-instruction{font-size:12.5px;color:var(--muted);margin:2px 0 10px}
+body[data-workspace=breed] main .todo{padding:7px 0}
+body[data-workspace=breed] main .quick-actions{gap:6px}
+body[data-workspace=breed] main .btn.ghost{box-shadow:none}
+body[data-workspace=breed] main .card:has(.ex-row) .card:has(.ex-row){opacity:1;filter:none;border-style:solid;border-color:rgba(255,255,255,.6)}
+body[data-workspace=breed] main .ex-fade{opacity:.62;filter:saturate(.8)}
+body[data-workspace=breed] main .grid.g11>p,body[data-workspace=breed] main .grid.g11>.card[style*="grid-column"]{grid-column:1/-1}
+body[data-workspace=breed] main .grid.g11>p{margin:0;font-size:12px;line-height:1.5}
+body[data-workspace=breed] main .comms-actions{display:flex;gap:8px;flex-wrap:wrap}
+body[data-workspace=breed] main .comms-list{max-width:860px}
+body[data-workspace=breed] main .checks{padding-bottom:10px}
+body[data-workspace=breed] main .checks .chk{gap:10px;padding:5px 0}
+body[data-workspace=breed] main .checks .ico{width:18px;height:18px;font-size:11px;margin-top:2px}
+body[data-workspace=breed] main .checks .chk b{font-size:13px}
+body[data-workspace=breed] main .checks .chk small{font-size:12px;line-height:1.35}
+body[data-workspace=breed] main .checks>.sub{margin:2px 0 6px}
+body[data-workspace=breed] main .ds-tabs a{padding:4px 12px;font-size:12px}
+body[data-workspace=breed] main .card.scroll[style*="padding:0 10px"]{padding:0}
+body[data-workspace=breed] main td .btn.sm{white-space:nowrap}
+body[data-workspace=breed] main .grid.g11{align-items:start}
