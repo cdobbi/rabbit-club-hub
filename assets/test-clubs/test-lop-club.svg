@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="200" height="150" role="img" aria-label="Test Lop Rabbit Club">
+  <rect width="200" height="150" rx="18" fill="#f4ecff"/>
+  <circle cx="100" cy="82" r="46" fill="#7a4fc4"/>
+  <ellipse cx="62" cy="96" rx="15" ry="36" fill="#5b36a0" transform="rotate(18 62 96)"/>
+  <ellipse cx="138" cy="96" rx="15" ry="36" fill="#5b36a0" transform="rotate(-18 138 96)"/>
+  <circle cx="86" cy="76" r="5" fill="#fff"/>
+  <circle cx="114" cy="76" r="5" fill="#fff"/>
+  <ellipse cx="100" cy="92" rx="6" ry="4" fill="#f3b6d6"/>
+  <text x="100" y="140" font-family="Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle" fill="#3d2470">TEST LOP CLUB</text>
+</svg>

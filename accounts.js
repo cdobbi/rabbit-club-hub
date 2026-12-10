@@ -136,7 +136,7 @@ function createAccounts(databaseUrl) {
       await client.query("BEGIN");
       let national = null, matches = false;
       if (nationalClubId) {
-        ({ rows: [national] } = await client.query("SELECT id, name, email, requests_to, reports_to FROM rch_national_clubs WHERE id = $1 FOR UPDATE", [nationalClubId]));
+        ({ rows: [national] } = await client.query("SELECT id, name, email, requests_to, reports_to FROM rch_national_clubs WHERE id = $1 AND is_test = false FOR UPDATE", [nationalClubId]));
         if (!national) throw new AccountError("Choose a breed club from the list.");
         const { rows: taken } = await client.query("SELECT 1 FROM rch_accounts WHERE national_club_id = $1 AND status = 'approved'", [national.id]);
         if (taken.length) throw new AccountError("That breed club already has an account.");
@@ -200,7 +200,7 @@ function createAccounts(databaseUrl) {
     const hash = sessionHash(token);
     if (!hash) return null;
     const { rows } = await pool.query(
-      `SELECT a.id, a.email, a.workspace, a.is_admin, a.club_id, m.id AS member_id
+      `SELECT a.id, a.email, a.workspace, a.is_admin, a.is_test, a.club_id, m.id AS member_id
        FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
        LEFT JOIN rch_members m ON m.account_id = a.id
        WHERE s.token_hash = $1 AND s.expires_at > now() AND a.status = 'approved'`,

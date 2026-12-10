@@ -14,6 +14,7 @@ const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/assets/favicon.png", [path.join("assets", "favicon.png"), "image/png"]],
+  ...["test-lop-club", "test-rex-club"].map((name) => ["/assets/test-clubs/" + name + ".svg", [path.join("assets", "test-clubs", name + ".svg"), "image/svg+xml"]]),
   ["/css/styles.css", [path.join("css", "styles.css"), "text/css"]],
   ["/presentation/", [path.join("presentation", "index.html"), "text/html"]],
   ["/presentation/index.html", [path.join("presentation", "index.html"), "text/html"]],

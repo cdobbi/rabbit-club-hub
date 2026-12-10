@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150" width="200" height="150" role="img" aria-label="Test Rex Rabbit Club">
+  <rect width="200" height="150" rx="18" fill="#fff4dc"/>
+  <circle cx="100" cy="86" r="44" fill="#d9941f"/>
+  <ellipse cx="78" cy="32" rx="11" ry="34" fill="#b87812"/>
+  <ellipse cx="122" cy="32" rx="11" ry="34" fill="#b87812"/>
+  <circle cx="86" cy="80" r="5" fill="#fff"/>
+  <circle cx="114" cy="80" r="5" fill="#fff"/>
+  <ellipse cx="100" cy="95" rx="6" ry="4" fill="#7a3b12"/>
+  <text x="100" y="142" font-family="Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle" fill="#6b4208">TEST REX CLUB</text>
+</svg>

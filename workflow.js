@@ -154,6 +154,9 @@ async function migrateWorkflow(client) {
     website text,
     logo_url text
   );
+  ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+  ALTER TABLE rch_national_clubs ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+  ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
   ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS national_club_id uuid REFERENCES rch_national_clubs(id);
   CREATE UNIQUE INDEX IF NOT EXISTS rch_accounts_national_idx ON rch_accounts(national_club_id) WHERE national_club_id IS NOT NULL AND status = 'approved';
   ALTER TABLE rch_unlisted_breed_clubs ADD COLUMN IF NOT EXISTS national_id uuid REFERENCES rch_national_clubs(id);
@@ -169,8 +172,9 @@ const NATIONAL_SQL = `
   FROM rch_national_clubs n`;
 
 // The public list shows only what is needed to pick a club; contacts and fees go to signed-in hosts.
-async function nationalClubs(client, detailed) {
-  const { rows } = await client.query(NATIONAL_SQL + " ORDER BY n.name");
+// Test clubs are listed only to test accounts, and test accounts see only test clubs.
+async function nationalClubs(client, detailed, test = false) {
+  const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 ORDER BY n.name", [!!test]);
   return rows.map((n) => ({
   id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id,
   ...(detailed ? {
@@ -427,7 +431,7 @@ function createWorkflow(pool, ErrorClass) {
         role(account, "breed");
         const { db } = await breedData(client, account.club_id);
         Object.assign(data, db);
-        data.showCatalog = await publishedShows(client);
+        data.showCatalog = await publishedShows(client, "h.is_test = $1", [!!account.is_test]);
         data.showClubs = [...new Map(data.showCatalog.map((s) => [s.showClubId, { id: s.showClubId, name: s.club, secretary: s.secretary, email: s.secEmail, members: [], officers: [], judges: [], judgingHistory: [], votingUrl: "" }])).values()];
         data.showResults = await resultRows(client, "x.breed_club_id = $1", [account.club_id]);
       } else if (account.workspace === "show") {
@@ -465,15 +469,15 @@ function createWorkflow(pool, ErrorClass) {
         data.unlistedBreedClubs = (await client.query(
           "SELECT id, name, secretary, email, linked_club_id, claim_code, national_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
         )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id, claimCode: u.claim_code, nationalId: u.national_id }));
-        data.nationalClubs = await nationalClubs(client, true);
+        data.nationalClubs = await nationalClubs(client, true, account.is_test);
       } else {
         role(account, "member");
         const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
         const breeds = (await client.query(
-          "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'breed' ORDER BY name, id",
+          "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'breed' AND is_test = $1 ORDER BY name, id", [!!account.is_test],
         )).rows;
         const hostRows = (await client.query(
-          "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'show' ORDER BY name, id",
+          "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'show' AND is_test = $1 ORDER BY name, id", [!!account.is_test],
         )).rows;
         const memberships = (await client.query(
           `SELECT cm.club_id, ${MEMBERSHIP_FIELDS} FROM rch_club_memberships cm WHERE cm.member_id = $1`, [account.member_id],
@@ -487,7 +491,7 @@ function createWorkflow(pool, ErrorClass) {
           version: 1, seq: 0, club: chosen ? clubObject(chosen) : clubObject({ id: "", name: "", settings: null }),
           households: [householdOf({ ...member, ...(own || {}) }, !!own)], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
           payments: [...requests.flatMap((r) => r.payments), ...apps.flatMap((a) => a.payments)], pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
-          showCatalog: (await publishedShows(client)).filter((s) => s.shows.length), breedClubs: breeds.map(clubObject),
+          showCatalog: (await publishedShows(client, "h.is_test = $1", [!!account.is_test])).filter((s) => s.shows.length), breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
           memberships, allApplications: apps.map(applicationOf), applications: apps.map(applicationOf), clubPayments: [],
           registrations: await registrationRows(client, "member_id = $1", [account.member_id]),
@@ -818,7 +822,7 @@ function createWorkflow(pool, ErrorClass) {
 
     async chooseNationalClub(client, account, body) {
       role(account, "show");
-      const { rows: [club] } = await client.query(NATIONAL_SQL + " WHERE n.id = $1", [UUID.test(body.nationalId || "") ? body.nationalId : null]);
+      const { rows: [club] } = await client.query(NATIONAL_SQL + " WHERE n.id = $1 AND n.is_test = $2", [UUID.test(body.nationalId || "") ? body.nationalId : null, !!account.is_test]);
       if (!club) fail("Breed club not found.");
       const { rows: [have] } = await client.query("SELECT id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 AND national_id = $2", [account.club_id, club.id]);
       if (have) return { id: have.id };
