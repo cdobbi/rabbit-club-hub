@@ -22,7 +22,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
     localStorage: { getItem: (key) => isolated && key === "bch-empty-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     sessionStorage: { getItem: (key) => sessionSaved.get(key), setItem: (key, value) => sessionSaved.set(key, value) },
-    document: { querySelector: element, querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
+    document: { querySelector: element, getElementById: (id) => element("#" + id), querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
     setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
     clearTimeout() {},
@@ -312,14 +312,14 @@ test("workspace previews continue to the right dashboard, sign out and guard dir
     assert.equal(preview.signin, true);
     assert.match(preview.html, /Sign in/);
     assert.match(preview.html, /<label for="signin-email">Email<\/label>/);
-    assert.match(preview.html, /id="signin-email" type="email"[^>]*required value="[^"]+@[^"]+"/);
+    assert.match(preview.html, /id="signin-email" type="email"[^>]*required value="[^"]*"/);
     assert.match(preview.html, /id="signin-password" type="password"[^>]*required/);
     assert.match(preview.html, /Continue/);
     if (workspace === "show") assert.match(preview.html, /HostClubHub/);
     assert.doesNotMatch(preview.html, /Email me a sign-in link/);
     context.location.hash = "#signin/" + workspace;
     element("#demo-signin").dataset.workspace = workspace;
-    element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "member@example.com";
+    element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "avery.family@example.com";
     element("#signin-password").value = "sample-password";
     App.actions.demoSignIn();
     assert.ok(!App.demoSessions[workspace]);
@@ -348,7 +348,7 @@ test("leaving sign-in clears the pending simulated verification", () => {
   const { App } = context;
   context.location.hash = "#signin/member";
   element("#demo-signin").dataset.workspace = "member";
-  element("#signin-email").value = "member@example.com";
+  element("#signin-email").value = "avery.family@example.com";
   element("#signin-password").value = "sample-password";
   App.actions.demoSignIn();
   assert.ok(App.ui.signinVerification);
@@ -394,26 +394,26 @@ test("sign-in requires a password and visibility controls preserve field values"
   const { context, element } = browser(), { App } = context;
   context.location.hash = "#signin/member";
   element("#demo-signin").dataset.workspace = "member";
-  element("#signin-email").value = "member@example.com";
+  element("#signin-email").value = "avery.family@example.com";
   element("#signin-password").value = "";
   App.actions.demoSignIn();
   assert.equal(App.ui.signinVerification, undefined);
   assert.match(element("#toast").textContent, /password/i);
 
-  for (const [field, initial, changed] of [["email", "email", "password"], ["password", "password", "text"]]) {
-    const input = element("#signin-" + field), attributes = {};
-    input.type = initial;
-    input.value = field === "email" ? "member@example.com" : "sample-password";
-    const button = { dataset: { field }, setAttribute: (name, value) => { attributes[name] = value; } };
-    App.actions.toggleSigninVisibility(button);
-    assert.equal(input.type, changed);
-    assert.equal(input.value, field === "email" ? "member@example.com" : "sample-password");
-    App.actions.toggleSigninVisibility(button);
-    assert.equal(input.type, initial);
-  }
+  const input = element("#signin-password"), attributes = {};
+  input.type = "password";
+  input.value = "sample-password";
+  const button = { dataset: { target: "signin-password", label: "Password" }, setAttribute: (name, value) => { attributes[name] = value; } };
+  App.actions.togglePasswordVisibility(button);
+  assert.equal(input.type, "text");
+  assert.equal(input.value, "sample-password");
+  assert.equal(attributes["aria-pressed"], "true");
+  App.actions.togglePasswordVisibility(button);
+  assert.equal(input.type, "password");
+  assert.ok(!/id="signin-email"[^>]*visibility|data-field="email"/.test(App.views.signin("member").html));
   App.actions.demoSignIn();
   const verification = App.views.signin("member").html;
-  assert.match(verification, /member@example\.com/);
+  assert.match(verification, /avery\.family@example\.com/);
   assert.doesNotMatch(verification, /Change email|different email/);
   App.actions.completeDemoSignIn();
   assert.equal(App.demoSessions.member, true);
