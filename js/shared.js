@@ -615,19 +615,49 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */
   const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
   const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
-  const plainCard = (name, logo, note) => `<div class="club-card static">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
-  const breedCards = () => [
-    ...(db().nationalClubs || []).map((n) => ({ name: n.name, html: plainCard(n.name, n.logo, n.claimedClubId || n.taken ? "On Club Hub" : "") })),
+  const sameName = (a, b) => String(a).toUpperCase().replace(/\s+/g, " ").trim() === String(b).toUpperCase().replace(/\s+/g, " ").trim();
+  const joinBtn = (kind, id) => `<button type="button" class="btn sm" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">Join</button>`;
+  const isMember = (kind, id) => {
+    const h = App.household?.(App.memberId());
+    if (!h) return false;
+    if (kind === "breed") return !!h.active && id === db().club.id;
+    return !!db().showClubs.find((c) => c.id === id)?.members.some((m) => m.householdId === App.memberId());
+  };
+  const hubAction = (kind, name) => {
+    const club = (kind === "breed" ? db().breedClubs || [] : db().showClubs || []).find((c) => sameName(c.name, name));
+    return club ? isMember(kind, club.id) ? '<span class="chip ok">Member</span>' : joinBtn(kind, club.id) : "";
+  };
+  const plainCard = (name, logo, note, action = "") => `<div class="club-card static" data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}</div>`;
+  const breedCards = (joinable) => [
+    ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : "", joinable && onHub ? hubAction("breed", n.name) : "") }; }),
     ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, "", hostNote(s)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
-  const hostClubCards = () => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h))).join("");
+  const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "")).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
+  V.joinclub = () => {
+    const type = App.ui.joinType;
+    const radio = (value, label) => `<label><input type="radio" name="join-type" value="${value}" ${type === value ? "checked" : ""} onchange="App.ui.joinType=this.value;App.render()"> ${label}</label>`;
+    const cards = type === "breed" ? cardGrid(breedCards(true), "No breed clubs are available.") : type === "host" ? cardGrid(hostClubCards(true), "No host clubs are available.") : "";
+    return { workspace: "member", admin: false, area: "memberships", title: "Join a club", html: `<h1>Join a club</h1><p class="sub"><a href="#memberships" data-go="memberships">← My memberships</a></p>
+<fieldset class="join-type"><legend>What kind of club do you want to join?</legend>${radio("breed", "Breed club")}${radio("host", "Host club")}</fieldset>
+${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div><div data-join-list>${cards}</div>` : ""}` };
+  };
+  App.filterJoinCards = (query) => {
+    const q = query.trim().toLowerCase();
+    App.$$("[data-join-list] .club-card").forEach((card) => { card.hidden = !!q && !card.dataset.name.includes(q); });
+  };
+  App.actions.joinPick = (el) => {
+    App.ui.join = null;
+    if (el.dataset.kind === "breed") { if (el.dataset.id !== db().club.id) App.actions.chooseRequestClub(el.dataset.id); App.go("join/breed"); }
+    else App.go("join/" + el.dataset.id);
+  };
+  App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
     html: `<h1>Breed clubs</h1>${cardGrid(breedCards(), "No breed clubs are available.")}` });
   V.hostclubs = () => ({ admin: true, area: "hostclubs", title: "Host clubs",
     html: `<h1>Host clubs</h1>${cardGrid(hostClubCards(), "No host clubs are available.")}` });
   V.clubs = () => ({ admin: false, area: "clubs", title: "Clubs",
-    html: `<h1>Clubs</h1><h2>Host clubs</h2>${cardGrid(hostClubCards(), "No host clubs are available.")}<h2>Breed clubs</h2>${cardGrid(breedCards(), "No breed clubs are available.")}` });
+    html: `<h1>Clubs</h1><h2>Host clubs</h2>${cardGrid(hostClubCards(true), "No host clubs are available.")}<h2>Breed clubs</h2>${cardGrid(breedCards(true), "No breed clubs are available.")}` });
 
   const drift = { clubs: null, loading: false, layer: null, kind: "" };
   const pickDriftClub = () => {

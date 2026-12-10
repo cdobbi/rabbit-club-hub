@@ -20,9 +20,9 @@
   const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe (demo)" ? "entry saved" : "received"} · ${esc(shown(r.entryPayment.method))}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
   App.entryShowList = () => {
     const events = B.publishedHostEvents(App.db, App.today());
-    return `<div class="toolbar"><input aria-label="Search participating shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
+    return `<div class="toolbar"><input aria-label="Search shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
 <div class="entry-show-list">${events.map((e) => `<div class="entry-show-row" data-search="${esc((eventLabel(e) + " " + e.shows.map((s) => s.name).join(" ")).toLowerCase())}"><div><b>${esc(e.club)}</b><small>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.length} shows</small><small>${e.shows.map((s) => `${showLabel(s)} · ${esc(s.arba)}`).join("<br>")}</small><small>Show secretary: ${esc(e.secretary)} · ${esc(e.secEmail)}</small></div>${e.entriesOpen ? `<a class="btn sm ghost" href="#registershow/${esc(e.id)}" data-go="registershow/${esc(e.id)}">Enter rabbits</a>` : "<span>Entries not open</span>"}</div>`).join("") || '<p class="sub">No upcoming published host events.</p>'}</div>
-<p id="entry-search-empty" class="sub" hidden>No matching participating shows.</p>`;
+<p id="entry-search-empty" class="sub" hidden>No matching shows.</p>`;
   };
   App.filterEntryShows = (query) => {
     const rows = App.$$(".entry-show-row");
@@ -32,10 +32,10 @@
   V.registershows = () => {
     const rows = App.db.registrations.filter((r) => r.householdId === App.memberId()).slice().reverse();
     return { workspace: "member", area: "registershows", title: "Enter a show", html: `<h1>Register your rabbits for a show</h1>
-<p class="demo-instruction">Participating host clubs that open entries here share your registration with their HostClubHub secretary. You do not need to join each host club just to submit an entry.</p>
+<p class="demo-instruction">Your registration is shared with the host club's secretary. You do not need to join a host club just to submit an entry.</p>
 ${App.memberNav("registershows")}
 <div class="demo-instruction">Rabbit show registration is separate from <a href="#host" data-go="host">requesting a breed sanction</a>.</div>
-<section class="card"><h2>Participating host club shows</h2>${App.entryShowList()}</section>
+<section class="card"><h2>Host club shows</h2>${App.entryShowList()}</section>
 <h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
       const canSimulatePayment = App.sampleMode && !r.entryPayment && (B.entryBalance(App.db, r)?.due || 0) > 0;
