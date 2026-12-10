@@ -177,11 +177,13 @@
     if (!App.guardSteps("entry-steps")) return;
     if (!App.$("#rabbit-entry-form").reportValidity()) return;
     const draft = App.captureEntryDraft();
-    const result = await App.workflow("submitRegistration", { catalogId: draft.catalogId, exhibitorId: draft.exhibitorId, email: draft.email, rabbits: draft.rabbits });
+    const result = draft.editId
+      ? await App.workflow("updateRegistration", { id: draft.editId, exhibitorId: draft.exhibitorId, email: draft.email, rabbits: draft.rabbits })
+      : await App.workflow("submitRegistration", { catalogId: draft.catalogId, exhibitorId: draft.exhibitorId, email: draft.email, rabbits: draft.rabbits });
     if (!result) return;
     App.ui.entryDraft = null;
     delete App.ui.steps["entry-steps"];
-    App.toast("Registration saved for show-secretary review.");
+    App.toast(draft.editId ? "Entry updated. It is waiting for the show secretary's review again." : "Registration saved for show-secretary review.");
     App.go("registershows");
   });
 
@@ -689,6 +691,41 @@ ${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" pl
     const club = reg && db().showClubs.find((c) => c.id === reg.showClubId);
     await App.workflow("entryPaymentAttempt", { id: el.dataset.id });
     featureNotice(`<p>Paying entry fees online is currently being implemented.</p>${club ? App.payLine?.(club) || "" : ""}`);
+  };
+  App.actions.cancelRequest = async (el) => {
+    if (!window.confirm("Cancel this sanction request? The breed club will be told.")) return;
+    if (await App.workflow("cancelRequest", { id: el.dataset.id })) { App.toast("Request cancelled."); App.render(); }
+  };
+  App.actions.cancelApplication = async (el) => {
+    if (!window.confirm("Cancel this membership application? The club will be told.")) return;
+    if (await App.workflow("cancelApplication", { id: el.dataset.id })) { App.toast("Application cancelled."); App.render(); }
+  };
+
+  /* ---------- My rabbits ---------- */
+  V.rabbits = () => {
+    const rabbits = db().rabbits || [], edit = rabbits.find((r) => r.id === App.ui.rabbitEdit) || null;
+    const field = (name, label, attrs = "") => `<label>${label}<input name="${name}" ${attrs} value="${esc(edit?.[name] || "")}"></label>`;
+    return { workspace: "member", admin: false, area: "rabbits", title: "My rabbits", html: `<h1>My rabbits</h1>${App.memberNav("rabbits")}
+<p class="sub">Save your rabbits once and pick them when you enter a show. Rabbits you enter are added here automatically.</p>
+<form class="card rabbit-form" onsubmit="event.preventDefault();App.actions.saveRabbit(this)"><h2>${edit ? "Edit rabbit" : "Add a rabbit"}</h2>
+<div class="grid rabbit-fields">${field("ear", "Ear / tattoo #", 'required maxlength="100"')}${field("name", "Name (optional)", 'maxlength="100"')}${field("breed", "Breed", 'required maxlength="100"')}${field("variety", "Variety", 'required maxlength="100"')}
+<label>Sex<select name="sex">${["Buck", "Doe"].map((x) => `<option ${edit?.sex === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>${field("dob", "Birth date (optional)", 'type="date"')}</div>
+<div class="quick-actions"><button class="btn sm" type="submit">${edit ? "Save changes" : "Add rabbit"}</button>${edit ? '<button class="btn sm ghost" type="button" data-act="cancelRabbitEdit">Cancel</button>' : ""}</div></form>
+${sheet(["Ear #", "Name", "Breed", "Variety", "Sex", "Born", ""], rabbits.map((r) => `<tr><td class="mono">${esc(r.ear)}</td><td>${esc(r.name || "")}</td><td>${esc(r.breed)}</td><td>${esc(r.variety)}</td><td>${esc(r.sex)}</td><td>${r.dob ? App.fmt(r.dob) : ""}</td><td><button type="button" class="btn sm ghost" data-act="editRabbit" data-id="${esc(r.id)}">Edit</button> <button type="button" class="btn sm ghost" data-act="deleteRabbit" data-id="${esc(r.id)}">Remove</button></td></tr>`).join(""), "No rabbits saved yet. Add one above, or enter a show and your rabbits are saved for you.")}` };
+  };
+  App.actions.editRabbit = (el) => { App.ui.rabbitEdit = el.dataset.id; App.render(); window.scrollTo(0, 0); };
+  App.actions.cancelRabbitEdit = () => { App.ui.rabbitEdit = null; App.render(); };
+  App.actions.saveRabbit = async (form) => {
+    const result = await App.workflow("saveRabbit", { ...Object.fromEntries(new FormData(form)), id: App.ui.rabbitEdit || "" });
+    if (!result) return;
+    App.ui.rabbitEdit = null;
+    App.toast("Rabbit saved");
+    App.render();
+  };
+  App.actions.deleteRabbit = async (el) => {
+    const rabbit = (db().rabbits || []).find((r) => r.id === el.dataset.id);
+    if (!window.confirm(`Remove ${rabbit ? "ear # " + rabbit.ear : "this rabbit"} from your list? Past entries are not changed.`)) return;
+    if (await App.workflow("deleteRabbit", { id: el.dataset.id })) { App.toast("Rabbit removed"); App.render(); }
   };
   App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",

@@ -658,3 +658,5 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 #feature-dialog::backdrop,#access-dialog::backdrop{background:#00000070}
 #access-dialog{width:min(480px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
 #access-dialog label{display:block;margin:10px 0 4px}
+.rabbit-form{margin:0 0 16px}.rabbit-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;margin-bottom:10px}
+.entry-saved{margin:0 0 12px;max-width:420px}

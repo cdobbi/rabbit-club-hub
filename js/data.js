@@ -807,6 +807,18 @@
     db.registrations.push(row);
     return row;
   }
+  function updateRegistration(db, householdId, id, input, date) {
+    const row = db.registrations.find((r) => r.id === id && r.householdId === householdId);
+    if (!row || row.status === "Withdrawn") throw new Error("Select a current registration for your household.");
+    const event = entryEvent(db, row.catalogId);
+    if (!event.entriesOpen || event.date < date) throw new Error("Entries are closed for this show, so this entry can no longer be changed.");
+    contactEmail(input.email);
+    const fields = registrationFields(db, event, { ...input, householdId });
+    const others = db.registrations.filter((r) => r.catalogId === row.catalogId && r.exhibitorId === fields.exhibitorId && r.householdId === householdId && r.status !== "Withdrawn" && r.id !== id);
+    if (fields.rabbits.some((rabbit) => others.some((r) => r.rabbits.some((old) => old.ear.trim().toUpperCase() === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show in another registration.");
+    Object.assign(row, fields, { status: "Pending review", reviewNote: "" });
+    return row;
+  }
   function reviewRegistration(db, clubId, id, status, note) {
     const row = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
     if (!row) throw new Error("That registration does not belong to this host club.");
@@ -901,7 +913,7 @@
     });
   }
 
-  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, updateRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
   Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });

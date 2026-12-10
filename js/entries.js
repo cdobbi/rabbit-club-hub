@@ -39,7 +39,7 @@ ${App.memberNav("registershows")}
 <h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
       const canSimulatePayment = App.sampleMode && !r.entryPayment && (B.entryBalance(App.db, r)?.due || 0) > 0;
-      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${canSimulatePayment ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Entry", r.id, r.exhibitor)}</details>` : ""}${!App.sampleMode && !r.entryPayment && r.status !== "Withdrawn" && (B.entryBalance(App.db, r)?.due || 0) > 0 ? `<br><button type="button" class="btn sm" data-act="payEntryFees" data-id="${esc(r.id)}">Pay entry fees</button>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="demo-instruction">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
+      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${canSimulatePayment ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Entry", r.id, r.exhibitor)}</details>` : ""}${!App.sampleMode && !r.entryPayment && r.status !== "Withdrawn" && (B.entryBalance(App.db, r)?.due || 0) > 0 ? `<br><button type="button" class="btn sm" data-act="payEntryFees" data-id="${esc(r.id)}">Pay entry fees</button>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" && e?.entriesOpen && e.date >= App.today() ? `<button class="btn sm" data-act="editEntry" data-id="${esc(r.id)}">Edit entry</button> ` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="demo-instruction">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
     }).join("") || '<tr><td colspan="6">No rabbit registrations submitted yet.</td></tr>'}</tbody></table></section>` };
   };
   V.registershow = (id) => {
@@ -49,19 +49,20 @@ ${App.memberNav("registershows")}
       if (!h?.people.length) throw new Error("Your household needs an exhibitor before entering a show.");
       const draft = App.ui.entryDraft?.catalogId === id ? App.ui.entryDraft : (delete App.ui.steps["entry-steps"], App.ui.entryDraft = { catalogId: id, exhibitorId: h.people[0].id, email: h.email, rabbits: [newRabbit()], error: "" });
       const exhibitorName = esc(h.people.find((p) => p.id === draft.exhibitorId)?.name || "");
-      return { workspace: "member", area: "registershows", title: "Rabbit registration", html: `<h1>Enter rabbits</h1><p class="sub">${esc(eventLabel(event))}</p>
+      return { workspace: "member", area: "registershows", title: "Rabbit registration", html: `<h1>${draft.editId ? "Edit your entry" : "Enter rabbits"}</h1><p class="sub">${esc(eventLabel(event))}</p>
 <p class="demo-instruction">Confirm entry fees, deadlines, breed eligibility and official class rules with the show secretary.</p>
 ${draft.error ? `<div class="err" role="alert">${esc(draft.error)}</div>` : ""}
 <form id="rabbit-entry-form" onsubmit="event.preventDefault();App.actions.submitEntry()">
 <div class="stepper" id="entry-steps">
 ${App.stepOpen(0, "Who is entering", exhibitorName)}<div class="grid g11" oninput="App.captureEntryDraft()" onchange="App.captureEntryDraft()"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>${App.stepClose()}
 ${draft.rabbits.map((rabbit, i) => `${App.stepOpen(1 + i, "Rabbit " + (i + 1), esc([rabbit.ear, rabbit.breed].filter(Boolean).join(" · ")), "entry-rabbit")}<fieldset class="entry-rabbit" data-index="${i}" oninput="App.captureEntryDraft()" onchange="App.captureEntryDraft()"><legend class="sr-only">Rabbit ${i + 1}</legend>
+${(App.db.rabbits || []).length ? `<div class="entry-saved"><label for="saved-${i}">Fill in from My rabbits</label><select id="saved-${i}" onchange="App.useSavedRabbit(${i}, this.value)"><option value="">Choose a saved rabbit…</option>${App.db.rabbits.map((r) => `<option value="${esc(r.id)}">${esc(r.ear)} · ${esc(r.breed)} ${esc(r.variety)} · ${esc(r.sex)}${r.name ? " · " + esc(r.name) : ""}</option>`).join("")}</select></div>` : ""}
 <div class="grid entry-fields">${[["ear", "Ear / tattoo"], ["breed", "Breed"], ["variety", "Variety"]].map(([field, label]) => `<div><label for="rabbit-${i}-${field}">${label}</label><input id="rabbit-${i}-${field}" data-field="${field}" required maxlength="100" value="${esc(rabbit[field])}"></div>`).join("")}
 <div><label for="rabbit-${i}-sex">Sex</label><select id="rabbit-${i}-sex" data-field="sex">${["Buck", "Doe"].map((sex) => `<option ${rabbit.sex === sex ? "selected" : ""}>${sex}</option>`).join("")}</select></div>
 <div><label for="rabbit-${i}-class">Class (per show catalog)</label><input id="rabbit-${i}-class" data-field="className" required maxlength="100" placeholder="e.g. Senior" value="${esc(rabbit.className)}"></div></div>
 <div class="entry-show-options"><b>Enter this rabbit in:</b>${event.shows.map((s) => `<label><input type="checkbox" value="${esc(s.arba)}" ${rabbit.shows.includes(s.arba) ? "checked" : ""}>${showLabel(s)} <small>${esc(s.arba)}</small></label>`).join("")}</div>
 ${draft.rabbits.length > 1 ? `<button type="button" class="btn sm ghost" data-act="removeEntryRabbit" data-index="${i}">Remove rabbit ${i + 1}</button>` : ""}</fieldset>${App.stepClose()}`).join("")}
-${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.length} rabbit${draft.rabbits.length === 1 ? "" : "s"}`)}<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addEntryRabbit">+ Add another rabbit</button><button type="submit" class="btn sm">Submit registration</button><a href="#registershows" data-go="registershows">Back to shows</a></div>${App.stepClose(true)}</div></form>` };
+${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.length} rabbit${draft.rabbits.length === 1 ? "" : "s"}`)}<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addEntryRabbit">+ Add another rabbit</button><button type="submit" class="btn sm">${draft.editId ? "Save changes" : "Submit registration"}</button><a href="#registershows" data-go="registershows">Back to shows</a></div>${App.stepClose(true)}</div></form>` };
     } catch (error) { App.reportError(error); return errorView(error.message); }
   };
   function captureDraft() {
@@ -76,6 +77,22 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     return draft;
   }
   App.captureEntryDraft = captureDraft;
+  /* Opens the entry form filled in with an existing registration; saving replaces the rabbits and sends the entry back for review. */
+  App.actions.editEntry = (el) => {
+    const reg = App.db.registrations.find((r) => r.id === el.dataset.id && r.householdId === App.memberId());
+    if (!reg) return App.toast("Select a current registration for your household.");
+    App.ui.entryDraft = { catalogId: reg.catalogId, editId: reg.id, exhibitorId: reg.exhibitorId, email: reg.email || App.household(App.memberId()).email, rabbits: reg.rabbits.map((r) => ({ ear: r.ear, breed: r.breed, variety: r.variety, sex: r.sex, className: r.className, shows: [...r.shows] })), error: "" };
+    delete App.ui.steps["entry-steps"];
+    App.go("registershow/" + reg.catalogId);
+  };
+  App.useSavedRabbit = (index, id) => {
+    const saved = (App.db.rabbits || []).find((r) => r.id === id);
+    if (!saved) return;
+    const draft = captureDraft();
+    Object.assign(draft.rabbits[index], { ear: saved.ear, breed: saved.breed, variety: saved.variety, sex: saved.sex });
+    App.ui.steps["entry-steps"] = { ...(App.ui.steps["entry-steps"] || {}), open: index + 1 };
+    App.render();
+  };
   App.actions.addEntryRabbit = () => {
     const draft = captureDraft();
     draft.rabbits.push(newRabbit());

@@ -212,7 +212,7 @@ ${navigation(App.db.hostClubs ? [...ADMIN_NAV.slice(0, 6), ["hostclubs", "Host c
 <div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["me", "My account"], ["memberships", "Memberships"], ...(App.db.hostClubs ? [["joinclub", "Join a club"]] : []), ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Sweeps"], ["standings", "Standings"], ["breeders", "Breeders"], ...(App.db.hostClubs ? [["clubs", "Clubs"]] : [])];
+    const nav = [["me", "My account"], ["memberships", "Memberships"], ...(App.db.hostClubs ? [["joinclub", "Join a club"]] : []), ["registershows", "My shows"], ...(App.db.rabbits ? [["rabbits", "My rabbits"]] : []), ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Sweeps"], ["standings", "Standings"], ["breeders", "Breeders"], ...(App.db.hostClubs ? [["clubs", "Clubs"]] : [])];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a href="#me" data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
@@ -324,7 +324,7 @@ ${navigation(nav, on)}
       App.go("showadmin");
       return;
     }
-    const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host", "clubs", "joinclub"];
+    const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host", "clubs", "joinclub", "rabbits"];
     if (App.auth?.enabled && MEMBER_VIEWS.includes(name) && !App.auth.session?.is_admin && App.auth.session?.workspace !== "member") {
       App.ui.signinNext = { workspace: "member", route: hash };
       App.go(App.auth.session ? WORKSPACES[App.auth.session.workspace].route : "signin/member");
