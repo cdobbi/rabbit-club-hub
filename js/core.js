@@ -214,7 +214,7 @@ ${navigation(nav, on)}
     breeders: "Search the directory by name, rabbitry, city or state.",
     host: "Find a show, enter the requested details and submit a sanction request. Card payments are simulated; no money is collected.",
     join: "Choose a club and membership plan, then complete and save the application. To identify another member, enter a first and last name, or a first name with an email, phone number, or membership number. Card payments are simulated; no money is collected.",
-    applications: "Choose a club to apply or review the household's membership applications.",
+    applications: "Choose a club to apply, or review your membership applications.",
     memberships: "Choose a club to apply, or review memberships and applications. Card payments are simulated; no money is collected.",
     me: "Use the account links to explore memberships, show entries, sanctions and points.",
     mysanctions: "Review linked sanctions, or select Request a breed sanction. Card payments are simulated; no money is collected.",
