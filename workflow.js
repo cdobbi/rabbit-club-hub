@@ -89,6 +89,34 @@ async function migrateWorkflow(client) {
       data jsonb NOT NULL
     );
     CREATE INDEX IF NOT EXISTS rch_club_payments_club_idx ON rch_club_payments(club_id);
+    ALTER TABLE rch_shows ADD COLUMN IF NOT EXISTS entries_open boolean NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS rch_show_registrations (
+      id text PRIMARY KEY,
+      show_id uuid NOT NULL REFERENCES rch_shows(id),
+      host_club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      member_id uuid NOT NULL REFERENCES rch_members(id),
+      data jsonb NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS rch_show_registrations_show_idx ON rch_show_registrations(show_id);
+    CREATE INDEX IF NOT EXISTS rch_show_registrations_host_idx ON rch_show_registrations(host_club_id);
+    CREATE INDEX IF NOT EXISTS rch_show_registrations_member_idx ON rch_show_registrations(member_id);
+    ALTER TABLE rch_sanction_requests ALTER COLUMN requester_member_id DROP NOT NULL;
+    ALTER TABLE rch_sanction_requests ALTER COLUMN host_club_id DROP NOT NULL;
+    ALTER TABLE rch_sanction_requests ALTER COLUMN show_id DROP NOT NULL;
+    ALTER TABLE rch_sanction_requests ADD COLUMN IF NOT EXISTS manual jsonb;
+    ALTER TABLE rch_sanction_requests ADD COLUMN IF NOT EXISTS handoff jsonb;
+    ALTER TABLE rch_sanction_requests ADD COLUMN IF NOT EXISTS processed_on date;
+    ALTER TABLE rch_sanction_requests ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'Portal';
+    CREATE TABLE IF NOT EXISTS rch_report_files (
+      id text PRIMARY KEY,
+      request_id text NOT NULL REFERENCES rch_sanction_requests(id),
+      filename text NOT NULL,
+      content_type text NOT NULL,
+      size integer NOT NULL CHECK (size > 0),
+      data bytea NOT NULL,
+      uploaded_on date NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS rch_report_files_request_idx ON rch_report_files(request_id);
   `);
 }
 
@@ -96,13 +124,16 @@ const REQUEST_SQL = `
   SELECT r.id, r.breed_club_id, r.host_club_id, r.show_id, r.requester_member_id, r.requested_by, r.requester_email,
          r.beneficiary, r.payment_method, r.payment_note, to_char(r.received_on, 'YYYY-MM-DD') AS received_on,
          r.status, r.paid, r.payments, r.sanctions, to_char(r.issued_on, 'YYYY-MM-DD') AS issued_on, r.shows,
-         to_char(r.report_received_on, 'YYYY-MM-DD') AS report_received_on, r.report_by,
-         h.name AS host_name, h.settings AS host_settings, b.name AS breed_name, b.settings AS breed_settings,
-         s.city, s.state, to_char(s.show_date, 'YYYY-MM-DD') AS show_date
+         to_char(r.report_received_on, 'YYYY-MM-DD') AS report_received_on, r.report_by, r.manual, r.handoff, r.source,
+         to_char(r.processed_on, 'YYYY-MM-DD') AS processed_on,
+         (SELECT json_build_object('id', f.id, 'filename', f.filename, 'size', f.size) FROM rch_report_files f WHERE f.request_id = r.id ORDER BY f.id DESC LIMIT 1) AS report_file,
+         COALESCE(h.name, r.manual->>'club') AS host_name, h.settings AS host_settings, b.name AS breed_name, b.settings AS breed_settings,
+         COALESCE(s.city, r.manual->>'city') AS city, COALESCE(s.state, r.manual->>'state') AS state,
+         COALESCE(to_char(s.show_date, 'YYYY-MM-DD'), r.manual->>'date') AS show_date
   FROM rch_sanction_requests r
-  JOIN rch_clubs h ON h.id = r.host_club_id
+  LEFT JOIN rch_clubs h ON h.id = r.host_club_id
   JOIN rch_clubs b ON b.id = r.breed_club_id
-  JOIN rch_shows s ON s.id = r.show_id`;
+  LEFT JOIN rch_shows s ON s.id = r.show_id`;
 
 const RESULT_SQL = `
   SELECT x.id, x.request_id, x.host_club_id, x.breed_club_id, x.member_id, x.arba, x.show_name, x.division, x.variety,
@@ -135,6 +166,16 @@ function clubObject(row) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MULTI_PERSON_PLANS = ["Family", "Husband/Wife"];
+const REPORT_TYPES = { csv: "text/csv", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", tif: "image/tiff", tiff: "image/tiff" };
+function reportLooksValid(type, data) {
+  const starts = (...bytes) => bytes.every((byte, i) => data[i] === byte);
+  if (type === "application/pdf") return starts(0x25, 0x50, 0x44, 0x46);
+  if (type === "image/png") return starts(0x89, 0x50, 0x4e, 0x47);
+  if (type === "image/jpeg") return starts(0xff, 0xd8, 0xff);
+  if (type === "image/webp") return starts(0x52, 0x49, 0x46, 0x46) && data.subarray(8, 12).toString("ascii") === "WEBP";
+  if (type === "image/tiff") return starts(0x49, 0x49, 0x2a, 0x00) || starts(0x4d, 0x4d, 0x00, 0x2a);
+  return !data.includes(0) && data.toString("utf8").trim().length > 0;
+}
 
 const householdOf = (m, member = true) => ({
   id: m.id, name: m.name, plan: m.plan || "Individual", region: m.region || "Domestic", joined: m.joined || "", expires: m.expires || "",
@@ -143,19 +184,22 @@ const householdOf = (m, member = true) => ({
 });
 
 function eventOf(r) {
-  const secretary = r.host_settings?.secretary || {};
+  const secretary = r.host_settings?.secretary || { name: r.manual?.secretary, email: r.manual?.secEmail };
+  const processed = !!r.processed_on;
   const event = {
     id: r.id, catalogId: r.show_id, club: r.host_name, city: r.city, state: r.state, date: r.show_date,
     secretary: secretary.name || "(not given)", secEmail: secretary.email || "",
     requestedBy: r.requested_by, requesterEmail: r.requester_email, requesterHouseholdId: r.requester_member_id,
-    beneficiary: r.beneficiary, source: "Portal", receivedOn: r.received_on, status: r.status, paid: r.paid,
-    paymentMethod: r.payment_method, report: r.status === "sanctioned" && r.show_date < B.today() ? "pending" : "upcoming",
-    reportOn: null, note: r.payment_note, shows: r.shows, issuedOn: r.issued_on,
+    beneficiary: r.beneficiary, source: r.source || "Portal", receivedOn: r.received_on, status: r.status, paid: r.paid,
+    paymentMethod: r.payment_method, report: processed ? "processed" : r.status === "sanctioned" && r.show_date < B.today() ? "pending" : "upcoming",
+    reportOn: r.processed_on, note: r.payment_note, shows: r.shows, issuedOn: r.issued_on,
     breedClubId: r.breed_club_id, breedClubName: r.breed_name, hostClubId: r.host_club_id,
   };
   if (r.report_received_on) {
-    event.reportDelivery = { on: r.report_received_on, by: r.report_by || r.host_name, fromClubId: r.host_club_id, toClub: r.breed_settings?.abbr || r.breed_name, kind: "entered" };
+    event.reportDelivery = { on: r.report_received_on, by: r.report_by || r.host_name, fromClubId: r.host_club_id, toClub: r.breed_settings?.abbr || r.breed_name,
+      kind: r.report_file ? "file" : "entered", ...(r.report_file ? { filename: r.report_file.filename, size: r.report_file.size, fileId: r.report_file.id } : {}) };
   }
+  if (r.handoff) event.reportHandoffOverride = r.handoff;
   return event;
 }
 
@@ -170,7 +214,7 @@ function resultOf(x) {
 }
 
 const catalogOf = (s) => ({
-  id: s.id, club: s.host_name, showClubId: s.host_club_id, entriesOpen: false,
+  id: s.id, club: s.host_name, showClubId: s.host_club_id, entriesOpen: !!s.entries_open,
   secretary: s.host_settings?.secretary?.name || "", secEmail: s.host_settings?.secretary?.email || "",
   date: s.show_date, city: s.city, state: s.state, shows: s.shows,
 });
@@ -178,7 +222,9 @@ const catalogOf = (s) => ({
 const hostClubOf = (row, members) => ({
   id: row.id, name: row.name, secretary: row.settings?.secretary?.name || "", email: row.settings?.secretary?.email || "",
   members: members.map((m) => ({ id: m.id, householdId: m.id, name: m.name, email: m.email, phone: m.phone || "", address: m.address || "", division: m.division || "Adult", dob: m.dob || "", role: "Member", expires: m.expires || "" })),
-  officers: [], judges: [], judgingHistory: [], votingUrl: "", ...(row.settings?.dues ? { dues: row.settings.dues } : {}),
+  officers: row.settings?.officers || [], judges: row.settings?.judges || [], judgingHistory: row.settings?.judgingHistory || [],
+  votingUrl: row.settings?.votingUrl || "", ...(row.settings?.dues ? { dues: row.settings.dues } : {}),
+  ...(Number.isFinite(row.settings?.entryFee) ? { entryFee: row.settings.entryFee } : {}),
 });
 
 function createWorkflow(pool, ErrorClass) {
@@ -203,13 +249,13 @@ function createWorkflow(pool, ErrorClass) {
     if (!rows[0] || (workspace && rows[0].workspace !== workspace)) fail("Club not found.");
     return rows[0];
   };
-  const requestRows = async (client, where, params) => (await client.query(`${REQUEST_SQL} WHERE ${where} ORDER BY s.show_date, r.id`, params)).rows;
+  const requestRows = async (client, where, params) => (await client.query(`${REQUEST_SQL} WHERE ${where} ORDER BY COALESCE(s.show_date, NULLIF(r.manual->>'date', '')::date), r.id`, params)).rows;
   const resultRows = async (client, where, params) => (await client.query(`${RESULT_SQL} WHERE ${where} ORDER BY s.show_date, x.id`, params)).rows.map(resultOf);
   const pointRows = async (client, where, params) => (await client.query(
     `SELECT id, breed_club_id, member_id, data FROM rch_point_entries WHERE ${where} ORDER BY id`, params,
   )).rows.map((p) => ({ ...p.data, id: p.id, householdId: p.member_id, personId: p.member_id, breedClubId: p.breed_club_id }));
   const publishedShows = async (client, where = "TRUE", params = []) => (await client.query(
-    `SELECT s.id, s.host_club_id, s.city, s.state, s.shows, to_char(s.show_date, 'YYYY-MM-DD') AS show_date,
+    `SELECT s.id, s.host_club_id, s.city, s.state, s.shows, s.entries_open, to_char(s.show_date, 'YYYY-MM-DD') AS show_date,
             h.name AS host_name, h.settings AS host_settings
      FROM rch_shows s JOIN rch_clubs h ON h.id = s.host_club_id WHERE ${where} ORDER BY s.show_date, s.id`, params,
   )).rows.map(catalogOf);
@@ -229,6 +275,34 @@ function createWorkflow(pool, ErrorClass) {
   const clubPaymentRows = async (client, clubId) => (await client.query(
     "SELECT id, member_id, data FROM rch_club_payments WHERE club_id = $1 ORDER BY id", [clubId],
   )).rows.map((p) => ({ ...p.data, id: p.id, householdId: p.member_id }));
+
+  const registrationOf = (r) => ({ ...r.data, id: r.id, catalogId: r.show_id, showClubId: r.host_club_id, householdId: r.member_id, exhibitorId: r.member_id });
+  const registrationRows = async (client, where, params) => (await client.query(
+    `SELECT id, show_id, host_club_id, member_id, data FROM rch_show_registrations WHERE ${where} ORDER BY id`, params,
+  )).rows.map(registrationOf);
+  const saveRegistration = (client, row) => {
+    const { id, catalogId, showClubId, householdId, exhibitorId, ...data } = row;
+    return client.query("UPDATE rch_show_registrations SET data = $2 WHERE id = $1", [id, JSON.stringify(data)]);
+  };
+  async function entriesDb(client, showId, memberId) {
+    const [show] = UUID.test(showId || "") ? await publishedShows(client, "s.id = $1", [showId]) : [];
+    if (!show) fail("Select a show published by a participating host club.");
+    const host = await clubRow(client, show.showClubId, "show");
+    const [member] = memberId ? await membersById(client, [memberId]) : [];
+    return { host, db: Object.assign(B.buildSeed(), {
+      households: member ? [householdOf(member)] : [], showCatalog: [show], showClubs: [hostClubOf(host, [])],
+      registrations: await registrationRows(client, "show_id = $1", [showId]),
+    }) };
+  }
+  async function hostSettingsDb(client, clubId) {
+    const host = await clubRow(client, clubId, "show");
+    return { host, db: Object.assign(B.buildSeed(), { showClubs: [hostClubOf(host, [])] }) };
+  }
+  async function saveHostSetup(client, clubId, host, c) {
+    const settings = { ...(host.settings || {}), officers: c.officers, judges: c.judges, judgingHistory: c.judgingHistory, votingUrl: c.votingUrl,
+      ...(c.dues ? { dues: c.dues } : {}), ...(c.entryFee !== undefined ? { entryFee: c.entryFee } : {}) };
+    await client.query("UPDATE rch_clubs SET settings = $2 WHERE id = $1", [clubId, JSON.stringify(settings)]);
+  }
 
   async function clubLegacyData(client, clubId, extraMemberIds = []) {
     const club = await clubRow(client, clubId);
@@ -294,6 +368,7 @@ function createWorkflow(pool, ErrorClass) {
         data.applications = hostData.db.applications;
         data.clubPayments = hostData.db.clubPayments;
         data.showCatalog = await publishedShows(client, "s.host_club_id = $1", [account.club_id]);
+        data.registrations = await registrationRows(client, "host_club_id = $1", [account.club_id]);
         data.showResults = await resultRows(client, "x.host_club_id = $1", [account.club_id]);
         const exhibitors = new Map();
         for (const id of breedIds) for (const m of await clubMembers(client, id)) exhibitors.set(m.id, { id: m.id, name: m.name });
@@ -323,6 +398,7 @@ function createWorkflow(pool, ErrorClass) {
           showCatalog: (await publishedShows(client)).filter((s) => s.shows.length), breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
           memberships, allApplications: apps.map(applicationOf), applications: apps.map(applicationOf), clubPayments: [],
+          registrations: await registrationRows(client, "member_id = $1", [account.member_id]),
         });
         data.showClubs = hostRows.map((row) => hostClubOf(row, memberships.filter((r) => r.club_id === row.id).map((r) => ({ ...member, ...r }))));
       }
@@ -333,6 +409,18 @@ function createWorkflow(pool, ErrorClass) {
   }
 
   const setSeq = async (client, db) => { db.seq = Number((await client.query("SELECT nextval('rch_record_seq') AS n")).rows[0].n); };
+  async function issueNumbers(client, r, breedRow) {
+    const club = clubObject(breedRow);
+    if (!/^[A-Z]{1,5}$/.test(club.prefix)) fail("Set the sanction prefix in Settings before approving.");
+    const event = eventOf(r), issued = [];
+    for (const s of r.shows) {
+      issued.push({ id: await nextId(client, "S"), eventId: r.id, show: s.name, type: s.type, arba: s.arba, prefix: club.prefix,
+        number: club.prefix + s.arba, fee: B.feeFor(club, event, s), issuedOn: B.today() });
+    }
+    await client.query("UPDATE rch_sanction_requests SET status = 'sanctioned', issued_on = $2, sanctions = $3 WHERE id = $1", [r.id, B.today(), JSON.stringify(issued)]);
+    if (r.show_id) await client.query("INSERT INTO rch_show_breed_clubs (show_id, breed_club_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [r.show_id, r.breed_club_id]);
+    return issued;
+  }
   const upsertMembership = (client, clubId, memberId, m) => client.query(
     `INSERT INTO rch_club_memberships (club_id, member_id, plan, region, joined, expires, active) VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (club_id, member_id) DO UPDATE SET plan = EXCLUDED.plan, region = EXCLUDED.region,
@@ -468,15 +556,7 @@ function createWorkflow(pool, ErrorClass) {
       if (!r || r.breed_club_id !== account.club_id) fail("Request not found.");
       if (r.status !== "requested") fail("This request has already been handled.");
       if (!r.paid) fail("Record the payment before approving this request.");
-      const club = clubObject(await clubRow(client, account.club_id, "breed"));
-      if (!/^[A-Z]{1,5}$/.test(club.prefix)) fail("Set the sanction prefix in Settings before approving.");
-      const event = eventOf(r), issued = [];
-      for (const s of r.shows) {
-        issued.push({ id: await nextId(client, "S"), eventId: r.id, show: s.name, type: s.type, arba: s.arba, prefix: club.prefix,
-          number: club.prefix + s.arba, fee: B.feeFor(club, event, s), issuedOn: B.today() });
-      }
-      await client.query("UPDATE rch_sanction_requests SET status = 'sanctioned', issued_on = $2, sanctions = $3 WHERE id = $1", [r.id, B.today(), JSON.stringify(issued)]);
-      await client.query("INSERT INTO rch_show_breed_clubs (show_id, breed_club_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [r.show_id, r.breed_club_id]);
+      const issued = await issueNumbers(client, r, await clubRow(client, account.club_id, "breed"));
       return { numbers: issued.map((s) => s.number) };
     },
 
@@ -487,6 +567,112 @@ function createWorkflow(pool, ErrorClass) {
       );
       if (!rowCount) fail("Request not found.");
       return {};
+    },
+
+    async saveManualSanction(client, account, body) {
+      role(account, "breed");
+      const breedRow = await clubRow(client, account.club_id, "breed");
+      const club = clubObject(breedRow), today = B.today(), errors = [];
+      const dateOk = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+      const shows = (Array.isArray(body.shows) ? body.shows : []).map((s) => ({
+        name: String(s?.name || "").trim(), type: s?.type, arba: String(s?.arba || "").replace(/\s/g, "").toUpperCase(),
+      })).filter((s) => s.name || s.arba);
+      const clubName = String(body.club || "").trim(), city = String(body.city || "").trim(), state = String(body.state || "").trim();
+      let requestedBy = "", requesterEmail = "", secEmail = "", secretary = "";
+      if (!clubName || clubName.length > 200) errors.push("Enter the host club putting on the show.");
+      if (!dateOk(body.date)) errors.push("Enter the show date.");
+      try { secretary = B.personName(body.secretary); } catch (error) { errors.push(error.message); }
+      try { requestedBy = B.personName(body.requestedBy, true); } catch (error) { errors.push(error.message); }
+      try { secEmail = B.contactEmail(body.secEmail, true); requesterEmail = B.contactEmail(body.requesterEmail, true); } catch (error) { errors.push(error.message); }
+      if (!shows.length) errors.push("Add at least one sanction.");
+      if (!["Mail", "Email", "Phone", "At a show", "Other"].includes(body.source)) errors.push("Choose how the request came in.");
+      if (!dateOk(body.receivedOn)) errors.push("Enter the date received.");
+      const received = body.payStatus === "received";
+      if (received && !["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"].includes(body.method)) errors.push("Choose how the payment was received.");
+      if (received && body.method === "Check" && !String(body.ref || "").trim()) errors.push("Enter the check number.");
+      if (received && !dateOk(body.paidOn)) errors.push("Enter the date paid or mailed.");
+      if (!received && !["Check", "Card (demo)"].includes(body.method)) errors.push("Choose check or card payment.");
+      let show = null;
+      if (body.catalogId) {
+        [show] = UUID.test(body.catalogId) ? await publishedShows(client, "s.id = $1", [body.catalogId]) : [];
+        if (!show || show.club !== clubName || show.date !== body.date || show.city !== city || show.state !== state ||
+            shows.some((s) => !show.shows.some((p) => p.arba === s.arba && p.name === s.name && p.type === s.type))) errors.push("The published event changed. Select it again before saving.");
+      }
+      const { rows: taken } = await client.query(
+        `SELECT DISTINCT e->>'arba' AS arba FROM rch_sanction_requests r, jsonb_array_elements(r.shows) e WHERE r.status <> 'declined' AND e->>'arba' = ANY($1)`,
+        [shows.map((s) => s.arba)],
+      );
+      const seen = new Set();
+      shows.forEach((s, i) => {
+        if (!s.name || s.name.length > 100) errors.push(`Row ${i + 1}: enter the show name.`);
+        if (!["Open", "Youth"].includes(s.type)) errors.push(`Row ${i + 1}: choose Open or Youth.`);
+        if (!/^[A-Z0-9]{5,10}$/.test(s.arba)) errors.push(`Row ${i + 1}: the ARBA # should look like ZOA0601.`);
+        else if (taken.some((t) => t.arba === s.arba)) errors.push(`Row ${i + 1}: ${s.arba} is already sanctioned or requested.`);
+        else if (seen.has(s.arba)) errors.push(`Row ${i + 1}: ${s.arba} is listed twice.`);
+        seen.add(s.arba);
+      });
+      if (errors.length) fail(errors[0] + (errors.length > 1 ? ` (${errors.length - 1} more to fix)` : ""));
+      const id = await nextId(client, "E");
+      const name = requestedBy || "(not given)";
+      await client.query(
+        `INSERT INTO rch_sanction_requests (id, breed_club_id, host_club_id, show_id, requester_member_id, requested_by, requester_email, beneficiary,
+           payment_method, payment_note, received_on, status, shows, manual, source)
+         VALUES ($1, $2, $3, $4, NULL, $5, $6, $5, $7, $8, $9, 'requested', $10, $11, $12)`,
+        [id, account.club_id, show?.showClubId || null, show?.id || null, name, requesterEmail, body.method, String(body.note || "").trim().slice(0, 200), body.receivedOn,
+          JSON.stringify(shows), JSON.stringify({ club: clubName, city, state, date: body.date, secretary, secEmail }), body.source],
+      );
+      if (!received) return { id, issued: [] };
+      const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1`, [id]);
+      const payment = { id: await nextId(client, "P"), date: body.paidOn, kind: "Sanction", eventId: id, amount: B.eventTotal(club, eventOf(r)), method: body.method, ref: String(body.ref || "").trim().slice(0, 200), note: clubName };
+      await client.query("UPDATE rch_sanction_requests SET paid = true, payments = $2 WHERE id = $1", [id, JSON.stringify([payment])]);
+      r.paid = true;
+      const issued = await issueNumbers(client, r, breedRow);
+      return { id, issued: issued.map((s) => s.number) };
+    },
+
+    async markReportProcessed(client, account, body) {
+      role(account, "breed");
+      const { rowCount } = await client.query(
+        "UPDATE rch_sanction_requests SET processed_on = $3 WHERE id = $1 AND breed_club_id = $2 AND status = 'sanctioned'", [body.id, account.club_id, B.today()],
+      );
+      if (!rowCount) fail("Show not found.");
+      return {};
+    },
+
+    async updateReportHandoff(client, account, body) {
+      if (!["show", "breed"].includes(account.workspace)) fail("This account cannot do that.");
+      role(account, account.workspace);
+      const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [body.id]);
+      const host = account.workspace === "show";
+      if (!r || (host ? r.host_club_id : r.breed_club_id) !== account.club_id) fail("This show does not belong to your club.");
+      if (!["issue", "received"].includes(body.status) || (!host && body.status !== "received")) fail("Choose a valid handoff status.");
+      if (r.status !== "sanctioned" || !r.paid || r.show_date > B.today()) fail("A paid, issued sanction and completed show are required.");
+      const by = host ? r.host_settings?.secretary?.name || r.host_name : clubObject(await clubRow(client, account.club_id, "breed")).adminName || r.breed_name;
+      const handoff = { status: body.status, source: host ? "host" : "breed", on: B.today(), by, note: text(body.note, "a handoff note", 1000) };
+      await client.query("UPDATE rch_sanction_requests SET handoff = $2 WHERE id = $1", [r.id, JSON.stringify(handoff)]);
+      return {};
+    },
+
+    async uploadReport(client, account, body) {
+      role(account, "show");
+      const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [body.requestId]);
+      if (!r || r.host_club_id !== account.club_id) fail("This show does not belong to your club.");
+      if (r.status !== "sanctioned" || !r.paid) fail("The breed sanction must be paid and issued before this handoff.");
+      if (r.show_date > B.today()) fail("Reports can be handed off after the show date.");
+      if (r.report_received_on || r.processed_on) fail("This report is already received or processed.");
+      const filename = text(body.filename, "a file name", 200);
+      const type = REPORT_TYPES[(filename.toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1]];
+      if (!type || typeof body.data !== "string") fail("Choose a CSV, PDF or image report.");
+      const data = Buffer.from(body.data, "base64");
+      if (!data.length) fail("The report file is empty.");
+      if (data.length > 10 * 1024 * 1024) fail("The report file is larger than 10 MB.");
+      if (!reportLooksValid(type, data)) fail("The file does not look like a valid report of that type.");
+      await client.query(
+        "INSERT INTO rch_report_files (id, request_id, filename, content_type, size, data, uploaded_on) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [await nextId(client, "F"), r.id, filename.replace(/[\u0000-\u001f\u007f"\\/]/g, "_"), type, data.length, data, B.today()],
+      );
+      await client.query("UPDATE rch_sanction_requests SET report_received_on = $2, report_by = $3, handoff = NULL WHERE id = $1", [r.id, B.today(), r.host_settings?.secretary?.name || r.host_name]);
+      return { filename };
     },
 
     async saveSettings(client, account, body) {
@@ -542,7 +728,7 @@ function createWorkflow(pool, ErrorClass) {
         );
       }
       await client.query(
-        "UPDATE rch_sanction_requests SET report_received_on = COALESCE(report_received_on, $2), report_by = COALESCE(report_by, $3) WHERE id = $1",
+        "UPDATE rch_sanction_requests SET report_received_on = COALESCE(report_received_on, $2), report_by = COALESCE(report_by, $3), handoff = NULL WHERE id = $1",
         [r.id, entered, r.host_settings?.secretary?.name || r.host_name],
       );
       return { saved: rows.length };
@@ -717,6 +903,105 @@ function createWorkflow(pool, ErrorClass) {
       await client.query("UPDATE rch_members SET email = $2, phone = $3, address = $4, state = $5 WHERE id = $1", [account.member_id, email, phone, address, state]);
       return {};
     },
+
+    async toggleShowEntries(client, account, body) {
+      role(account, "show");
+      const { rows: [show] } = await client.query("SELECT entries_open FROM rch_shows WHERE id = $1 AND host_club_id = $2 FOR UPDATE", [body.id, account.club_id]);
+      if (!show) fail("Published show not found.");
+      const { db } = await entriesDb(client, body.id, null);
+      try { B.setEntriesOpen(db, body.id, account.club_id, !show.entries_open, B.today()); } catch (error) { fail(error.message); }
+      await client.query("UPDATE rch_shows SET entries_open = $2 WHERE id = $1", [body.id, !show.entries_open]);
+      return { open: !show.entries_open };
+    },
+
+    async submitRegistration(client, account, body) {
+      role(account, "member");
+      const { db } = await entriesDb(client, body.catalogId, account.member_id);
+      await setSeq(client, db);
+      let row;
+      try {
+        row = B.submitRegistration(db, body.catalogId, { ...body, householdId: account.member_id, exhibitorId: account.member_id }, B.today());
+      } catch (error) { fail(error.message); }
+      const { id, catalogId, showClubId, householdId, exhibitorId, ...data } = row;
+      await client.query(
+        "INSERT INTO rch_show_registrations (id, show_id, host_club_id, member_id, data) VALUES ($1, $2, $3, $4, $5)",
+        [id, catalogId, showClubId, account.member_id, JSON.stringify(data)],
+      );
+      return { id };
+    },
+
+    async withdrawRegistration(client, account, body) {
+      role(account, "member");
+      const { rows: [reg] } = await client.query("SELECT show_id FROM rch_show_registrations WHERE id = $1 AND member_id = $2 FOR UPDATE", [body.id, account.member_id]);
+      if (!reg) fail("Select a current registration for your household.");
+      const { db } = await entriesDb(client, reg.show_id, account.member_id);
+      let row;
+      try { row = B.withdrawRegistration(db, account.member_id, body.id); } catch (error) { fail(error.message); }
+      await saveRegistration(client, row);
+      return {};
+    },
+
+    async recordEntryPayment(client, account, body) {
+      role(account, "show");
+      const { rows: [reg] } = await client.query("SELECT show_id FROM rch_show_registrations WHERE id = $1 AND host_club_id = $2 FOR UPDATE", [body.id, account.club_id]);
+      if (!reg) fail("Choose an active registration belonging to this host club.");
+      const { db } = await entriesDb(client, reg.show_id, null);
+      let row;
+      try { row = B.recordEntryPayment(db, account.club_id, body.id, { amount: Number(body.amount), method: body.method, ref: body.ref }, B.today()); } catch (error) { fail(error.message); }
+      await saveRegistration(client, row);
+      return {};
+    },
+
+    async reviewRegistration(client, account, body) {
+      role(account, "show");
+      const { rows: [reg] } = await client.query("SELECT show_id FROM rch_show_registrations WHERE id = $1 AND host_club_id = $2 FOR UPDATE", [body.id, account.club_id]);
+      if (!reg) fail("That registration does not belong to this host club.");
+      const { db } = await entriesDb(client, reg.show_id, null);
+      let row;
+      try { row = B.reviewRegistration(db, account.club_id, body.id, body.status, body.note); } catch (error) { fail(error.message); }
+      await saveRegistration(client, row);
+      return {};
+    },
+
+    async saveHostContact(client, account, body) {
+      role(account, "show");
+      const { host, db } = await hostSettingsDb(client, account.club_id);
+      await setSeq(client, db);
+      let row;
+      try { row = B.saveHostContact(db, account.club_id, body.kind, body, body.id || undefined); } catch (error) { fail(error.message); }
+      await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
+      return { id: row.id };
+    },
+
+    async verifyJudge(client, account, body) {
+      role(account, "show");
+      const { host, db } = await hostSettingsDb(client, account.club_id);
+      const judge = db.showClubs[0].judges.find((j) => j.id === body.id);
+      if (!judge) fail("Judge not found for this host club.");
+      try { B.contactEmail(judge.email); } catch (error) { fail(error.message); }
+      judge.demoEmailVerified = true;
+      await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
+      return {};
+    },
+
+    async addJudgingDate(client, account, body) {
+      role(account, "show");
+      const { host, db } = await hostSettingsDb(client, account.club_id);
+      await setSeq(client, db);
+      try { B.addJudgingDate(db, account.club_id, body); } catch (error) { fail(error.message); }
+      await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
+      return {};
+    },
+
+    async saveHostSettings(client, account, body) {
+      role(account, "show");
+      const { host, db } = await hostSettingsDb(client, account.club_id);
+      const input = { Individual: Number(body.Individual), Youth: Number(body.Youth), Family: Number(body.Family), votingUrl: body.votingUrl,
+        entryFee: body.entryFee === undefined || body.entryFee === "" ? undefined : Number(body.entryFee) };
+      try { B.saveHostSettings(db, account.club_id, input); } catch (error) { fail(error.message); }
+      await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
+      return {};
+    },
   };
 
   async function operate(account, name, body) {
@@ -739,7 +1024,18 @@ function createWorkflow(pool, ErrorClass) {
     }
   }
 
-  return { records, operate };
+  async function readReportFile(account, id) {
+    if (!account || account.is_admin) fail("Sign in to download reports.");
+    const { rows: [file] } = await pool.query(
+      `SELECT f.filename, f.content_type, f.data, r.host_club_id, r.breed_club_id FROM rch_report_files f
+       JOIN rch_sanction_requests r ON r.id = f.request_id WHERE f.id = $1`, [id],
+    );
+    const allowed = file && ((account.workspace === "breed" && file.breed_club_id === account.club_id) || (account.workspace === "show" && file.host_club_id === account.club_id));
+    if (!allowed) fail("Report not found.");
+    return file;
+  }
+
+  return { records, operate, readReportFile };
 }
 
 module.exports = { migrateWorkflow, createWorkflow };

@@ -212,6 +212,7 @@ function createAccounts(databaseUrl) {
   const workflow = createWorkflow(pool, AccountError);
   const records = async (token) => workflow.records(await getSession(token));
   const operate = async (token, name, body) => workflow.operate(await getSession(token), name, body);
+  const reportFile = async (token, id) => workflow.readReportFile(await getSession(token), id);
 
   async function hasAdministrator() {
     const { rows } = await pool.query("SELECT 1 FROM rch_accounts WHERE is_admin = true LIMIT 1");
@@ -337,7 +338,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  return { migrate, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };

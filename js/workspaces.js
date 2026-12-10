@@ -241,12 +241,12 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>
 <p class="demo-instruction">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
 <p class="demo-instruction">Publish ARBA numbers once; members select shows and the breed secretary confirms payment and adds the prefix. Members submit rabbits to participating shows; host secretaries review the same entries. Membership and sanctions remain separate.</p>
-<p class="demo-instruction">Judging, check-in, automated report generation and report parsing are future work. Handoff entries save metadata only; no report is transmitted or processed. Breed clubs review results and apply their approved points rules.</p>
+<p class="demo-instruction">Judging, check-in, automated report generation and report parsing are future work. Hosts send show reports by entering the show outcomes or uploading a report file. Breed clubs review results and apply their approved points rules.</p>
 <div class="card scroll sheet"><table><thead><tr><th>Workflow</th><th>Status</th></tr></thead><tbody>
 <tr><td>Shows and sanctions</td><td><a data-go="showadmin">Shows</a></td></tr>
 <tr><td>Entries</td><td><a href="#showentries" data-go="showentries">Entries</a></td></tr>
 <tr><td>Judging and reports</td><td>Future work</td></tr>
-<tr><td>Report handoff</td><td>Handoff entry</td></tr>
+<tr><td>Report handoff</td><td><a data-go="showadmin">Send a show report</a></td></tr>
 <tr><td>Show status</td><td><a data-go="showadmin">Show status</a> / <a data-go="sanctions">breed review</a></td></tr>
 <tr><td>Points</td><td>Points</td></tr>
 </tbody></table></div>

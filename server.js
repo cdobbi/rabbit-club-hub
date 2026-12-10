@@ -105,6 +105,11 @@ async function createLocalServer(options = {}) {
           if (url.pathname === "/api/accounts/shared-records" && req.method === "GET") {
             return reply(200, await accounts.sharedRecords(sessionToken));
           }
+          if (url.pathname.startsWith("/api/accounts/report-file/") && req.method === "GET") {
+            const file = await accounts.reportFile(sessionToken, decodeURIComponent(url.pathname.slice("/api/accounts/report-file/".length)));
+            res.writeHead(200, { "Content-Type": file.content_type, "Content-Disposition": `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`, "Cache-Control": "no-store", ...headers });
+            return res.end(file.data);
+          }
           if (url.pathname === "/api/accounts/records" && req.method === "GET") {
             return reply(200, await accounts.records(sessionToken));
           }
@@ -113,7 +118,7 @@ async function createLocalServer(options = {}) {
           if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Expected JSON." });
           const chunks = [];
           let size = 0;
-          const limit = url.pathname.startsWith("/api/accounts/action/") ? 262144 : 8192;
+          const limit = url.pathname === "/api/accounts/action/uploadReport" ? 15 * 1024 * 1024 : url.pathname.startsWith("/api/accounts/action/") ? 262144 : 8192;
           for await (const chunk of req) {
             size += chunk.length;
             if (size > limit) return reply(413, { error: "Account request is too large." });
@@ -212,8 +217,9 @@ async function createLocalServer(options = {}) {
       const asset = STATIC_FILES.get(url.pathname);
       if (!asset) return reply(404, { error: "Not found." });
       const content = await fs.readFile(path.join(ROOT, asset[0]));
+      const body = asset[0] === "index.html" ? Buffer.from(content.toString("utf8").replace('<meta name="rch-server" content="">', '<meta name="rch-server" content="1">')) : content;
       res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8", "Cache-Control": "no-store", ...headers });
-      res.end(req.method === "HEAD" ? undefined : content);
+      res.end(req.method === "HEAD" ? undefined : body);
     } catch (error) {
       console.error("Local data service error:", error.message);
       reply(error.status || 500, { error: error.status ? error.message : "Local data read/write failed. Check the server terminal. Your file was not replaced with seed data." });

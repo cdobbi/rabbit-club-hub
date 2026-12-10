@@ -95,6 +95,7 @@
       await App.loadRecords();
       return result;
     } catch (error) {
+      App.lastError = error.message;
       App.reportError(error);
       App.toast(error.message);
       return null;

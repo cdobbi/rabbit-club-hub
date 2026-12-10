@@ -2,8 +2,9 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH;
+  const serverBacked = document.querySelector?.('meta[name="rch-server"]')?.content === "1";
   const hostedPreview = (location.protocol === "http:" || location.protocol === "https:") &&
-    location.hostname !== "localhost" && location.hostname !== "127.0.0.1";
+    location.hostname !== "localhost" && location.hostname !== "127.0.0.1" && !serverBacked;
   const sampleMode = hostedPreview || new URLSearchParams(location.search).get("sample") === "1";
   const KEY = sampleMode ? "bch-sample-empty-v1" : "bch-empty-v1";
   let loadError;
@@ -220,15 +221,15 @@ ${navigation(nav, on)}
     mysanctions: "Review linked sanctions, or select Request a breed sanction. Card payments are simulated; no money is collected.",
     points: "Choose a points category and use the filters to explore the results.",
     results: "Choose a points category and use the filters to explore the results.",
-    registershows: "Choose an open show to enter rabbits, or expand an existing registration. Card payments are simulated; no money is collected.",
+    registershows: "Choose an open show to enter rabbits, or expand an existing registration. The host club records your entry fee when it receives it.",
     registershow: "Select an exhibitor, add rabbits and choose their shows before submitting.",
-    showadmin: "View your host club's shows, sanctions and report handoffs. Report handoffs save metadata only; no report is transmitted or processed.",
+    showadmin: "View your host club's shows, sanctions and report handoffs. To send a show report, enter the show outcomes (the breed club and each exhibitor receive them) or upload a report file (the breed club receives it).",
     showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
-    showentries: "Search and expand an exhibitor to review entries or record a receipt. Card payment records are simulated; no money is collected.",
+    showentries: "Search and expand an exhibitor to review entries or record a receipt.",
     showmembers: "Search your club's members, or open Review applications. Group email drafts put recipients after the first in BCC.",
     showapplications: "Expand a pending application to review it.",
-    hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts. Email verification is simulated and does not establish ownership. Group email drafts put recipients after the first in BCC.",
+    hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts. Recording verification only marks the email as verified; no message is sent. Group email drafts put recipients after the first in BCC.",
     judgehistory: "View judging dates or add an assignment for your host club.",
     hostsettings: "Enter your club's dues and optional voting link, then save.",
     showhistory: "View your host club's recorded shows and registration totals.",
@@ -237,12 +238,12 @@ ${navigation(nav, on)}
     m: "Review the membership details and use the available actions to edit or renew. Card payment records are simulated; no money is collected.",
     addmember: "Complete the membership and contact fields to add a member.",
     match: "Review each show name, choose its breed-club membership, or mark it as not a member.",
-    sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions. Report handoffs save metadata only; no report is transmitted or processed.",
+    sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions. Show reports sent by host clubs appear under Reports waiting: open the report or download the file, then mark it processed.",
     requests: "Open a request and record the payment before approving or declining it. Card payments are simulated; no money is collected.",
     newsanction: "Enter the request, show and sanction details, then save the record.",
     comms: "Explore the communication examples.",
     settings: "Review club settings and use the Save button to update sanction settings.",
-    records: "Choose a dataset to search or download, or review the records check. Card payment and report handoff entries are simulated; no money or reports are transferred.",
+    records: "Choose a dataset to search or download, or review the records check. Card payment entries are simulated; no money is collected.",
     reviewapplications: "Expand a pending application to record a decision and receipt. Card payments are simulated; no money is collected.",
     clubpoints: "Choose a points category and filters, or select Enter score-sheet points.",
     pointentry: "Choose the exhibitor and sanction, enter the awarded points, then save.",

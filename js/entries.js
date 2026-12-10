@@ -54,8 +54,8 @@ ${App.memberNav("registershows")}
 ${draft.error ? `<div class="err" role="alert">${esc(draft.error)}</div>` : ""}
 <form id="rabbit-entry-form" onsubmit="event.preventDefault();App.actions.submitEntry()">
 <div class="stepper" id="entry-steps">
-${App.stepOpen(0, "Who is entering", exhibitorName)}<div class="grid g11"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>${App.stepClose()}
-${draft.rabbits.map((rabbit, i) => `${App.stepOpen(1 + i, "Rabbit " + (i + 1), esc([rabbit.ear, rabbit.breed].filter(Boolean).join(" · ")), "entry-rabbit")}<fieldset class="entry-rabbit" data-index="${i}"><legend class="sr-only">Rabbit ${i + 1}</legend>
+${App.stepOpen(0, "Who is entering", exhibitorName)}<div class="grid g11" oninput="App.captureEntryDraft()" onchange="App.captureEntryDraft()"><div><label for="entry-exhibitor">Exhibitor</label><select id="entry-exhibitor">${h.people.map((p) => `<option value="${esc(p.id)}" ${draft.exhibitorId === p.id ? "selected" : ""}>${esc(p.name)} · ${esc(p.division)}</option>`).join("")}</select></div><div><label for="entry-email">Contact email</label><input id="entry-email" type="email" required maxlength="254" value="${esc(draft.email)}"></div></div>${App.stepClose()}
+${draft.rabbits.map((rabbit, i) => `${App.stepOpen(1 + i, "Rabbit " + (i + 1), esc([rabbit.ear, rabbit.breed].filter(Boolean).join(" · ")), "entry-rabbit")}<fieldset class="entry-rabbit" data-index="${i}" oninput="App.captureEntryDraft()" onchange="App.captureEntryDraft()"><legend class="sr-only">Rabbit ${i + 1}</legend>
 <div class="grid entry-fields">${[["ear", "Ear / tattoo"], ["breed", "Breed"], ["variety", "Variety"]].map(([field, label]) => `<div><label for="rabbit-${i}-${field}">${label}</label><input id="rabbit-${i}-${field}" data-field="${field}" required maxlength="100" value="${esc(rabbit[field])}"></div>`).join("")}
 <div><label for="rabbit-${i}-sex">Sex</label><select id="rabbit-${i}-sex" data-field="sex">${["Buck", "Doe"].map((sex) => `<option ${rabbit.sex === sex ? "selected" : ""}>${sex}</option>`).join("")}</select></div>
 <div><label for="rabbit-${i}-class">Class (per show catalog)</label><input id="rabbit-${i}-class" data-field="className" required maxlength="100" placeholder="e.g. Senior" value="${esc(rabbit.className)}"></div></div>
@@ -75,6 +75,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
     });
     return draft;
   }
+  App.captureEntryDraft = captureDraft;
   App.actions.addEntryRabbit = () => {
     const draft = captureDraft();
     draft.rabbits.push(newRabbit());
@@ -166,6 +167,7 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
     const exhibitor = App.$$("#host-entry-rows > details").find((row) => row.dataset.key === key);
     if (exhibitor) exhibitor.open = true;
   };
+  App.refreshHostEntry = refreshHostEntry;
   App.actions.recordEntryPayment = (form) => {
     try {
       const f = Object.fromEntries(new FormData(form));

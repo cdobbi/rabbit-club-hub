@@ -66,7 +66,7 @@
     const icon = { ok: "✓", warn: "!", fail: "✕" };
     return { admin: true, area: "records", title: "Records & Audit", html: `
 <div class="row" style="flex-wrap:wrap"><div><h1>Records &amp; Audit</h1><p class="demo-instruction">Everything the club has on file, cross-checked, and ready to download for an audit or to double-check.</p></div>
-<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" data-act="dlAll">⬇ Download all (CSV)</a><a class="btn ghost" data-act="dlBackup">⬇ Full backup (JSON)</a><label class="btn ghost" style="margin:0;color:var(--ink);font-size:15px">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="App.restore(this)"></label><a class="btn ghost" onclick="window.print()">🖨 Print</a></div></div>
+<div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" data-act="dlAll">⬇ Download all (CSV)</a><a class="btn ghost" data-act="dlBackup">⬇ Full backup (JSON)</a>${App.auth?.enabled ? "" : '<label class="btn ghost" style="margin:0;color:var(--ink);font-size:15px">⬆ Restore<input type="file" accept=".json" style="display:none" onchange="App.restore(this)"></label>'}<a class="btn ghost" onclick="window.print()">🖨 Print</a></div></div>
 
 <div class="card checks" style="margin-bottom:20px">
  <div class="row"><h2 style="margin:0">Records check</h2><div><span class="chip ok">${counts.ok} passed</span> ${counts.warn ? `<span class="chip warn">${counts.warn} to review</span>` : ""} ${counts.fail ? `<span class="chip bad">${counts.fail} problem${counts.fail > 1 ? "s" : ""}</span>` : ""}</div></div>

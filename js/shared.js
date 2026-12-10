@@ -172,6 +172,150 @@
     App.toast("Points saved");
   });
 
+  replace("submitEntry", async () => {
+    if (!App.guardSteps("entry-steps")) return;
+    if (!App.$("#rabbit-entry-form").reportValidity()) return;
+    const draft = App.captureEntryDraft();
+    const result = await App.workflow("submitRegistration", { catalogId: draft.catalogId, exhibitorId: draft.exhibitorId, email: draft.email, rabbits: draft.rabbits });
+    if (!result) return;
+    App.ui.entryDraft = null;
+    delete App.ui.steps["entry-steps"];
+    App.toast("Registration saved for show-secretary review.");
+    App.go("registershows");
+  });
+
+  replace("withdrawEntry", async (el) => {
+    if (!confirm("Withdraw this registration?")) return;
+    const result = await App.workflow("withdrawRegistration", { id: el.dataset.id });
+    if (result) App.render();
+  });
+
+  replace("recordEntryPayment", async (form) => {
+    const fields = Object.fromEntries(new FormData(form));
+    const result = await App.workflow("recordEntryPayment", { id: form.dataset.id, amount: fields.amount, method: fields.method, ref: fields.ref });
+    if (!result) return;
+    App.toast("Receipt recorded for this entry.");
+    App.refreshHostEntry(form);
+  });
+
+  replace("reviewEntry", async (form) => {
+    const fields = Object.fromEntries(new FormData(form));
+    const result = await App.workflow("reviewRegistration", { id: form.dataset.id, status: fields.status, note: fields.note });
+    if (!result) return;
+    App.toast("Review saved. MemberClubHub can see it.");
+    App.refreshHostEntry(form);
+  });
+
+  replace("toggleShowEntries", async (el) => {
+    const result = await App.workflow("toggleShowEntries", { id: el.dataset.id });
+    if (result) App.render();
+  });
+
+  replace("saveHostContact", async (form) => {
+    const result = await App.workflow("saveHostContact", { ...Object.fromEntries(new FormData(form)), kind: form.dataset.kind, id: form.dataset.id || "" });
+    if (!result) return;
+    App.ui.hostContact = null;
+    App.render();
+  });
+
+  replace("simulateJudgeVerification", async (el) => {
+    const result = await App.workflow("verifyJudge", { id: el.dataset.id });
+    if (!result) return;
+    App.toast("Verification entry saved.");
+    App.render();
+  });
+
+  replace("addJudgingDate", async (form) => {
+    const result = await App.workflow("addJudgingDate", Object.fromEntries(new FormData(form)));
+    if (result) App.render();
+  });
+
+  replace("saveHostSettings", async (form) => {
+    const result = await App.workflow("saveHostSettings", Object.fromEntries(new FormData(form)));
+    if (!result) return;
+    App.toast("Dues, entry fee and voting link saved for this host club.");
+    App.go("showmembers");
+  });
+
+  const toBase64 = async (file) => {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  };
+  replace("handoffReport", async () => {
+    const upload = App.ui.reportUpload;
+    if (!upload || upload.sending) return;
+    const box = App.$("#report-transfer"), progress = App.$("#report-transfer-progress"), message = App.$("#report-transfer-result");
+    const dialog = App.$("#report-upload-dialog");
+    if (!upload.file) {
+      box.hidden = false;
+      progress.hidden = true;
+      message.hidden = false;
+      message.textContent = "Choose a report file before sending.";
+      return;
+    }
+    upload.sending = true;
+    dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = true; });
+    App.$("#report-upload-send").hidden = true;
+    box.hidden = false;
+    progress.hidden = false;
+    message.hidden = true;
+    const result = await App.workflow("uploadReport", { requestId: upload.eventId, filename: upload.file.name, data: await toBase64(upload.file) });
+    upload.sending = false;
+    progress.hidden = true;
+    message.hidden = false;
+    if (!result) {
+      dialog.querySelectorAll("button,input,textarea,select").forEach((control) => { control.disabled = false; });
+      App.$("#report-upload-send").hidden = false;
+      message.textContent = "Failed to send: " + (App.lastError || "Try again.");
+      return;
+    }
+    upload.refreshOnClose = true;
+    message.textContent = "Report sent to the breed club.";
+    App.$("#report-upload-close").disabled = false;
+  });
+
+  replace("updateReportHandoff", async (form) => {
+    const result = await App.workflow("updateReportHandoff", { id: form.dataset.id, status: form.elements.status.value, note: form.elements.note.value });
+    if (!result) return;
+    App.toast("Handoff status saved.");
+    App.render();
+  });
+
+  replace("reportIn", async (el) => {
+    const result = await App.workflow("markReportProcessed", { id: el.dataset.id });
+    if (!result) return;
+    App.toast("Report status marked processed.");
+    App.render();
+  });
+
+  replace("saveManual", async () => {
+    const m = App.ui.ms;
+    m.shows = m.shows.filter((s) => s.name.trim() || s.arba.trim());
+    let draftError = "";
+    if (m.payStatus === "received" && m.sendEmail) {
+      try { App.sanctionConfirmationDraft(m); } catch (error) { draftError = error.message; }
+    }
+    const result = draftError ? null : await App.workflow("saveManualSanction", m);
+    if (!result) {
+      m.errors = [draftError || App.lastError || "The sanction could not be saved."];
+      if (!m.shows.length) m.shows.push({ name: "", type: "Open", arba: "" });
+      return App.render();
+    }
+    const received = m.payStatus === "received", draft = { ...m };
+    App.ui.ms = null;
+    if (!received) {
+      App.toast("Saved. It's waiting in Requests until payment arrives.");
+      return App.go("requests");
+    }
+    App.ui.highlight = db().sanctions.filter((s) => s.eventId === result.id).map((s) => s.id);
+    App.ui.sTab = "all";
+    App.toast(`${result.issued.length} sanction${result.issued.length > 1 ? "s" : ""} issued and saved`);
+    App.go("sanctions");
+    if (draft.sendEmail) App.openEmailDraft(App.sanctionConfirmationDraft(draft));
+  });
+
   App.actions.chooseRequestClub = (id) => {
     const club = db().breedClubs?.find((c) => c.id === id);
     if (!club) return;
