@@ -368,6 +368,102 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     App.go("showadmin");
   };
 
+  /* ---------- Host: breed clubs that are not on Club Hub yet ---------- */
+  const unlistedClubs = () => db().unlistedBreedClubs || [];
+  const selectedUnlisted = () => unlistedClubs().find((c) => "unlisted:" + c.id === App.ui.hostBreedClubId);
+  const resultsFor = (id) => (db().showResults || []).filter((r) => r.unlistedId === id);
+  App.unlistedSelected = () => live() && (App.ui.hostBreedClubId === "__new" || !!selectedUnlisted());
+  App.unlistedOptions = () => (live() ? `${unlistedClubs().map((c) => `<option value="unlisted:${esc(c.id)}" ${selectedUnlisted()?.id === c.id ? "selected" : ""}>${esc(c.name)}${c.linkedClubId ? "" : " (not on Club Hub yet)"}</option>`).join("")}<option value="__new" ${App.ui.hostBreedClubId === "__new" ? "selected" : ""}>Add a breed club that isn't listed…</option>` : "");
+  App.unlistedPanel = () => {
+    if (!live()) return "";
+    if (App.ui.hostBreedClubId === "__new") {
+      return `<form id="unlisted-form" class="card" onsubmit="event.preventDefault();App.actions.addUnlistedBreedClub()"><div class="grid g3">
+<label>Breed club name<input id="unlisted-name" required maxlength="200"></label><label>Secretary's name<input id="unlisted-secretary" required maxlength="200"></label><label>Secretary's email<input id="unlisted-email" type="email" required maxlength="254"></label></div>
+<button class="btn sm" type="submit">Save breed club</button></form>`;
+    }
+    const club = selectedUnlisted();
+    if (!club) return "";
+    return `<div class="card"><h2>${esc(club.name)}</h2><p>Secretary: ${esc(club.secretary)} · <a href="mailto:${esc(club.email)}">${esc(club.email)}</a></p>
+<div class="quick-actions"><a class="btn sm" data-go="unlistedoutcomes/${esc(club.id)}">Enter show outcomes</a><button type="button" class="btn sm ghost" data-act="emailUnlistedReport" data-id="${esc(club.id)}">Email report</button></div></div>
+${sheet(["Date", "Show / division", "Exhibitor", "Variety", "Ear #", "Award", "Rabbits / exhibitors"],
+      resultsFor(club.id).map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.show)}<br><small>${esc(r.division)}</small></td><td>${esc(r.member)}</td><td>${esc(r.variety)}</td><td class="mono">${esc(r.ear)}</td><td>${esc(r.award)}</td><td>${r.rabbitCount} / ${r.exhibitorCount}</td></tr>`).join(""), "No outcomes entered for this breed club yet.")}`;
+  };
+  App.actions.addUnlistedBreedClub = async () => {
+    if (!App.$("#unlisted-form").reportValidity()) return;
+    const result = await App.workflow("addUnlistedBreedClub", { name: App.$("#unlisted-name").value, secretary: App.$("#unlisted-secretary").value, email: App.$("#unlisted-email").value });
+    if (!result) return;
+    App.ui.hostBreedClubId = "unlisted:" + result.id;
+    App.toast("Breed club saved.");
+    App.render();
+  };
+
+  V.unlistedoutcomes = (id) => {
+    const club = unlistedClubs().find((c) => c.id === id);
+    if (!club) return hostView('<h1>Breed club not found</h1><p><a href="#showadmin" data-go="showadmin">Back to shows</a></p>', "Show outcomes");
+    const shows = db().showCatalog.filter((s) => s.date <= App.today() && s.shows.length);
+    const draft = App.ui.unlistedOutcomes?.unlistedId === id ? App.ui.unlistedOutcomes : (App.ui.unlistedOutcomes = { unlistedId: id, showId: shows[0]?.id || "", rows: [] });
+    const show = shows.find((s) => s.id === draft.showId) || shows[0];
+    if (show) draft.showId = show.id;
+    if (show && !draft.rows.length) draft.rows.push(blankRow(show));
+    const path = "App.ui.unlistedOutcomes.rows";
+    const field = (i, key, label, extra = "") => `<label>${label}<input required ${extra} value="${esc(draft.rows[i][key])}" oninput="${path}[${i}].${key}=this.value"></label>`;
+    if (!show) return hostView(`<h1>Show outcomes</h1><p class="sub">${esc(club.name)}</p><p>No published shows on or before today.</p><p><a href="#showadmin" data-go="showadmin">Back to shows</a></p>`, "Show outcomes");
+    return hostView(`<h1>Show outcomes</h1><p class="sub">${esc(club.name)}</p>
+<form id="unlisted-outcomes-form" onsubmit="event.preventDefault();App.actions.sendUnlistedOutcomes()">
+<div class="card"><label>Show<select onchange="App.actions.chooseUnlistedShow(this.value)">${shows.map((s) => `<option value="${esc(s.id)}" ${s.id === show.id ? "selected" : ""}>${App.fmt(s.date)} · ${esc(s.city)}, ${esc(s.state)} · ${esc(s.shows.map((x) => x.name).join(", "))}</option>`).join("")}</select></label></div>
+${draft.rows.map((row, i) => `<div class="card"><div class="grid g3">
+<label>Exhibitor<select required onchange="${path}[${i}].memberId=this.value"><option value="">Choose exhibitor...</option>${db().exhibitors.map((x) => `<option value="${esc(x.id)}" ${x.id === row.memberId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+<label>Show<select onchange="${path}[${i}].arba=this.value">${show.shows.map((s) => `<option value="${esc(s.arba)}" ${s.arba === row.arba ? "selected" : ""}>${esc(s.name)} · ${esc(s.type)} · ${esc(s.arba)}</option>`).join("")}</select></label>
+${field(i, "variety", "Variety", 'maxlength="100"')}${field(i, "ear", "Ear #", 'maxlength="100"')}${field(i, "award", "Placement / award", 'maxlength="100"')}
+${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}${field(i, "exhibitorCount", "Exhibitors in breed", 'type="number" min="1" step="1"')}
+</div>${draft.rows.length > 1 ? `<button type="button" class="btn sm ghost" data-act="removeUnlistedRow" data-index="${i}">Remove result</button>` : ""}</div>`).join("")}
+<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addUnlistedRow">+ Add another result</button><button class="btn sm" type="submit">Save show outcomes</button>${link("showadmin", "Back to shows")}</div></form>`, "Show outcomes");
+  };
+  App.actions.chooseUnlistedShow = (id) => {
+    const draft = App.ui.unlistedOutcomes, show = db().showCatalog.find((s) => s.id === id);
+    if (!draft || !show) return;
+    draft.showId = id;
+    draft.rows.forEach((row) => { if (!show.shows.some((s) => s.arba === row.arba)) row.arba = show.shows[0].arba; });
+    App.render();
+  };
+  App.actions.addUnlistedRow = () => {
+    const show = db().showCatalog.find((s) => s.id === App.ui.unlistedOutcomes?.showId);
+    if (!show) return;
+    App.ui.unlistedOutcomes.rows.push(blankRow(show));
+    App.render();
+  };
+  App.actions.removeUnlistedRow = (el) => {
+    App.ui.unlistedOutcomes.rows.splice(Number(el.dataset.index), 1);
+    App.render();
+  };
+  App.actions.sendUnlistedOutcomes = async () => {
+    if (!App.$("#unlisted-outcomes-form").reportValidity()) return;
+    const draft = App.ui.unlistedOutcomes;
+    const result = await App.workflow("enterUnlistedOutcomes", { unlistedId: draft.unlistedId, showId: draft.showId, rows: draft.rows });
+    if (!result) return;
+    App.ui.unlistedOutcomes = null;
+    App.ui.hostBreedClubId = "unlisted:" + draft.unlistedId;
+    App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} saved.`);
+    App.go("showadmin");
+  };
+  App.actions.emailUnlistedReport = (el) => {
+    const club = unlistedClubs().find((c) => c.id === el.dataset.id);
+    const rows = resultsFor(el.dataset.id).slice().sort((a, b) => a.date.localeCompare(b.date) || a.show.localeCompare(b.show));
+    if (!club || !rows.length) return App.toast("Enter show outcomes first.");
+    const host = db().showClubs[0];
+    const closing = `\nThank you,\n${host.secretary || host.name}, ${host.name}`;
+    let body = `Hello ${club.secretary},\n\nShow results from ${host.name}:\n`, used = 0;
+    for (const r of rows) {
+      const line = `\n${App.fmt(r.date)} · ${r.show} (${r.arba}) · ${r.member} · ${r.variety} · Ear ${r.ear} · ${r.award} · ${r.rabbitCount} rabbits / ${r.exhibitorCount} exhibitors`;
+      if (encodeURIComponent(body + line + `\n(and ${rows.length - used - 1} more)` + closing).length > 1900) break;
+      body += line;
+      used += 1;
+    }
+    if (used < rows.length) body += `\n(and ${rows.length - used} more results)`;
+    try { App.openEmailDraft(App.prepareEmailDraft({ to: [club.email], subject: `Show report: ${host.name}`, body: body + "\n" + closing })); }
+    catch (error) { App.toast(error.message); }
+  };
+
   /* ---------- Breed club: received show reports ---------- */
   V.showreports = () => {
     App.ui.pointPrefill = null;
