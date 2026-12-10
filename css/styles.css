@@ -660,3 +660,26 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 #access-dialog label{display:block;margin:10px 0 4px}
 .rabbit-form{margin:0 0 16px}.rabbit-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;margin-bottom:10px}
 .entry-saved{margin:0 0 12px;max-width:420px}
+
+/* Member hub: slim fields, frosted cards and compact buttons */
+body[data-workspace=member] main h1{font-size:27px;font-weight:600;margin:0 0 4px}
+body[data-workspace=member] main h2{font-size:15px;font-weight:600;margin:0 0 8px}
+body[data-workspace=member] main .card{background:rgba(248,246,241,.84);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.6);border-radius:16px;box-shadow:0 22px 50px rgba(48,33,45,.13),0 4px 10px rgba(48,33,45,.06),inset 0 1px 0 rgba(255,255,255,.75)}
+body[data-workspace=member] main .btn{padding:6px 14px;font-size:13px;letter-spacing:.02em;border-radius:8px;box-shadow:0 6px 14px rgba(48,33,45,.18);transition:transform .15s ease,box-shadow .15s ease}
+body[data-workspace=member] main .btn.sm{padding:4px 10px;font-size:12px}
+body[data-workspace=member] main .btn.ghost{background:rgba(255,255,255,.55);color:var(--brand);border:1px solid rgba(86,52,73,.2);box-shadow:none}
+body[data-workspace=member] main .btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px rgba(48,33,45,.22)}
+body[data-workspace=member] main .btn.ghost:hover{background:#fff;box-shadow:0 6px 14px rgba(48,33,45,.12)}
+body[data-workspace=member] main input:not([type=radio]):not([type=checkbox]),body[data-workspace=member] main select,body[data-workspace=member] main textarea,
+body[data-workspace=member] dialog input:not([type=radio]):not([type=checkbox]),body[data-workspace=member] dialog select,body[data-workspace=member] dialog textarea{padding:5px 10px;font-size:13px;line-height:1.3;border:1px solid rgba(48,45,41,.18);border-radius:8px;background:rgba(255,255,255,.85)}
+body[data-workspace=member] main select{padding-right:26px}
+body[data-workspace=member] main input:focus,body[data-workspace=member] main select:focus,body[data-workspace=member] main textarea:focus,body[data-workspace=member] dialog input:focus,body[data-workspace=member] dialog select:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,164,65,.28)}
+body[data-workspace=member] main label,body[data-workspace=member] dialog label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 3px}
+body[data-workspace=member] main label:has(input[type=radio]),body[data-workspace=member] main label:has(input[type=checkbox]){font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink)}
+body[data-workspace=member] main .grid{gap:10px 12px}
+body[data-workspace=member] main .field{margin-bottom:8px}
+body[data-workspace=member] main .chip{padding:2px 10px;font-size:12px}
+body[data-workspace=member] main .toolbar{gap:10px;margin-bottom:12px}
+body[data-workspace=member] main .toolbar input{height:30px}
+body[data-workspace=member] main .stepper input,body[data-workspace=member] main .stepper select{height:30px}
+body[data-workspace=member] main th,body[data-workspace=member] main td{padding-top:7px;padding-bottom:7px}

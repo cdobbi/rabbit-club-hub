@@ -17,9 +17,6 @@
   };
   const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ...(db().rabbits ? [["rabbits", "My rabbits"]] : []), ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Sweeps"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
   const breedClubs = () => B.membershipClubs(db()).filter((c) => c.key === "breed");
-  App.clubChooser = (selected = "") => db().breedClubs?.length > 1
-    ? `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseRequestClub(this.value)">${options(db().breedClubs.map((c) => [c.id, c.name]), db().club.id)}</select></div>`
-    : breedClubs().length < 2 ? "" : `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseJoinClub(this.value)"><option value="">Choose a club...</option>${options(breedClubs().map((c) => [c.key, `${c.name} (${c.type})`]), selected)}</select></div>`;
   App.memberNav = memberNav;
   const owedRows = () => {
     const h = App.household(App.memberId()), rows = [];
@@ -48,12 +45,21 @@
 
   V.memberships = () => {
     const h = App.household(App.memberId());
-    const breedRows = breedClubs().map((c) => {
+    const sampleBreedRows = breedClubs().map((c) => {
       const expires = h.expires;
       const pending = B.clubApplications(db(), c.key, App.memberId()).find((a) => a.status === "Pending review");
       const status = h.active ? expires && expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
       return `<tr><td>${esc(c.name)}</td><td>${esc(c.type)}</td><td>${status}</td><td data-sort-value="${esc(h.active ? expires || "" : "")}">${h.active ? expires ? App.fmt(expires) : "Lifetime" : "-"}</td><td>${pending ? "Application pending" : h.active ? `<a data-act="startRenewal" data-club="${esc(c.key)}">Renew</a>` : link("join/" + c.key, "Apply")}</td></tr>`;
     }).join("");
+    const liveBreedRows = () => db().breedClubs.map((c) => {
+      const m = db().memberships.find((x) => x.club_id === c.id);
+      const pending = db().allApplications.some((a) => a.clubKey === "breed" && a.clubId === c.id && a.status === "Pending review");
+      if (!m && !pending) return "";
+      const status = m?.active ? m.expires && m.expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
+      const action = pending ? "Application pending" : m?.active ? '<a data-go="joinclub">Renew</a>' : '<a data-go="joinclub">Join</a>';
+      return `<tr><td>${esc(c.name)}</td><td>Breed club</td><td>${status}</td><td data-sort-value="${esc(m?.active ? m.expires || "" : "")}">${m?.active ? m.expires ? App.fmt(m.expires) : "Lifetime" : "-"}</td><td>${action}</td></tr>`;
+    }).join("");
+    const breedRows = db().memberships ? liveBreedRows() : sampleBreedRows;
     const hostRows = db().showClubs.map((club) => {
       const members = club.members.filter((member) => member.householdId === App.memberId());
       if (!members.length) return "";
@@ -64,14 +70,15 @@
       const action = pending ? "Application pending" : dates.length === 1 && expires ? `<a data-act="startRenewal" data-club="${esc(club.id)}">Renew</a>` : "Contact club";
       return `<tr><td>${esc(club.name)}</td><td>Host club</td><td>${status}</td><td data-sort-value="${esc(expires)}">${dates.length > 1 ? "Varies" : expires ? App.fmt(expires) : "Not recorded"}</td><td>${action}</td></tr>`;
     }).join("");
-    const applications = db().applications.filter((a) => a.householdId === App.memberId() || a.requesterHouseholdId === App.memberId()).slice().reverse();
-    const clubOf = (a) => (a.clubKey || "breed") === "breed" ? db().club : db().showClubs.find((c) => c.id === a.clubKey) || db().club;
+    const applications = (db().allApplications || db().applications).filter((a) => a.householdId === App.memberId() || a.requesterHouseholdId === App.memberId()).slice().reverse();
+    const clubOf = (a) => (a.clubKey || "breed") === "breed" ? db().breedClubs?.find((c) => c.id === a.clubId) || db().club : db().showClubs.find((c) => c.id === a.clubKey) || db().club;
+    const appClubName = (a) => clubOf(a).name;
     const cardDue = applications.filter((a) => a.status === "Pending review" && a.payment === "Card (demo)" && a.paymentStatus !== "Recorded" && a.amount > 0);
-    const dueSection = cardDue.length ? `<h2 class="section-title">Pay membership dues</h2>${cardDue.map((a) => `<div class="card"><b>${esc(B.officeScope(db(), a.clubKey || "breed").name)} · ${esc(a.plan)} · ${App.money(a.amount)}</b>${simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", "))}</div>`).join("")}` : "";
-    return view("member", "memberships", "My memberships", `<div class="row" style="flex-wrap:wrap"><h1>My memberships</h1>${App.joinClubButton?.() || ""}</div>${memberNav("memberships")}${App.clubChooser()}
+    const dueSection = cardDue.length ? `<h2 class="section-title">Pay membership dues</h2>${cardDue.map((a) => `<div class="card"><b>${esc(appClubName(a))} · ${esc(a.plan)} · ${App.money(a.amount)}</b>${simulateForm("Membership", a.id, a.people.map((p) => p.name).join(", "))}</div>`).join("")}` : "";
+    return view("member", "memberships", "My memberships", `<div class="row" style="flex-wrap:wrap"><h1>My memberships</h1>${App.joinClubButton?.() || ""}</div>${memberNav("memberships")}
 ${dueSection}
 ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + hostRows, "", ["text", "text", "text", "text"], "my-memberships")}
-<h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td data-sort-value="${esc(a.date)}">${App.fmt(a.date)}</td><td>${esc(B.officeScope(db(), a.clubKey || "breed").name)}</td><td data-sort-value="${esc(a.plan)}">${esc(a.plan)}<br><small>For: ${esc(a.people.map((p) => p.name).join(", "))}</small></td><td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${App.money(a.amount)}</td><td data-sort-value="${esc(a.paymentStatus === "Recorded" ? "Recorded" : a.status === "Pending review" ? a.payment === "Check" ? "Waiting for check" : "Not received yet" : a.paymentStatus || "Not recorded")}">${a.paymentStatus === "Recorded" ? (db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? "Payment entry saved" : "Received") : a.status === "Pending review" ? a.payment === "Card (demo)" && a.amount > 0 ? "Card payment due<br><small>Use Pay membership dues above.</small>" : a.payment === "Check" ? `Waiting for check<br><small>Mail to ${esc(clubOf(a).mail ?? clubOf(a).secretary?.mail ?? "")}; include application ${esc(a.id)} and the names above.</small>` : `Not received yet<br><small>${App.payHow(a.payment, (a.clubKey || "breed") === "breed" ? undefined : db().showClubs.find((c) => c.id === a.clubKey))}</small>` : esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}${App.auth?.enabled && a.status === "Pending review" ? `<br><button type="button" class="btn sm ghost" data-act="cancelApplication" data-id="${esc(a.id)}">Cancel application</button>` : ""}</td></tr>`).join("") || empty(6, "No applications submitted from this account."), "", ["text", "text", "text", "number", "text", "text"], "my-applications")}
+<h2 class="section-title">My applications &amp; dues</h2>${sheet(["Date", "Club", "Plan", "Dues", "Payment", "Application"], applications.map((a) => `<tr><td data-sort-value="${esc(a.date)}">${App.fmt(a.date)}</td><td>${esc(appClubName(a))}</td><td data-sort-value="${esc(a.plan)}">${esc(a.plan)}<br><small>For: ${esc(a.people.map((p) => p.name).join(", "))}</small></td><td class="num" data-sort-value="${esc(Number.isFinite(a.amount) ? a.amount : "")}">${App.money(a.amount)}</td><td data-sort-value="${esc(a.paymentStatus === "Recorded" ? "Recorded" : a.status === "Pending review" ? a.payment === "Check" ? "Waiting for check" : "Not received yet" : a.paymentStatus || "Not recorded")}">${a.paymentStatus === "Recorded" ? (db().payments.some((p) => p.applicationId === a.id && p.method === "Card (demo)") ? "Payment entry saved" : "Received") : a.status === "Pending review" ? a.payment === "Card (demo)" && a.amount > 0 ? "Card payment due<br><small>Use Pay membership dues above.</small>" : a.payment === "Check" ? `Waiting for check<br><small>Mail to ${esc(clubOf(a).mail ?? clubOf(a).secretary?.mail ?? "")}; include application ${esc(a.id)} and the names above.</small>` : `Not received yet<br><small>${App.payHow(a.payment, (a.clubKey || "breed") === "breed" ? undefined : db().showClubs.find((c) => c.id === a.clubKey))}</small>` : esc(a.paymentStatus || "Not recorded")}</td><td>${esc(a.status)}${App.auth?.enabled && a.status === "Pending review" ? `<br><button type="button" class="btn sm ghost" data-act="cancelApplication" data-id="${esc(a.id)}">Cancel application</button>` : ""}</td></tr>`).join("") || empty(6, "No applications submitted from this account."), "", ["text", "text", "text", "number", "text", "text"], "my-applications")}
 `);
   };
   V.me = () => {

@@ -620,7 +620,6 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
     if (App.db.hostClubs) { App.ui.joinType = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("joinclub"); return; }
     App.promptRecipient("join");
   };
-  App.actions.chooseJoinClub = (key) => { if (!key) return; App.ui.join = null; App.go("join/" + key); };
   App.actions.startRenewal = (el) => {
     const h = App.household(App.memberId());
     const key = el?.dataset.club || "breed";
@@ -645,7 +644,6 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
     if (!B.payOptions(payClub).includes(j.payment)) j.payment = "Card (demo)";
     const lastStep = breed ? 4 : 3, otherRenewal = j.recipientChoice === "other" && (j.action === "renew" || !!j.matchEvidence);
     return pub("join", `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
-${breed ? App.clubChooser(key) : ""}
 <p class="demo-instruction">Youth age out on their 19th birthday, not by school grade.</p>
 ${j.err ? `<div class="err" role="alert">${esc(j.err)}</div>` : ""}
 <form id="join-form" onsubmit="event.preventDefault();App.actions.submitJoin()">
