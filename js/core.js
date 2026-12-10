@@ -303,11 +303,17 @@ ${navigation(nav, on)}
       App.go("showadmin");
       return;
     }
+    const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host"];
+    if (App.auth?.enabled && MEMBER_VIEWS.includes(name) && !App.auth.session?.is_admin && App.auth.session?.workspace !== "member") {
+      App.ui.signinNext = { workspace: "member", route: hash };
+      App.go(App.auth.session ? WORKSPACES[App.auth.session.workspace].route : "signin/member");
+      return;
+    }
     const view = App.views[name] || App.views.admin;
     const result = view(arg);
     const area = result.area;
     const workspace = result.workspace || (result.admin ? "breed" : "member");
-    const protectedView = workspace === "breed" || workspace === "show" || ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host"].includes(name);
+    const protectedView = workspace === "breed" || workspace === "show" || MEMBER_VIEWS.includes(name);
     const workspaceSignedIn = App.auth?.enabled
       ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
       : App.demoSessions[workspace];

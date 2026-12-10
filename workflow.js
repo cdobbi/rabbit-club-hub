@@ -362,7 +362,8 @@ function createWorkflow(pool, ErrorClass) {
       role(account, "breed");
       const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [body.requestId]);
       if (!r || r.breed_club_id !== account.club_id) fail("Request not found.");
-      if (r.status !== "requested" || !r.paid) fail("Record the payment before approving this request.");
+      if (r.status !== "requested") fail("This request has already been handled.");
+      if (!r.paid) fail("Record the payment before approving this request.");
       const club = clubObject(await clubRow(client, account.club_id, "breed"));
       if (!/^[A-Z]{1,5}$/.test(club.prefix)) fail("Set the sanction prefix in Settings before approving.");
       const event = eventOf(r), issued = [];
