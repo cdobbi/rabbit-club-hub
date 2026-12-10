@@ -177,6 +177,7 @@ async function migrateWorkflow(client) {
   );
   ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
   ALTER TABLE rch_national_clubs ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+  ALTER TABLE rch_national_clubs ADD COLUMN IF NOT EXISTS address text;
   ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
   ALTER TABLE rch_accounts ADD COLUMN IF NOT EXISTS national_club_id uuid REFERENCES rch_national_clubs(id);
   CREATE UNIQUE INDEX IF NOT EXISTS rch_accounts_national_idx ON rch_accounts(national_club_id) WHERE national_club_id IS NOT NULL AND status = 'approved';
@@ -197,19 +198,20 @@ async function migrateWorkflow(client) {
 }
 
 const NATIONAL_SQL = `
-  SELECT n.id, n.name, n.secretary, n.email, n.phone, n.membership, n.sanction_fees, n.open_fee, n.youth_fee, n.requests_to, n.reports_to, n.website, n.logo_url,
+  SELECT n.id, n.name, n.secretary, n.email, n.phone, n.membership, n.sanction_fees, n.open_fee, n.youth_fee, n.requests_to, n.reports_to, n.website, n.logo_url, n.address,
        (SELECT a.club_id FROM rch_accounts a WHERE a.national_club_id = n.id AND a.status = 'approved') AS claimed_club_id
   FROM rch_national_clubs n`;
 
 // The public list shows only what is needed to pick a club; contacts and fees go to signed-in hosts.
 // Test clubs are listed only to test accounts, and test accounts see only test clubs.
-async function nationalClubs(client, detailed, test = false, withReal = false) {
+async function nationalClubs(client, detailed, test = false, withReal = false, contact = false) {
   // Test accounts browsing the club cards also get the real clubs, so their logos show; real accounts never get test clubs.
   const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
   return rows.map((n) => ({
   id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id, website: n.website || "",
+  ...(contact && !detailed ? { secretary: n.secretary, email: n.email, phone: n.phone, address: n.address || "" } : {}),
   ...(detailed ? {
-    secretary: n.secretary, email: n.email, phone: n.phone, membership: n.membership, sanctionFees: n.sanction_fees,
+    secretary: n.secretary, email: n.email, phone: n.phone, address: n.address || "", membership: n.membership, sanctionFees: n.sanction_fees,
     openFee: n.open_fee === null ? null : Number(n.open_fee), youthFee: n.youth_fee === null ? null : Number(n.youth_fee),
     requestsTo: n.requests_to, reportsTo: n.reports_to,
   } : {}),
@@ -229,12 +231,12 @@ async function claimNationalClub(client, clubId, nationalId) {
 async function importNationalClubs(client, list) {
   for (const c of list) {
   await client.query(
-    `INSERT INTO rch_national_clubs (id, name, secretary, email, phone, membership, sanction_fees, open_fee, youth_fee, requests_to, reports_to, website, logo_url)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    `INSERT INTO rch_national_clubs (id, name, secretary, email, phone, membership, sanction_fees, open_fee, youth_fee, requests_to, reports_to, website, logo_url, address)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      ON CONFLICT (name) DO UPDATE SET secretary = $3, email = $4, phone = $5, membership = $6, sanction_fees = $7, open_fee = $8, youth_fee = $9,
-       requests_to = $10, reports_to = $11, website = $12, logo_url = $13`,
+       requests_to = $10, reports_to = $11, website = $12, logo_url = $13, address = COALESCE($14, rch_national_clubs.address)`,
     [crypto.randomUUID(), c.name, c.secretary, c.email, c.phone, c.membership, c.sanctionFees, c.openFee, c.youthFee,
-      c.requestsTo ? JSON.stringify(c.requestsTo) : null, c.reportsTo ? JSON.stringify(c.reportsTo) : null, c.website, c.logo],
+      c.requestsTo ? JSON.stringify(c.requestsTo) : null, c.reportsTo ? JSON.stringify(c.reportsTo) : null, c.website, c.logo, c.address || null],
   );
   }
   return list.length;
@@ -625,7 +627,7 @@ function createWorkflow(pool, ErrorClass) {
         });
         data.showClubs = hostRows.map((row) => hostClubOf(row, memberships.filter((r) => r.club_id === row.id).map((r) => ({ ...member, ...r }))));
         data.hostClubs = await hostClubList(client, account.is_test);
-        data.nationalClubs = await nationalClubs(client, false, account.is_test, true);
+        data.nationalClubs = await nationalClubs(client, false, account.is_test, true, true);
         data.specialtyClubs = await specialtyClubList(client);
       }
       if (["breed", "show"].includes(account.workspace) && account.club_id) {

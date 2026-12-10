@@ -480,7 +480,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || name).slice(0, 2)).toUpperCase();
   };
   const logoSpan = (name, logo) => `<span class="club-logo">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(initials(name))}" onerror="this.outerHTML='&lt;b&gt;'+this.dataset.i+'&lt;/b&gt;'">` : `<b>${esc(initials(name))}</b>`}</span>`;
-  const cardHtml = (act, id, name, logo, note) => `<button type="button" class="club-card" data-act="${act}" data-id="${esc(id)}" data-name="${esc(name.toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>`;
+  const cardHtml = (act, id, name, logo, note) => `<button type="button" class="club-card" data-act="${act}" data-id="${esc(id)}" data-name="${esc(name.toLowerCase())}">${logoSpan(name, logo)}<span class="club-name${name.length > 48 ? " xlong" : name.length > 32 ? " long" : ""}">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>`;
   const searchBox = `<input type="search" class="club-search" placeholder="Search clubs" aria-label="Search breed clubs" oninput="App.filterClubCards(this)">`;
   App.filterClubCards = (input) => {
     const q = input.value.trim().toLowerCase();
@@ -622,7 +622,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
 
   /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */
   const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
-  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), /^(local|state specialty)$/i.test(h.type || "") ? "" : h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
+  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
   /* State and local breed clubs show their breed's national club logo. Only clear matches are used. */
   const BREED_LOGOS = [["MINI REX", "National Mini Rex Rabbit Club"], ["REX", "National Rex Rabbit Club"], ["FUZZY LOP", "American Fuzzy Lop Rabbit Club"], ["HOLLAND LOP", "Holland Lop Rabbit Specialty Club"], ["MINI LOP", "Lop Rabbit Club of America"], ["LOP", "Lop Rabbit Club of America"], ["CHECKERED GIANT", "American Checkered Giant Rabbit Club"], ["FLEMISH", "National Federation of Flemish Giant Rabbit Breeders, Inc."], ["NEW ZEALAND", "American Federation of New Zealand Rabbit Breeders"], ["NETHERLAND DWARF", "American Netherland Dwarf Rabbit Club"], ["DUTCH", "American Dutch Rabbit Club"], ["POLISH", "American Polish Rabbit Club"], ["LIONHEAD", "North American Lionhead Rabbit Club"], ["CALIFORNIAN", "National Californian Rabbit Specialty Club"], ["TAN", "American Tan Rabbit Specialty Club"], ["SATIN", "American Satin Rabbit Breeders Association"], ["ANGORA", "National Angora Rabbit Breeders Club"], ["SILVER MARTEN", "Silver Marten Rabbit Club"], ["SILVER FOX", "National Silver Fox Rabbit Club"], ["HARLEQUIN", "American Harlequin Rabbit Club"], ["HIMALAYAN", "American Himalayan Rabbit Association"], ["ENGLISH SPOT", "American English Spot Rabbit Club"], ["BEVEREN", "American Beveren Rabbit Club"], ["DWARF HOTOT", "American Dwarf Hotot Rabbit Club"], ["HOTOT", "Hotot Rabbit Breeders International"], ["JERSEY WOOLY", "National Jersey Wooly Rabbit Club"], ["PALOMINO", "Palomino Rabbit CoBreeders Association"], ["RHINELANDER", "Rhinelander Rabbit Club of America"], ["THRIANTA", "American Thrianta Rabbit Breeders Assoc."], ["GIANT CHINCHILLA", "Giant Chinchilla Rabbit Association"], ["STANDARD CHINCHILLA", "American Standard Chinchilla Rabbit Breeders Assoc."], ["CZECH FROSTY", "Czech Frosty Rabbit Club"], ["BLUE HOLICER", "Blue Holicer Rabbit Club"], ["CREME D ARGENT", "Creme d'Argent Rabbit Federation"], ["BRITANNIA", "American Britannia Petite Rabbit Society"], ["PAPILLON", "Dwarf Papillon Rabbit Club of America"]];
   const specialtyLogo = (name, nationals = db().nationalClubs || []) => {
@@ -631,7 +631,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
     return hit ? nationals.find((n) => sameName(n.name, hit[1]))?.logo || "" : "";
   };
   const sameName = (a, b) => String(a).toUpperCase().replace(/\s+/g, " ").trim() === String(b).toUpperCase().replace(/\s+/g, " ").trim();
-  const joinBtn = (kind, id, label = "Join") => `<button type="button" class="btn sm" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">${label}</button>`;
+  const joinBtn = (kind, id, label = "Join") => `<button type="button" class="club-site" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">${label}</button>`;
   const isMember = (kind, id) => {
     const h = App.household?.(App.memberId());
     if (!h) return false;
@@ -640,15 +640,42 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   };
   const hubAction = (kind, name) => {
     const club = (kind === "breed" ? db().breedClubs || [] : db().showClubs || []).find((c) => sameName(c.name, name));
-    return club ? isMember(kind, club.id) ? '<span class="chip ok">Member</span>' + joinBtn(kind, club.id, "Renew") : joinBtn(kind, club.id) : "";
+    return club ? isMember(kind, club.id) ? '<span class="club-member">Member</span>' + joinBtn(kind, club.id, "Renew") : joinBtn(kind, club.id) : "";
   };
-  const siteLink = (url) => /^https?:\/\//i.test(url || "") ? `<a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Join on website</a>` : "";
-  const plainCard = (name, logo, note, action = "") => `<div class="club-card static" data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}</div>`;
+  const siteLink = (url) => /^https?:\/\//i.test(url || "") ? `<a class="club-site" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Join on website</a>` : "";
+  /* Everything on file about a club opens as a panel when the card is hovered, focused or tapped. */
+  const infoLines = (rows) => rows.filter(([, value]) => value).map(([label, value, kind]) => {
+    const text = esc(value);
+    const html = kind === "mail" ? `<a href="mailto:${text}">${text}</a>` : kind === "web" && /^https?:\/\//i.test(value) ? `<a href="${text}" target="_blank" rel="noopener noreferrer">${text.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</a>` : kind === "tel" ? `<a href="tel:${esc(String(value).replace(/[^\d+]/g, ""))}">${text}</a>` : text;
+    return `<div><span>${label}</span>${html}</div>`;
+  }).join("");
+  const plainCard = (name, logo, note, action = "", info = "") => `<div class="club-card static${info ? " has-info" : ""}"${info ? ' tabindex="0"' : ""} data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name${name.length > 48 ? " xlong" : name.length > 32 ? " long" : ""}">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}${info ? `<div class="club-info" role="group" aria-label="About ${esc(name)}"><b>${esc(name)}</b>${info}</div>` : ""}</div>`;
+  const nationalInfo = (n) => infoLines([["Secretary", n.secretary], ["Email", n.email, "mail"], ["Phone", n.phone, "tel"], ["Address", n.address], ["Website", n.website, "web"]]);
+  const localInfo = (c) => infoLines([["Location", [titleCase(c.city || ""), c.state].filter(Boolean).join(", ")], ["Club Hub", c.onHub ? "On Club Hub" : ""]]);
+  if (!App.clubInfoBound) {
+    App.clubInfoBound = true;
+    document.addEventListener("click", (event) => {
+      const card = event.target.closest?.(".club-card.has-info");
+      document.querySelectorAll(".club-card.open").forEach((c) => { if (c !== card) c.classList.remove("open"); });
+      if (card && !event.target.closest("a,button,.club-info")) { App.toggleClubInfo(card); App.placeClubInfo(card); }
+    });
+    document.addEventListener("mouseover", (event) => { const card = event.target.closest?.(".club-card.has-info"); if (card) App.placeClubInfo(card); });
+    document.addEventListener("focusin", (event) => { const card = event.target.closest?.(".club-card.has-info"); if (card) App.placeClubInfo(card); });
+  }
+  App.toggleClubInfo = (card) => card.classList.toggle("open");
+  App.placeClubInfo = (card) => {
+    const panel = card.querySelector(".club-info");
+    if (!panel) return;
+    panel.style.transform = "";
+    const box = panel.getBoundingClientRect();
+    const shift = box.left < 8 ? 8 - box.left : box.right > innerWidth - 8 ? innerWidth - 8 - box.right : 0;
+    if (shift) panel.style.transform = `translateX(calc(-50% + ${shift}px))`;
+  };
   const breedCards = (joinable) => [
-    ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : joinable ? "Not on Club Hub yet" : "", joinable ? onHub ? hubAction("breed", n.name) : siteLink(n.website) : "") }; }),
-    ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(s)) })),
+    ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : "", joinable ? onHub ? hubAction("breed", n.name) : siteLink(n.website) : "", nationalInfo(n)) }; }),
+    ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(s), "", localInfo(s)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
-  const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "")).join("");
+  const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "", localInfo(h))).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
   const JOIN_FIELDS = ["recipient", "name", "memberEmail", "memberPhone", "number", "existing"];
   const who = () => App.ui.joinWho || (App.ui.joinWho = {});
@@ -664,7 +691,7 @@ ${w.recipient === "other" ? `<div class="join-other">${field("Name", "name", 'ma
 <fieldset class="join-type"><legend>What kind of club?</legend>${radio("join-type", "breed", "Breed club", type === "breed", "App.ui.joinType=this.value;App.render()")}${radio("join-type", "host", "Host club", type === "host", "App.ui.joinType=this.value;App.render()")}</fieldset>
 <p id="join-who-error" class="err" role="alert" hidden></p>
 </form>
-${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div>${type === "breed" ? '<p class="join-note">Clubs marked "Not on Club Hub yet" take membership requests and fees on their own website. Click <b>Join on website</b> on the club\'s card to submit your request and pay your fees there.</p>' : ""}<div data-join-list>${cards}</div>` : ""}` };
+${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div>${type === "breed" ? '<p class="join-note">Clubs that take membership on their own website show <b>Join on website</b> at the bottom of the card. Click it to submit your request and pay your fees there.</p>' : ""}<div data-join-list>${cards}</div>` : ""}` };
   };
   App.rememberJoinWho = (form) => {
     const w = who();

@@ -424,8 +424,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .stepper{display:grid;gap:12px;margin:14px 0}
 .step-card{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 6px 20px rgba(48,33,45,.05);transition:box-shadow .2s,border-color .2s,opacity .2s}
 .step-card::after,.card.ripple::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:repeating-radial-gradient(circle at 96% -10%,transparent 0 54px,color-mix(in srgb,var(--brand) 8%,transparent) 55px 56px),
-  repeating-radial-gradient(circle at 4% 118%,transparent 0 70px,color-mix(in srgb,var(--gold) 12%,transparent) 71px 72px);
+  background:repeating-radial-gradient(circle at 96% -10%,transparent 0 54px,color-mix(in srgb,var(--brand) 4%,transparent) 55px 56px),
+  repeating-radial-gradient(circle at 4% 118%,transparent 0 70px,color-mix(in srgb,var(--gold) 6%,transparent) 71px 72px);
   -webkit-mask-image:linear-gradient(115deg,transparent 12%,#000 60%,#000);mask-image:linear-gradient(115deg,transparent 12%,#000 60%,#000)}
 .step-card.open{border-color:var(--brand);box-shadow:var(--shadow)}
 .step-card.locked{opacity:.55}
@@ -694,3 +694,25 @@ main .login.card .access-row{margin-top:2px}
 .entry-fields{align-items:end}
 .join-note{margin:2px 0 10px;font-size:12.5px;color:var(--muted)}
 .step-card>*{position:relative;z-index:1}
+.club-card.has-info{position:relative;cursor:pointer}
+.club-card.has-info.static{cursor:pointer}
+.club-info{display:none;position:absolute;left:50%;top:calc(100% - 6px);transform:translateX(-50%);z-index:40;width:236px;padding:10px 12px;text-align:left;border:1px solid rgba(86,52,73,.18);border-radius:12px;background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 18px 40px rgba(48,33,45,.2);font-size:12.5px;line-height:1.35;color:var(--ink)}
+.club-info b{display:block;margin-bottom:6px;font-size:12.5px;line-height:1.25;color:var(--brand)}
+.club-info div{display:flex;gap:8px;padding:2px 0;border-top:1px solid rgba(48,45,41,.08)}
+.club-info div span{flex:none;width:62px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.club-info div a{overflow-wrap:anywhere}
+.club-card.has-info:hover .club-info,.club-card.has-info:focus-within .club-info,.club-card.has-info.open .club-info{display:block}
+.club-card .club-site{margin-top:auto;padding-top:4px;font-size:12px;font-weight:700;color:#e11d89;text-decoration:none}
+.club-card .club-site:hover{text-decoration:underline}
+.club-card .club-name.long{font-size:10px}
+.club-card .club-name.xlong{font-size:9px;line-height:1.15}
+[data-join-list] .club-card .club-name.long{font-size:10px}
+[data-join-list] .club-card .club-name.xlong{font-size:9px}
+.club-card .club-site{margin-top:auto;padding:4px 0 0;border:0;background:none;box-shadow:none;font:inherit;font-size:12px;font-weight:700;color:#e11d89;cursor:pointer;text-decoration:none}
+.club-card .club-site:hover{text-decoration:underline}
+.club-card .club-member{margin-top:2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7d2a66}
+.club-logo b{background:#7d2a66;color:#fff}
+.club-card:nth-child(4n+1) .club-logo b,.drift:nth-child(4n+1) .club-logo b{background:#7d2a66;color:#fff}
+.club-card:nth-child(4n+2) .club-logo b,.drift:nth-child(4n+2) .club-logo b{background:#e8cd8c;color:#5a2a4e}
+.club-card:nth-child(4n+3) .club-logo b,.drift:nth-child(4n+3) .club-logo b{background:#93397a;color:#fff}
+.club-card:nth-child(4n) .club-logo b,.drift:nth-child(4n) .club-logo b{background:#6a2358;color:#fff}
