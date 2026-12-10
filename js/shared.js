@@ -388,7 +388,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     if (!live()) return "";
     if (App.ui.hostBreedClubId === "__new") {
       return `<form id="unlisted-form" class="card" onsubmit="event.preventDefault();App.actions.addUnlistedBreedClub()"><div class="grid g3">
-<label>Breed club name<input id="unlisted-name" required maxlength="200"></label><label>Secretary's name<input id="unlisted-secretary" required maxlength="200"></label><label>Secretary's email<input id="unlisted-email" type="email" required maxlength="254"></label></div>
+<label>Breed club name<input id="unlisted-name" required maxlength="200" value="${esc(App.ui.unlistedName || "")}"></label><label>Secretary's name<input id="unlisted-secretary" required maxlength="200"></label><label>Secretary's email<input id="unlisted-email" type="email" required maxlength="254"></label></div>
 <button class="btn sm" type="submit">Save breed club</button></form>`;
     }
     const club = selectedUnlisted();
@@ -402,6 +402,7 @@ ${sheet(["Date", "Show / division", "Exhibitor", "Variety", "Ear #", "Award", "R
     if (!App.$("#unlisted-form").reportValidity()) return;
     const result = await App.workflow("addUnlistedBreedClub", { name: App.$("#unlisted-name").value, secretary: App.$("#unlisted-secretary").value, email: App.$("#unlisted-email").value });
     if (!result) return;
+    App.ui.unlistedName = "";
     App.ui.hostBreedClubId = "unlisted:" + result.id;
     App.toast("Breed club saved.");
     App.render();
@@ -496,8 +497,12 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
   const hostCards = () => {
     const national = db().nationalClubs || [];
     const claimed = new Set(national.map((n) => n.claimedClubId).filter(Boolean));
+    const typed = new Set(unlistedClubs().filter((u) => !u.nationalId).map((u) => u.name.toLowerCase()));
+    const known = new Set(national.map((n) => n.name.toLowerCase()));
     return [
+      '<button type="button" class="club-card club-add" data-act="enterClubManually" data-name="add a breed club not listed"><span class="club-logo"><b>+</b></span><span class="club-name">Add a breed club</span></button>',
       ...national.map((n) => cardHtml("pickNationalClub", n.id, n.name, n.logo, n.claimedClubId ? "On Club Hub" : "")),
+      ...(db().specialtyClubs || []).filter((c) => !typed.has(c.name.toLowerCase()) && !known.has(c.name.toLowerCase())).map((c) => cardHtml("pickSpecialtyClub", c.id, c.name, specialtyLogo(c.name), hostNote(c))),
       ...B.reportBreedClubs(db()).filter((b) => b.name && !claimed.has(b.id)).map((b) => cardHtml("pickHubClub", b.id, b.name, null, "On Club Hub")),
       ...unlistedClubs().filter((u) => !u.nationalId).map((u) => cardHtml("pickTypedClub", u.id, u.name, null, u.linkedClubId ? "On Club Hub" : "")),
     ].join("");
@@ -531,7 +536,12 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
   };
   App.actions.pickHubClub = (el) => chooseHostClub(el.dataset.id);
   App.actions.pickTypedClub = (el) => chooseHostClub("unlisted:" + el.dataset.id);
-  App.actions.enterClubManually = () => chooseHostClub("__new");
+  App.actions.enterClubManually = () => { App.ui.unlistedName = ""; chooseHostClub("__new"); };
+  // Local and state breed clubs are not in the national table, so the host fills in the secretary's details with the name already entered.
+  App.actions.pickSpecialtyClub = (el) => {
+    App.ui.unlistedName = (db().specialtyClubs || []).find((c) => c.id === el.dataset.id)?.name || "";
+    chooseHostClub("__new");
+  };
 
   const loadNationalClubs = async () => {
     if (App.ui.nationalClubs || App.ui.nationalLoading) return;

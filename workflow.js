@@ -242,8 +242,8 @@ async function importNationalClubs(client, list) {
   return list.length;
 }
 
-// ARBA lists breed-specific and rabbit-club entries with the area clubs; they belong with the breed clubs.
-const hostClubSection = (c) => /RABBIT CLUB/i.test(c.name) || (c.type === "State Specialty" && !/CAVY/i.test(c.name)) ? "breed" : "host";
+// ARBA lists state breed-specific clubs ("State Specialty") with the area clubs; only those belong with the breed clubs.
+const hostClubSection = (c) => c.type === "State Specialty" && !/CAVY/i.test(c.name) ? "breed" : "host";
 
 // The national list of area host clubs comes from ARBA's club search; Club Hub host clubs not on it are added.
 // Test host clubs appear only to test accounts.

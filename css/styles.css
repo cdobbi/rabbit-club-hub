@@ -715,3 +715,4 @@ main .login.card .access-row{margin-top:2px}
 .club-card:nth-child(6n) .club-logo b,.drift:nth-child(6n) .club-logo b{background:#e8cd8c;color:#5a2a4e}
 body.club-backdrop-home #club-backdrop .drift:nth-child(6n+3) .club-logo b{background:rgba(155,70,130,.38);color:#f3dcee}
 body.club-backdrop-home #club-backdrop .drift:nth-child(6n) .club-logo b{background:rgba(232,205,140,.42);color:#fff4d6}
+.club-card.club-add .club-logo b{background:transparent;border:2px dashed #7d2a66;color:#7d2a66;font-size:22px}
