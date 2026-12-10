@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { createLocalServer } = require("../server.js");
+require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
 
 async function fixture(t) {

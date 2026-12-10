@@ -287,8 +287,8 @@
   function buildSampleSeed() {
     const db = B.buildSeed(), h = db.households[0];
     db.applications = [
-      { id: "J-SAMPLE", date: B.TODAY, action: "new", plan: "Individual", years: 1, region: "Domestic", payment: "Check", amount: B.membershipFee("Individual", 1, "new", "Domestic"), people: [{ name: "Casey Morgan", division: "Adult", dob: "" }], email: "casey@example.com", phone: "202-555-0100", address: "100 Maple Lane", state: "UT", country: "USA", rabbitry: "Morgan Rabbitry", status: "Pending review" },
-      { id: "J-SAMPLE2", date: B.TODAY, action: "renew", plan: "Youth", years: 1, region: "Domestic", payment: "PayPal", amount: B.membershipFee("Youth", 1, "renew", "Domestic"), people: [{ name: "Robin Keller", division: "Youth", dob: "2013-05-10" }], email: "robin@example.com", phone: "202-555-0101", address: "200 Cedar Lane", state: "WY", country: "USA", rabbitry: "", status: "Pending review" },
+      { id: "J-SAMPLE", date: B.TODAY, action: "new", plan: "Individual", years: 1, region: "Domestic", payment: "Check", amount: B.membershipFee(db.club, "Individual", 1, "new", "Domestic"), people: [{ name: "Casey Morgan", division: "Adult", dob: "" }], email: "casey@example.com", phone: "202-555-0100", address: "100 Maple Lane", state: "UT", country: "USA", rabbitry: "Morgan Rabbitry", status: "Pending review" },
+      { id: "J-SAMPLE2", date: B.TODAY, action: "renew", plan: "Youth", years: 1, region: "Domestic", payment: "PayPal", amount: B.membershipFee(db.club, "Youth", 1, "renew", "Domestic"), people: [{ name: "Robin Keller", division: "Youth", dob: "2013-05-10" }], email: "robin@example.com", phone: "202-555-0101", address: "200 Cedar Lane", state: "WY", country: "USA", rabbitry: "", status: "Pending review" },
     ];
     for (const e of db.showCatalog.filter((e) => !e.id.startsWith("CATD"))) {
       const person = h.people[0];

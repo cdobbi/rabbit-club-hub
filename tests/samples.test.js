@@ -2,14 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const samples = require("./fixtures/samples.js");
 const B = require("../js/data.js");
-const samples = require("../js/samples.js");
 
 function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") {
   const isolated = sampleMode || ((protocol === "http:" || protocol === "https:") && !["localhost", "127.0.0.1"].includes(hostname));
   const elements = new Map();
   const element = (selector) => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {}, querySelectorAll: () => [] });
+    if (!elements.has(selector)) elements.set(selector, { innerHTML: "", dataset: {}, style: {}, classList: { remove() {}, toggle() {} }, reportValidity: () => true, showModal() {}, close() {}, click() {}, querySelectorAll: () => [], insertAdjacentHTML() {} });
     return elements.get(selector);
   };
   const saved = new Map([["bch-demo-v1", JSON.stringify({ working: "untouched" })]]);

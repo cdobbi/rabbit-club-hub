@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
 const I = require("../js/integrity.js");
 

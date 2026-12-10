@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -14,8 +15,9 @@ test("approved introductory service prices are separate from club fees", () => {
   assert.equal(B.SERVICE_PRICING.launchInMonths, 6);
   assert.equal(B.SERVICE_PRICING.member, 0);
   assert.equal(B.breedServiceFee(12), 1.50);
-  assert.equal(B.breedServiceFee(B.membershipFee("Family", 1, "new", "Domestic")), 3.75);
-  assert.equal(B.breedServiceFee(B.membershipFee("Individual", 1, "renew", "Domestic")), 1.25);
+  const club = B.buildSeed().club;
+  assert.equal(B.breedServiceFee(B.membershipFee(club, "Family", 1, "new", "Domestic")), 3.75);
+  assert.equal(B.breedServiceFee(B.membershipFee(club, "Individual", 1, "renew", "Domestic")), 1.25);
   assert.equal(B.breedServiceFee(0), 0);
   assert.equal(B.breedServiceFee(11.25), 1.41);
   assert.equal(B.buildSeed().club.fees.open, 12);

@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
+require("./fixtures/sample-seed.js").install();
 const B = Object.assign({}, require("../js/data.js"), require("../js/integrity.js"));
 
 const levelOf = (db, id) => B.runChecks(db).find((c) => c.id === id).level;

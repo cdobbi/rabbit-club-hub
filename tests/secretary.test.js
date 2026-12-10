@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
 
 const inquiry = () => ({ date: "2026-11-07", from: "Demo Sender", email: "demo@example.com", subject: "Membership question", notes: "Follow up after review.", status: "Open" });

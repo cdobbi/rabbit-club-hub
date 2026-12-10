@@ -16,6 +16,10 @@ module.exports = { install };
 
 const { addPayment, nextId, eventTotal, issueSanctions, setEntriesOpen } = B;
 const DEFAULT_PAY_LINKS = { PayPal: "https://www.paypal.com/", Venmo: "https://venmo.com/", Zelle: "https://www.zellepay.com/" };
+const MEMBERSHIP_FEES = {
+  Domestic: { Individual: [15, 10, 30, 25], Youth: [11, 6, 20, 15], "Husband/Wife": [20, 15, 45, 40], Family: [30, 25, 75, 70] },
+  Foreign: { Individual: [25, 20, 55, 50], Youth: [20, 15, 45, 40], "Husband/Wife": [30, 25, 75, 70], Family: [40, 35, 95, 90] },
+};
 
   const demoBreedContacts = {
     "demo-meadow": { secretary: { name: "Avery Brooks", email: "secretary@meadow-breed.example" }, president: { name: "Cameron Lane", email: "president@meadow-breed.example" } },
@@ -182,6 +186,7 @@ const DEFAULT_PAY_LINKS = { PayPal: "https://www.paypal.com/", Venmo: "https://v
         abbr: "RRCA",
         prefix: "RH",
         fees: { open: 12, youth: 4 },
+        membershipFees: structuredClone(MEMBERSHIP_FEES),
         pointsYear: 2026,
         adminName: "Jordan Avery",
         payLinks: { ...DEFAULT_PAY_LINKS },

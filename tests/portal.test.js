@@ -2,9 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const samples = require("./fixtures/samples.js");
 const B = require("../js/data.js");
 const integrity = require("../js/integrity.js");
-const samples = require("../js/samples.js");
 
 function application(db, clubKey = "breed") {
   const h = db.households[0];
@@ -97,7 +97,7 @@ test("breed membership application uses the U.S. rate without a region dropdown"
   const App = browser(), html = App.views.join("breed").html;
   assert.doesNotMatch(html, /id="join-region"/);
   assert.equal(App.ui.join.region, "Domestic");
-  assert.equal(B.applicationAmount(App.db, { ...App.ui.join, date: App.today() }), B.membershipFee("Individual", 1, "new", "Domestic"));
+  assert.equal(B.applicationAmount(App.db, { ...App.ui.join, date: App.today() }), B.membershipFee(App.db.club, "Individual", 1, "new", "Domestic"));
   assert.throws(() => B.submitMembership(App.db, { ...application(App.db), country: "Canada" }, App.today()), /country does not match/i);
 });
 
@@ -211,7 +211,7 @@ function browser() {
   const elements = new Map();
   const element = (selector) => {
     if (!elements.has(selector)) {
-      const el = { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} } };
+      const el = { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} }, insertAdjacentHTML() {} };
       if (selector === "#recipient-form") el.reset = () => {};
       if (selector === "#recipient-dialog") el.showModal = () => {};
       elements.set(selector, el);
@@ -228,7 +228,7 @@ function browser() {
   };
   context.window = context;
   vm.createContext(context);
-  for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal"]) {
+  for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal", "shared"]) {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document });
