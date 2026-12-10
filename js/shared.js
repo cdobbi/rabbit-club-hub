@@ -46,7 +46,7 @@
       ? await App.workflow("payRequest", { requestId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") })
       : await App.workflow("payMembership", { applicationId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") });
     if (!result) return;
-    App.toast(kind === "Sanction" ? "Payment entry saved. Waiting for club approval." : "Payment entry saved. Waiting for club review.");
+    App.toast(kind === "Sanction" ? (result.autoApproved ? "Payment received. Your sanction was approved automatically." : "Payment entry saved. Waiting for club approval.") : "Payment entry saved. Waiting for club review.");
     App.render();
   };
 
@@ -116,7 +116,7 @@
     const id = el.dataset.id;
     const result = await App.workflow("payRequest", { requestId: id, method: App.$("#pm-" + id).value, ref: App.$("#pr-" + id).value.trim() });
     if (!result) return;
-    App.toast("Payment recorded. Ready to approve.");
+    App.toast(result.autoApproved ? "Payment recorded. Sanction approved automatically." : result.review ? "Payment recorded. " + result.review : "Payment recorded. Ready to approve.");
     App.render();
   });
 
@@ -366,7 +366,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     const result = await App.workflow("enterOutcomes", { requestId: draft.requestId, rows: draft.rows });
     if (!result) return;
     App.ui.outcomes = null;
-    App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} sent to the breed club and exhibitors.`);
+    App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} sent to the breed club and exhibitors.${result.pointsPosted ? ` ${result.pointsPosted} sweeps points row${result.pointsPosted === 1 ? "" : "s"} posted automatically.` : ""}`);
     App.go("showadmin");
   };
 
@@ -586,6 +586,26 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
 ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points"],
       results.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.hostClub)}<br><small>${mark(r.breedLogo)}${esc(r.breedClub)}</small></td>${resultCells(r)}</tr>`).join(""), "No show reports yet.")}
 <p>${link("points", "View my points and Sweepstakes totals")}</p>` };
+  };
+
+  /* ---------- Breed club settings: automatic approval and the sweeps points table ---------- */
+  const sweepRows = () => {
+    if (!App.ui.sweepRows) App.ui.sweepRows = (db().club.pointsTable?.length ? db().club.pointsTable : [{ award: "", base: 0, perRabbit: 0 }]).map((r) => ({ ...r }));
+    return App.ui.sweepRows;
+  };
+  App.automationCard = () => live() ? `<div class="card"><h2>Automation</h2>
+<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input id="setAutoApprove" type="checkbox" style="width:auto" ${db().club.autoApprove ? "checked" : ""}> Approve sanctions automatically</label>
+<h3>Sweeps points table</h3>
+<table><thead><tr><th scope="col">Award</th><th scope="col">Base points</th><th scope="col">Points per rabbit shown</th><th></th></tr></thead><tbody>${sweepRows().map((r, i) => `<tr><td><input aria-label="Award" value="${esc(r.award)}" maxlength="40" placeholder="BOB" oninput="App.ui.sweepRows[${i}].award=this.value"></td><td><input aria-label="Base points" type="number" step="0.01" value="${esc(r.base)}" oninput="App.ui.sweepRows[${i}].base=this.value"></td><td><input aria-label="Points per rabbit shown" type="number" min="0" step="0.01" value="${esc(r.perRabbit)}" oninput="App.ui.sweepRows[${i}].perRabbit=this.value"></td><td><button type="button" class="btn sm ghost" data-act="removeSweepRow" data-index="${i}">Remove</button></td></tr>`).join("")}</tbody></table>
+<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addSweepRow">+ Add award</button><button type="button" class="btn" data-act="saveAutomation">Save automation</button></div></div>` : "";
+  App.actions.addSweepRow = () => { sweepRows().push({ award: "", base: 0, perRabbit: 0 }); App.render(); };
+  App.actions.removeSweepRow = (el) => { sweepRows().splice(Number(el.dataset.index), 1); App.render(); };
+  App.actions.saveAutomation = async () => {
+    const result = await App.workflow("saveSettings", { automation: { autoApprove: App.$("#setAutoApprove").checked, pointsTable: sweepRows().filter((r) => String(r.award).trim()) } });
+    if (!result) return;
+    App.ui.sweepRows = null;
+    App.toast("Automation saved");
+    App.render();
   };
 
   /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */

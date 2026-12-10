@@ -15,7 +15,7 @@
     const end = new Date(Date.UTC(year, month - 1 - months + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, month - 1 - months, Math.min(day, end))).toISOString().slice(0, 10);
   };
-  const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Points"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
+  const memberNav = (on) => `<div class="tabs" aria-label="My account">${[["me", "Overview"], ["memberships", "Memberships"], ["registershows", "My shows / entries"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Sweeps"]].map(([r, label]) => `<a href="#${r}" data-go="${r}" class="${r === on ? "on" : ""}" ${r === on ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>`;
   const breedClubs = () => B.membershipClubs(db()).filter((c) => c.key === "breed");
   App.clubChooser = (selected = "") => db().breedClubs?.length > 1
     ? `<div class="club-chooser"><label for="membership-club">Join your club here</label><select id="membership-club" onchange="App.actions.chooseRequestClub(this.value)">${options(db().breedClubs.map((c) => [c.id, c.name]), db().club.id)}</select></div>`
@@ -178,7 +178,7 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
       const to = db().households.find((h) => h.id === r.householdId)?.email;
       if (!to || r.status === "Draft") return "";
       const subject = `${db().club.abbr} points posted: ${r.show} (${r.date})`;
-      const body = `Hello,\n\nThe show report for ${r.show} on ${r.date} has arrived and your points have been posted.\n\nSign in to MemberClubHub and open Points to see your totals.\n\n${db().club.name}`;
+      const body = `Hello,\n\nThe show report for ${r.show} on ${r.date} has arrived and your points have been posted.\n\nSign in to MemberClubHub and open Sweeps to see your totals.\n\n${db().club.name}`;
       return ` · <a href="mailto:${esc(to)}?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(body)}">Email member</a>`;
     };
     const base = breed ? "clubpoints" : "points";
@@ -186,7 +186,7 @@ ${sheet(["Submitted", "Applicant / plan", "Contact", "Dues / payment", "Review"]
       const total = B.pointsLedger(db(), Object.assign({}, f, { category: c, householdId: breed ? undefined : App.memberId() })).reduce((sum, r) => sum + r.points, 0);
       return `<tr><td>${link(base + "/" + c, esc(c))}</td><td class="num">${total.toLocaleString()}</td></tr>`;
     }).join("");
-    return view(breed ? "breed" : "member", breed ? "clubpoints" : "points", breed ? "Member points" : "My points", `<h1>${breed ? "Member points" : "My points"}</h1><p class="sub">${esc(db().club.name)}</p>${breed ? "" : memberNav("points")}
+    return view(breed ? "breed" : "member", breed ? "clubpoints" : "points", breed ? "Member points" : "Sweeps", `<h1>${breed ? "Member points" : "Sweeps"}</h1><p class="sub">${esc(db().club.name)}</p>${breed ? "" : memberNav("points")}
 <div class="ledger-filters"><label>Points category<select aria-label="Points category" onchange="App.go('${base}/'+encodeURIComponent(this.value))">${options(B.POINT_CATEGORIES.map((c) => [c, c]), f.category)}</select></label>${field("year", "Points year (July-June)", years.map((y) => [y, `${y}-${Number(y) + 1}`]))}${field("personId", breed ? "Member" : "Exhibitor", [["", breed ? "All members" : "My household"], ...people.map((p) => [p.id, p.name])])}${field("division", "Division", [["", "Open and Youth"], ["Open", "Open"], ["Youth", "Youth"]])}${field("variety", "Variety", [["", "Overall (Black + Blue)"], ["Black", "Black"], ["Blue", "Blue"]])}${field("eventType", "Results", [["", "All shows"], ["Show", "Regular shows"], ["Nationals", "Nationals"], ["Convention", "Convention"]])}</div>
 <details class="ledger-help"><summary>Quality Points eligibility</summary><p>Quality Points require at least 5 rabbits and 3 exhibitors in the breed at the host show.</p></details>
 <p class="demo-instruction">Each total comes from a posted show report.</p>

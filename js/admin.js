@@ -281,7 +281,7 @@ ${s ? `<div>Looks like <b>${esc(s.p.name)}</b> (${esc(s.h.name)})?</div><a class
     const published = B.publishedHostEvents(d, t).filter((e) => App.matchesBreedHost(e));
     const fees = sanctions.reduce((s, x) => s + x.fee, 0);
     const tabs = [["waiting", `Reports waiting (${waiting.length})`], ["upcoming", `Upcoming (${upcoming.length})`], ["processed", `Processed (${processed.length})`], ["all", `All sanctions (${sanctions.length})`]];
-    const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>");
+    const nums = (e) => numbersFor(e).map((n) => `<span class="mono" style="font-size:13px">${n}</span>`).join("<br>") + (e.autoApproved ? '<br><small style="color:var(--muted)">Auto-approved</small>' : "");
     const confirmationForm = (e) => `<details><summary>Confirm delivery</summary><form data-id="${esc(e.id)}" data-source="breed" onsubmit="event.preventDefault();App.actions.updateReportHandoff(this)"><input type="hidden" name="status" value="received"><label>Confirmation details<textarea name="note" maxlength="1000" required></textarea></label><button class="btn sm" type="submit">Confirm delivery</button></form></details>`;
     const manualDetails = (e) => {
       const manual = e.reportHandoffOverride, state = App.ui.reportHandoffStates?.[e.id];
@@ -613,6 +613,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
   <a class="btn" data-act="saveSettings">Save</a>
  </div>
  <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
+ ${App.automationCard?.() || ""}
  <div class="card"><h2>Payments</h2>
   <p class="demo-instruction">Payment links for club dues and sanctions. Leave a link blank to hide that option; checks are always offered.</p>
   <div class="grid g3">

@@ -14,6 +14,7 @@ const STATIC_FILES = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
   ["/assets/favicon.png", [path.join("assets", "favicon.png"), "image/png"]],
+  ["/assets/rabbitclubhub-logo.png", [path.join("assets", "rabbitclubhub-logo.png"), "image/png"]],
   ...["test-lop-club", "test-rex-club"].map((name) => ["/assets/test-clubs/" + name + ".svg", [path.join("assets", "test-clubs", name + ".svg"), "image/svg+xml"]]),
   ["/css/styles.css", [path.join("css", "styles.css"), "text/css"]],
   ["/presentation/", [path.join("presentation", "index.html"), "text/html"]],
@@ -21,7 +22,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "storage"].map((name) =>
+  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");

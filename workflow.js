@@ -297,6 +297,7 @@ function clubObject(row) {
     pointsYear: pointsYear(), adminName: s.secretary?.name || "", payLinks: s.payLinks || {}, checkTo: s.checkTo || row.name,
     secretary: { name: s.secretary?.name || "", email: s.secretary?.email || "", paypal: "", mail: s.secretary?.mail || "" },
     ...(s.president ? { president: s.president } : {}),
+    autoApprove: s.autoApprove === true, pointsTable: Array.isArray(s.pointsTable) ? s.pointsTable : [],
     ...(row.membership_fees ? { membershipFees: row.membership_fees } : {}),
   };
 }
@@ -312,6 +313,26 @@ function reportLooksValid(type, data) {
   if (type === "image/webp") return starts(0x52, 0x49, 0x46, 0x46) && data.subarray(8, 12).toString("ascii") === "WEBP";
   if (type === "image/tiff") return starts(0x49, 0x49, 0x2a, 0x00) || starts(0x4d, 0x4d, 0x00, 0x2a);
   return !data.includes(0) && data.toString("utf8").trim().length > 0;
+}
+
+// A breed club's sweeps points table: each award earns a base amount plus an amount for every rabbit shown in the breed.
+function cleanPointsTable(list) {
+  if (!Array.isArray(list) || list.length > 40) throw new Error("Enter up to 40 awards in the sweeps points table.");
+  const seen = new Set();
+  return list.map((row) => {
+    const award = typeof row?.award === "string" ? row.award.trim() : "";
+    const base = Number(row?.base), perRabbit = Number(row?.perRabbit);
+    if (!award || award.length > 40 || /[\u0000-\u001f\u007f]/.test(award)) throw new Error("Each row needs an award of at most 40 characters, such as BOB or 1st.");
+    if (!Number.isFinite(base) || base < -1000 || base > 1000 || !Number.isFinite(perRabbit) || perRabbit < 0 || perRabbit > 100) throw new Error(`Check the points for ${award}.`);
+    if (seen.has(award.toLowerCase())) throw new Error(`${award} is listed twice.`);
+    seen.add(award.toLowerCase());
+    return { award, base: Math.round(base * 100) / 100, perRabbit: Math.round(perRabbit * 100) / 100 };
+  });
+}
+
+function sweepsPointsFor(table, award, rabbitCount) {
+  const rule = (Array.isArray(table) ? table : []).find((t) => t.award.toLowerCase() === String(award).trim().toLowerCase());
+  return rule ? Math.max(0, Math.round((rule.base + rule.perRabbit * rabbitCount) * 100) / 100) : null;
 }
 
 const householdOf = (m, member = true) => ({
@@ -331,6 +352,7 @@ function eventOf(r) {
     paymentMethod: r.payment_method, report: processed ? "processed" : r.status === "sanctioned" && r.show_date < B.today() ? "pending" : "upcoming",
     reportOn: r.processed_on, note: r.payment_note, shows: r.shows, issuedOn: r.issued_on,
     breedClubId: r.breed_club_id, breedClubName: r.breed_name, hostClubId: r.host_club_id,
+    ...((r.sanctions || []).some((s) => s.approval === "auto") ? { autoApproved: true } : {}),
   };
   if (r.report_received_on) {
     event.reportDelivery = { on: r.report_received_on, by: r.report_by || r.host_name, fromClubId: r.host_club_id, toClub: r.breed_settings?.abbr || r.breed_name,
@@ -556,17 +578,45 @@ function createWorkflow(pool, ErrorClass) {
   }
 
   const setSeq = async (client, db) => { db.seq = Number((await client.query("SELECT nextval('rch_record_seq') AS n")).rows[0].n); };
-  async function issueNumbers(client, r, breedRow) {
+  async function issueNumbers(client, r, breedRow, auto = false) {
     const club = clubObject(breedRow);
     if (!/^[A-Z]{1,5}$/.test(club.prefix)) fail("Set the sanction prefix in Settings before approving.");
     const event = eventOf(r), issued = [];
     for (const s of r.shows) {
       issued.push({ id: await nextId(client, "S"), eventId: r.id, show: s.name, type: s.type, arba: s.arba, prefix: club.prefix,
-        number: club.prefix + s.arba, fee: B.feeFor(club, event, s), issuedOn: B.today() });
+        number: club.prefix + s.arba, fee: B.feeFor(club, event, s), issuedOn: B.today(), ...(auto ? { approval: "auto" } : {}) });
     }
     await client.query("UPDATE rch_sanction_requests SET status = 'sanctioned', issued_on = $2, sanctions = $3 WHERE id = $1", [r.id, B.today(), JSON.stringify(issued)]);
     if (r.show_id) await client.query("INSERT INTO rch_show_breed_clubs (show_id, breed_club_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [r.show_id, r.breed_club_id]);
     return issued;
+  }
+  // Posts a sweeps points row from the breed club's own table when every eligibility check passes; otherwise the result waits for the secretary.
+  async function autoPostSweeps(client, request, part, memberId, row) {
+    const table = request.breed_settings?.pointsTable;
+    if (!Array.isArray(table) || !table.length) return "off";
+    const points = sweepsPointsFor(table, row.award, row.rabbitCount);
+    const issued = (request.sanctions || []).find((s) => s.arba === part.arba);
+    if (points === null || !issued) return "review";
+    const date = request.show_date;
+    const { rows: [m] } = await client.query(
+      `SELECT to_char(m.dob, 'YYYY-MM-DD') AS dob, cm.active, to_char(cm.joined, 'YYYY-MM-DD') AS joined, to_char(cm.expires, 'YYYY-MM-DD') AS expires
+       FROM rch_members m JOIN rch_club_memberships cm ON cm.member_id = m.id AND cm.club_id = $2 WHERE m.id = $1`, [memberId, request.breed_club_id],
+    );
+    if (!m || m.active === false || (m.joined && m.joined > date) || (m.expires && m.expires < date)) return "review";
+    if (part.type === "Youth" && (!m.dob || B.ageOn(m.dob, date) >= 19)) return "review";
+    const { rows: duplicate } = await client.query(
+      `SELECT 1 FROM rch_point_entries WHERE member_id = $1 AND data->>'sanctionNumber' = $2 AND upper(data->>'ear') = upper($3) AND data->>'category' = 'Sweepstakes'`,
+      [memberId, issued.number, row.ear],
+    );
+    if (duplicate.length) return "review";
+    await client.query(
+      "INSERT INTO rch_point_entries (id, breed_club_id, member_id, data) VALUES ($1, $2, $3, $4)",
+      [await nextId(client, "PT"), request.breed_club_id, memberId, JSON.stringify({
+        date, sanctionNumber: issued.number, show: request.host_name + " / " + part.name, division: part.type, variety: row.variety,
+        category: "Sweepstakes", eventType: "Show", points, status: "Reviewed", rabbitCount: row.rabbitCount, exhibitorCount: row.exhibitorCount,
+        ear: row.ear, award: row.award, source: "Host show report (posted automatically)", autoPosted: true })],
+    );
+    return "posted";
   }
   const upsertMembership = (client, clubId, memberId, m) => client.query(
     `INSERT INTO rch_club_memberships (club_id, member_id, plan, region, joined, expires, active) VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -694,7 +744,16 @@ function createWorkflow(pool, ErrorClass) {
       }
       payment = { id: await nextId(client, "P"), date: B.today(), ...payment };
       await client.query("UPDATE rch_sanction_requests SET paid = true, payments = payments || $2::jsonb WHERE id = $1", [r.id, JSON.stringify([payment])]);
-      return { id: payment.id };
+      // Breed clubs that turn on auto-approval get the sanction as soon as every requirement is met; otherwise it waits for the secretary.
+      let autoApproved = false, review = "";
+      if (breed.settings?.autoApprove === true) {
+        if (r.show_date < B.today()) review = "The show date has passed, so the secretary needs to review this sanction.";
+        else {
+          try { await issueNumbers(client, r, breed, true); autoApproved = true; }
+          catch (error) { if (!(error instanceof ErrorClass)) throw error; review = error.message; }
+        }
+      }
+      return { id: payment.id, autoApproved, ...(review ? { review } : {}) };
     },
 
     async approveRequest(client, account, body) {
@@ -847,6 +906,10 @@ function createWorkflow(pool, ErrorClass) {
         settings.checkTo = text(body.payments.checkTo, "who checks are payable to");
         settings.secretary = { ...(settings.secretary || {}), mail: text(body.payments.mail, "a mailing address", 500) };
       }
+      if (body.automation) {
+        settings.autoApprove = body.automation.autoApprove === true;
+        try { settings.pointsTable = cleanPointsTable(body.automation.pointsTable || []); } catch (error) { fail(error.message); }
+      }
       await client.query("UPDATE rch_clubs SET settings = $2 WHERE id = $1", [account.club_id, JSON.stringify(settings)]);
       return {};
     },
@@ -933,25 +996,31 @@ function createWorkflow(pool, ErrorClass) {
       const rows = Array.isArray(body.rows) ? body.rows : [];
       if (!rows.length || rows.length > 200) fail("Enter between 1 and 200 results.");
       const entered = B.today();
+      const posted = { posted: 0, review: 0 };
       for (const row of rows) {
         const show = r.shows.find((s) => s.arba === row.arba);
         if (!show) fail("Choose one of the sanctioned shows.");
         const { rows: [member] } = await client.query("SELECT id FROM rch_members WHERE id = $1", [row.memberId]);
         if (!member) fail("Choose an exhibitor.");
+        const result = {
+          variety: text(row.variety, "a variety", 100), ear: text(row.ear, "an ear number", 100), award: text(row.award, "a placement or award", 100),
+          rabbitCount: whole(row.rabbitCount, "rabbits in the breed"), exhibitorCount: whole(row.exhibitorCount, "exhibitors in the breed"),
+        };
         await client.query(
           `INSERT INTO rch_show_results (id, request_id, host_club_id, breed_club_id, member_id, arba, show_name, division, variety, ear, award,
              rabbit_count, exhibitor_count, entered_on)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
           [await nextId(client, "R"), r.id, r.host_club_id, r.breed_club_id, member.id, show.arba, show.name, show.type,
-            text(row.variety, "a variety", 100), text(row.ear, "an ear number", 100), text(row.award, "a placement or award", 100),
-            whole(row.rabbitCount, "rabbits in the breed"), whole(row.exhibitorCount, "exhibitors in the breed"), entered],
+            result.variety, result.ear, result.award, result.rabbitCount, result.exhibitorCount, entered],
         );
+        const outcome = await autoPostSweeps(client, r, show, member.id, result);
+        if (outcome in posted) posted[outcome]++;
       }
       await client.query(
         "UPDATE rch_sanction_requests SET report_received_on = COALESCE(report_received_on, $2), report_by = COALESCE(report_by, $3), handoff = NULL WHERE id = $1",
         [r.id, entered, r.host_settings?.secretary?.name || r.host_name],
       );
-      return { saved: rows.length };
+      return { saved: rows.length, pointsPosted: posted.posted, pointsForReview: posted.review };
     },
 
     async savePoint(client, account, body) {
@@ -1258,4 +1327,4 @@ function createWorkflow(pool, ErrorClass) {
   return { records, operate, readReportFile };
 }
 
-module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs, hostClubSection };
+module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs, hostClubSection, cleanPointsTable, sweepsPointsFor };
