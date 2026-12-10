@@ -231,6 +231,7 @@ function browser() {
   for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal", "shared"]) {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
+  context.App.demoSessions.memberId = "H1";
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document });
 }
 
