@@ -711,8 +711,5 @@ main .login.card .access-row{margin-top:2px}
 .club-card .club-site{margin-top:auto;padding:4px 0 0;border:0;background:none;box-shadow:none;font:inherit;font-size:12px;font-weight:700;color:#e11d89;cursor:pointer;text-decoration:none}
 .club-card .club-site:hover{text-decoration:underline}
 .club-card .club-member{margin-top:2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7d2a66}
-.club-logo b{background:#7d2a66;color:#fff}
-.club-card:nth-child(4n+1) .club-logo b,.drift:nth-child(4n+1) .club-logo b{background:#7d2a66;color:#fff}
-.club-card:nth-child(4n+2) .club-logo b,.drift:nth-child(4n+2) .club-logo b{background:#e8cd8c;color:#5a2a4e}
-.club-card:nth-child(4n+3) .club-logo b,.drift:nth-child(4n+3) .club-logo b{background:#93397a;color:#fff}
-.club-card:nth-child(4n) .club-logo b,.drift:nth-child(4n) .club-logo b{background:#6a2358;color:#fff}
+.club-card:nth-child(6n+3) .club-logo b,.drift:nth-child(6n+3) .club-logo b{background:#7d2a66;color:#fff}
+.club-card:nth-child(6n) .club-logo b,.drift:nth-child(6n) .club-logo b{background:#e8cd8c;color:#5a2a4e}

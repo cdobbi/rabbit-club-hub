@@ -667,7 +667,9 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
     const panel = card.querySelector(".club-info");
     if (!panel) return;
     panel.style.transform = "";
+    panel.style.display = "block";
     const box = panel.getBoundingClientRect();
+    panel.style.display = "";
     const shift = box.left < 8 ? 8 - box.left : box.right > innerWidth - 8 ? innerWidth - 8 - box.right : 0;
     if (shift) panel.style.transform = `translateX(calc(-50% + ${shift}px))`;
   };
