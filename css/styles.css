@@ -553,3 +553,25 @@ body[data-workspace=breed] main th:has(.sort-heading){background:transparent;bor
 body[data-workspace=breed] main .card.sheet{padding-top:16px;padding-bottom:6px}
 body[data-workspace=breed] main .card.sheet>h2,body[data-workspace=breed] main .card.sheet>h3{padding:0 20px;margin-left:0;margin-right:0}
 body[data-workspace=breed] main h3{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.pts-cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:6px 0 18px}
+body[data-workspace=breed] main a.pts-cat{display:flex;flex-direction:column;gap:2px;padding:16px 18px;text-decoration:none;color:var(--ink);transition:transform .18s ease,box-shadow .18s ease}
+body[data-workspace=breed] main a.pts-cat b{font-size:32px;font-weight:600;line-height:1.1;color:var(--brand)}
+body[data-workspace=breed] main a.pts-cat span{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+body[data-workspace=breed] main a.pts-cat:hover{transform:translateY(-4px);box-shadow:0 30px 60px rgba(48,33,45,.2),0 6px 14px rgba(48,33,45,.08),inset 0 1px 0 rgba(255,255,255,.75)}
+body[data-workspace=breed] main a.pts-cat.on{background:linear-gradient(135deg,var(--brand-dark),var(--brand));border-color:transparent}
+body[data-workspace=breed] main a.pts-cat.on b,body[data-workspace=breed] main a.pts-cat.on span{color:#fff}
+body[data-workspace=breed] main .ledger-filters{gap:10px;margin:0 0 14px;padding:12px 14px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7);border-radius:14px;box-shadow:0 10px 26px rgba(48,33,45,.07)}
+body[data-workspace=breed] main .ledger-filters label{min-width:130px;margin:0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+body[data-workspace=breed] main .ledger-filters select{margin-top:4px;padding:6px 9px;font-size:13px;text-transform:none;letter-spacing:0;font-weight:500}
+body[data-workspace=breed] main .ledger-help{margin:0 0 10px;font-size:13px;color:var(--muted)}
+body[data-workspace=breed] main .ledger-help summary{cursor:pointer;color:var(--brand);font-weight:600}
+body[data-workspace=breed] main .pts-note{margin:14px 0 8px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--brand)}
+body[data-workspace=breed] main .pts-note:before{content:"Example";margin-right:10px;padding:3px 10px;border-radius:999px;background:rgba(217,164,65,.22);color:#6b4a0a;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+body[data-workspace=breed] main .pts-preview{opacity:.62;border-style:dashed;border-color:rgba(86,52,73,.35);filter:saturate(.8)}
+body[data-workspace=breed] main a[data-go=pointentry]{display:inline-block;padding:7px 14px;border-radius:8px;background:var(--brand);color:#fff;font-size:14px;font-weight:600;letter-spacing:.02em;text-decoration:none;box-shadow:0 6px 14px rgba(48,33,45,.18)}
+body[data-workspace=breed] main a[data-go=pointentry]:hover{box-shadow:0 10px 20px rgba(48,33,45,.22);transform:translateY(-1px)}
+body[data-workspace=breed] main .pts-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+body[data-workspace=breed] main .pts-bar .toolbar{margin:0 0 0 auto;flex:0 1 260px}
+body[data-workspace=breed] main .pts-bar .toolbar input{min-width:0;width:100%}
+body[data-workspace=breed] main .card:has(.ex-row){opacity:.62;border-style:dashed;border-color:rgba(86,52,73,.35);filter:saturate(.8)}
+body[data-workspace=breed] main .ex-row td:empty{display:none}
