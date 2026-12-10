@@ -11,7 +11,11 @@ New member and administrator accounts are signed in automatically. Each new host
 
 For local first-administrator setup, set `ADMIN_BOOTSTRAP_EMAIL` to the authorized email before starting the server. The administration link is at the top-right of the header; the administrator can create their account there. Setup accepts local connections only and is disabled once an administrator exists. Alternatively, an existing account can be promoted with `npm run db:first-admin -- <email> <workspace>`, using `member`, `show`, or `breed` for the workspace.
 
-PostgreSQL also stores shared club, member, membership and show records, with membership fees stored per club. The hub screens do not yet read or save those shared records: in PostgreSQL account mode, only administrators can access the local JSON records and HostClubHub; other club access remains unavailable. The server remains local-only and is not ready for public deployment.
+PostgreSQL also stores shared club, member, membership, show, sanction request, show result and points records, with membership fees stored per club. In PostgreSQL account mode, host, breed and member accounts read and save those records through the server (`workflow.js`), and each account sees only what its role allows. Other screens still use local-only records that are not saved. Administrators use the local JSON records.
+
+## Hosting on Render
+
+Create a Render Web Service for this repository (build command `npm install`, start command `npm start`) and a Render PostgreSQL database. Set `DATABASE_URL` to the database's internal connection URL in the service's environment variables; never put it in the code. The server then listens on all interfaces on Render's `PORT`, accepts the service's `RENDER_EXTERNAL_HOSTNAME`, and marks session cookies `Secure`. For a custom domain, list it in `ALLOWED_HOSTS` (comma separated). `DATA_DIR` can point the administrator's local JSON file at a Render disk; without one, that file is replaced on each deploy. First-administrator setup is local-only, so on Render promote an existing account from the service shell with `npm run db:first-admin -- <email> <workspace>`. The server limits repeated failed sign-ins for the same email.
 
 ## Run it
 

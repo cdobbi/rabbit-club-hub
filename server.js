@@ -24,9 +24,12 @@ const STATIC_FILES = new Map([
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 const revisionOf = (text) => crypto.createHash("sha256").update(text).digest("hex");
+const publicHosts = new Set([process.env.RENDER_EXTERNAL_HOSTNAME, ...(process.env.ALLOWED_HOSTS || "").split(",")]
+  .map((name) => (name || "").trim().toLowerCase()).filter(Boolean));
+const failedSignins = new Map();
 
 async function createLocalServer(options = {}) {
-  const dataDir = options.dataDir || path.join(ROOT, "private-data");
+  const dataDir = options.dataDir || process.env.DATA_DIR || path.join(ROOT, "private-data");
   const accounts = options.accounts;
   const bootstrapEmail = options.bootstrapEmail;
   const filename = path.join(dataDir, "club-data.json");
@@ -75,13 +78,17 @@ async function createLocalServer(options = {}) {
     const port = server.address().port;
     const hosts = ["localhost:" + port, "127.0.0.1:" + port];
     const host = req.headers.host;
+    const secure = !hosts.includes(host);
+    const headers = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", ...(secure ? { "Strict-Transport-Security": "max-age=31536000" } : {}) };
     const reply = (status, value) => {
-      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers });
       res.end(JSON.stringify(value));
     };
-    if (!hosts.includes(host)) return reply(403, { error: "This service accepts local requests only." });
-    if (req.headers.origin && req.headers.origin !== "http://" + host) return reply(403, { error: "Cross-origin requests are not allowed." });
-    const url = new URL(req.url, "http://" + host);
+    const sessionCookie = (value, maxAge) => `rch_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+    if (secure && !publicHosts.has((host || "").toLowerCase())) return reply(403, { error: "This service does not accept requests for this address." });
+    const origin = (secure ? "https://" : "http://") + host;
+    if (req.headers.origin && req.headers.origin !== origin) return reply(403, { error: "Cross-origin requests are not allowed." });
+    const url = new URL(req.url, origin);
     const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
       .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
     try {
@@ -124,7 +131,7 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname === "/api/accounts/create") {
             const result = await accounts.createAccount(body);
-            if (result.token) res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            if (result.token) res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(201, { account: result.account, signedIn: !!result.token });
           }
           if (url.pathname === "/api/accounts/create-admin") {
@@ -132,23 +139,34 @@ async function createLocalServer(options = {}) {
               return reply(403, { error: "Administrator setup is not available." });
             }
             const result = await accounts.createFirstAdministrator(body, bootstrapEmail);
-            res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(201, { account: result.account, signedIn: true });
           }
           if (url.pathname === "/api/accounts/signin") {
-            const result = await accounts.authenticate(body);
+            const key = String(body.email || "").trim().toLowerCase();
+            const failed = failedSignins.get(key);
+            if (failed && Date.now() - failed.first > 900000) failedSignins.delete(key);
+            else if (failed && failed.count >= 10) return reply(429, { error: "Too many sign-in attempts. Try again in 15 minutes." });
+            let result;
+            try {
+              result = await accounts.authenticate(body);
+            } catch (error) {
+              if (error instanceof AccountError) failedSignins.set(key, { first: failed && Date.now() - failed.first <= 900000 ? failed.first : Date.now(), count: (failed && Date.now() - failed.first <= 900000 ? failed.count : 0) + 1 });
+              throw error;
+            }
+            failedSignins.delete(key);
             const account = await accounts.getSession(result.token);
-            res.setHeader("Set-Cookie", `rch_session=${result.token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
+            res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(200, { account });
           }
           if (url.pathname === "/api/accounts/signout") {
             await accounts.signOut(sessionToken);
-            res.setHeader("Set-Cookie", "rch_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+            res.setHeader("Set-Cookie", sessionCookie("", 0));
             return reply(200, { signedOut: true });
           }
           if (url.pathname === "/api/accounts/change-password") {
             await accounts.changePassword(sessionToken, body);
-            res.setHeader("Set-Cookie", "rch_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+            res.setHeader("Set-Cookie", sessionCookie("", 0));
             return reply(200, { changed: true });
           }
           if (url.pathname === "/api/accounts/approve") {
@@ -194,7 +212,7 @@ async function createLocalServer(options = {}) {
       const asset = STATIC_FILES.get(url.pathname);
       if (!asset) return reply(404, { error: "Not found." });
       const content = await fs.readFile(path.join(ROOT, asset[0]));
-      res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8", "Cache-Control": "no-store", ...headers });
       res.end(req.method === "HEAD" ? undefined : content);
     } catch (error) {
       console.error("Local data service error:", error.message);
@@ -215,10 +233,11 @@ if (require.main === module) {
     start.then(() => createLocalServer({ accounts, bootstrapEmail: process.env.ADMIN_BOOTSTRAP_EMAIL })).then(({ server, filename }) => {
       if (accounts) server.on("close", () => { accounts.close().catch((error) => console.error("Unable to close account service:", error.message)); });
       server.on("error", (error) => { console.error("Unable to start local app:", error.message); process.exitCode = 1; });
-      server.listen(port, "127.0.0.1", () => {
-        console.log(`Rabbit Club Hub: http://127.0.0.1:${port}/`);
+      const listenHost = process.env.HOST || (process.env.RENDER ? "0.0.0.0" : "127.0.0.1");
+      server.listen(port, listenHost, () => {
+        console.log(`Rabbit Club Hub: http://${listenHost}:${port}/`);
         console.log(`Local data file: ${filename}`);
-        console.log("Local access only. Club data is not protected for public access.");
+        if (listenHost === "127.0.0.1") console.log("Local access only. Club data is not protected for public access.");
       });
     }).catch((error) => {
       console.error("Cannot start local service:", error.message);
