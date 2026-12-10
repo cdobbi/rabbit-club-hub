@@ -2,7 +2,6 @@
 
 const crypto = require("node:crypto");
 const B = require("./js/data.js");
-const { createMailer } = require("./mailer");
 
 const LOCK = 1484751363;
 
@@ -111,17 +110,7 @@ async function migrateWorkflow(client) {
       data jsonb NOT NULL
     );
     CREATE INDEX IF NOT EXISTS rch_rabbits_member_idx ON rch_rabbits(member_id);
-    CREATE TABLE IF NOT EXISTS rch_outbox (
-      id bigserial PRIMARY KEY,
-      to_email text NOT NULL,
-      subject text NOT NULL,
-      body text NOT NULL,
-      kind text NOT NULL,
-      status text NOT NULL DEFAULT 'pending',
-      error text,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      sent_at timestamptz
-    );
+    DROP TABLE IF EXISTS rch_outbox;
     CREATE TABLE IF NOT EXISTS rch_alerts (
       id bigserial PRIMARY KEY,
       club_id uuid NOT NULL REFERENCES rch_clubs(id),
@@ -421,18 +410,6 @@ const hostClubOf = (row, members) => ({
 
 function createWorkflow(pool, ErrorClass) {
   const fail = (message) => { throw new ErrorClass(message); };
-  const mailer = createMailer();
-  const appUrl = () => (process.env.APP_URL || "").replace(/\/$/, "");
-  // Saved with the change that caused it, so a rolled-back change never sends mail; delivery happens after the commit.
-  async function queueMail(client, memberId, kind, subject, lines) {
-    if (!memberId) return;
-    const { rows: [m] } = await client.query(
-      "SELECT a.email, a.is_test, m.name FROM rch_members m JOIN rch_accounts a ON a.id = m.account_id WHERE m.id = $1", [memberId],
-    );
-    if (!m?.email) return;
-    const body = `Hello ${m.name},\n\n${lines.join("\n")}\n\n${appUrl() ? `Sign in to see the details: ${appUrl()}\n\n` : ""}Rabbit Club Hub\nQuestions? Email Christi at HopNcode@gmail.com.`;
-    await client.query("INSERT INTO rch_outbox (to_email, subject, body, kind, status) VALUES ($1, $2, $3, $4, $5)", [m.email, subject, body, kind, m.is_test ? "skipped-test" : "pending"]);
-  }
   const rabbitRows = async (client, memberId) => (await client.query("SELECT id, data FROM rch_rabbits WHERE member_id = $1 ORDER BY lower(data->>'ear'), id", [memberId])).rows.map((r) => ({ id: r.id, ...r.data }));
   function cleanRabbit(body) {
     const sex = body.sex === "Doe" ? "Doe" : body.sex === "Buck" ? "Buck" : fail("Choose Buck or Doe.");
@@ -457,15 +434,6 @@ function createWorkflow(pool, ErrorClass) {
   async function addAlert(client, clubId, kind, message, data) {
     if (!clubId) return;
     await client.query("INSERT INTO rch_alerts (club_id, kind, message, data) VALUES ($1, $2, $3, $4)", [clubId, kind, message, JSON.stringify(data || {})]);
-  }
-  async function flushOutbox() {
-    try {
-      const { rows } = await pool.query("SELECT id, to_email, subject, body FROM rch_outbox WHERE status = 'pending' ORDER BY id LIMIT 25");
-      for (const mail of rows) {
-        const result = await mailer.send({ to: mail.to_email, subject: mail.subject, text: mail.body });
-        await pool.query("UPDATE rch_outbox SET status = $2, error = $3, sent_at = CASE WHEN $2 = 'sent' THEN now() END WHERE id = $1", [mail.id, result.status, result.error || null]);
-      }
-    } catch (error) { console.error("Outbox delivery failed:", error.message); }
   }
   const text = (value, label, max = 200) => {
     const v = typeof value === "string" ? value.trim() : "";
@@ -682,9 +650,6 @@ function createWorkflow(pool, ErrorClass) {
     }
     await client.query("UPDATE rch_sanction_requests SET status = 'sanctioned', issued_on = $2, sanctions = $3 WHERE id = $1", [r.id, B.today(), JSON.stringify(issued)]);
     if (r.show_id) await client.query("INSERT INTO rch_show_breed_clubs (show_id, breed_club_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [r.show_id, r.breed_club_id]);
-    await queueMail(client, r.requester_member_id, "sanction-approved", "Your sanction was approved", [
-      `Your sanction request for ${r.host_name} on ${r.show_date} was approved${auto ? " automatically" : ""}.`, `Sanction numbers: ${issued.map((x) => x.number).join(", ")}`,
-    ]);
     return issued;
   }
   // Posts a sweeps points row from the breed club's own table when every eligibility check passes; otherwise the result waits for the secretary.
@@ -1107,7 +1072,6 @@ function createWorkflow(pool, ErrorClass) {
       if (!rows.length || rows.length > 200) fail("Enter between 1 and 200 results.");
       const entered = B.today();
       const posted = { posted: 0, review: 0 };
-      const told = new Map();
       for (const row of rows) {
         const show = r.shows.find((s) => s.arba === row.arba);
         if (!show) fail("Choose one of the sanctioned shows.");
@@ -1126,9 +1090,7 @@ function createWorkflow(pool, ErrorClass) {
         );
         const outcome = await autoPostSweeps(client, r, show, member.id, result);
         if (outcome in posted) posted[outcome]++;
-        (told.get(member.id) || told.set(member.id, []).get(member.id)).push(`${result.award} · ear ${result.ear} · ${show.name} (${show.type})${outcome === "posted" ? " · sweeps points posted" : ""}`);
       }
-      for (const [memberId, lines] of told) await queueMail(client, memberId, "results-posted", `Show results from ${r.host_name}`, [`${r.host_name} posted results for the show on ${r.show_date}:`, ...lines]);
       await client.query(
         "UPDATE rch_sanction_requests SET report_received_on = COALESCE(report_received_on, $2), report_by = COALESCE(report_by, $3), handoff = NULL WHERE id = $1",
         [r.id, entered, r.host_settings?.secretary?.name || r.host_name],
@@ -1223,11 +1185,6 @@ function createWorkflow(pool, ErrorClass) {
         }
       }
       await saveApplication(client, db, a.id);
-      const { rows: [applicant] } = await client.query("SELECT member_id FROM rch_membership_applications WHERE id = $1", [a.id]);
-      const clubName = key === "breed" ? db.club.name : db.showClubs?.[0]?.name;
-      await queueMail(client, applicant?.member_id, "membership-decision", `Your ${clubName} membership application`, [
-        `Your membership application for ${clubName} was ${String(a.status).toLowerCase()}.`, ...(a.status === "Approved" && a.expires ? [`Your membership is good through ${a.expires}.`] : []),
-      ]);
       return { status: a.status };
     },
 
@@ -1455,9 +1412,6 @@ function createWorkflow(pool, ErrorClass) {
       try { row = B.reviewRegistration(db, account.club_id, body.id, body.status, body.note); } catch (error) { fail(error.message); }
       await saveRegistration(client, row);
       const show = db.showCatalog[0];
-      await queueMail(client, reg.member_id, "entry-reviewed", `Your entry for ${show?.club || "the show"} was reviewed`, [
-        `${show?.club || "The host club"} reviewed your entry for the show on ${show?.date || ""}.`, `Status: ${String(row.status).replace(" (demo)", "")}`, ...(body.note ? [`Note from the club: ${body.note}`] : []),
-      ]);
       return {};
     },
 
@@ -1514,7 +1468,6 @@ function createWorkflow(pool, ErrorClass) {
       await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK]);
       const result = await handler(client, account, body);
       await client.query("COMMIT");
-      flushOutbox();
       return result;
     } catch (error) {
       await client.query("ROLLBACK");
