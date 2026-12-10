@@ -153,6 +153,8 @@
     const body = ask || `I ran into a problem in Rabbit Club Hub.\n\nWhat I was doing when it happened:\n\n\nWhat I saw: ${String(detail || "").replace(/\s+/g, " ").trim().slice(0, 300)}\nPage: ${location.hash || "#"}\nTime: ${new Date().toString()}\n\n(Please do not include passwords.)`;
     return `mailto:${DEV_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent("Hi Christi,\n\n" + body)}`;
   };
+  /* Opens the user's own email app with the message already filled in; the app never sends mail itself. */
+  App.mailTo = (to, subject, lines) => `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
   const devNote = (detail) => `Something went wrong? Please email Christi at <a href="${App.devMailto(detail)}">${DEV_EMAIL}</a> and describe what you were doing when this appeared, so it can be fixed.`;
   App.syncDevNotes = () => {
     document.querySelectorAll(".err").forEach((el) => {
