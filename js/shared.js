@@ -470,7 +470,8 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
     const words = name.split(/[\s,]+/).filter((w) => w && !/^(the|of|and|american|national|rabbit|rabbits|club|breeders|breeder|association|assoc\.?|society|specialty|federation|international|america|inc\.?|cobreeders|nsc)$/i.test(w));
     return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || name).slice(0, 2)).toUpperCase();
   };
-  const cardHtml = (act, id, name, logo, note) => `<button type="button" class="club-card" data-act="${act}" data-id="${esc(id)}" data-name="${esc(name.toLowerCase())}"><span class="club-logo">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(initials(name))}" onerror="this.outerHTML='&lt;b&gt;'+this.dataset.i+'&lt;/b&gt;'">` : `<b>${esc(initials(name))}</b>`}</span><span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>`;
+  const logoSpan = (name, logo) => `<span class="club-logo">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-i="${esc(initials(name))}" onerror="this.outerHTML='&lt;b&gt;'+this.dataset.i+'&lt;/b&gt;'">` : `<b>${esc(initials(name))}</b>`}</span>`;
+  const cardHtml = (act, id, name, logo, note) => `<button type="button" class="club-card" data-act="${act}" data-id="${esc(id)}" data-name="${esc(name.toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</button>`;
   const searchBox = `<input type="search" class="club-search" placeholder="Search clubs" aria-label="Search breed clubs" oninput="App.filterClubCards(this)">`;
   App.filterClubCards = (input) => {
     const q = input.value.trim().toLowerCase();
@@ -585,5 +586,87 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
 ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points"],
       results.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.hostClub)}<br><small>${mark(r.breedLogo)}${esc(r.breedClub)}</small></td>${resultCells(r)}</tr>`).join(""), "No show reports yet.")}
 <p>${link("points", "View my points and Sweepstakes totals")}</p>` };
+  };
+
+  /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */
+  const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
+  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
+  const plainCard = (name, logo, note) => `<div class="club-card static">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}</div>`;
+  const breedCards = () => [
+    ...(db().nationalClubs || []).map((n) => ({ name: n.name, html: plainCard(n.name, n.logo, n.claimedClubId || n.taken ? "On Club Hub" : "") })),
+    ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, "", hostNote(s)) })),
+  ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
+  const hostClubCards = () => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h))).join("");
+  const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
+  V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
+    html: `<h1>Breed clubs</h1>${cardGrid(breedCards(), "No breed clubs are available.")}` });
+  V.hostclubs = () => ({ admin: true, area: "hostclubs", title: "Host clubs",
+    html: `<h1>Host clubs</h1>${cardGrid(hostClubCards(), "No host clubs are available.")}` });
+  V.clubs = () => ({ admin: false, area: "clubs", title: "Clubs",
+    html: `<h1>Clubs</h1><h2>Host clubs</h2>${cardGrid(hostClubCards(), "No host clubs are available.")}<h2>Breed clubs</h2>${cardGrid(breedCards(), "No breed clubs are available.")}` });
+
+  const drift = { clubs: null, loading: false, layer: null, kind: "" };
+  const pickDriftClub = () => {
+    const wanted = drift.kind === "breed" ? [drift.clubs.breed] : drift.kind === "host" ? [drift.clubs.host] : [drift.clubs.breed, drift.clubs.host];
+    const kinds = wanted.filter((list) => list.length);
+    const list = kinds[Math.floor(Math.random() * kinds.length)];
+    return list[Math.floor(Math.random() * list.length)];
+  };
+  const LANES = 8;
+  const FLOWS = ["ltr", "rtl", "ltr", "rtl", "ltr", "rtl", "ltr", "rtl", "diag", "diag", "diag"];
+  // The duration is set once: changing it while a card is running makes the card jump.
+  const launch = (el, first) => {
+    const club = pickDriftClub();
+    el.innerHTML = plainCard(club.name, club.logo, club.note);
+    el.style.setProperty("--top", el.classList.contains("diag") ? 5 + Math.random() * 75 + "%" : 3 + (Number(el.dataset.lane) + Math.random() * 0.4) * (86 / LANES) + "%");
+    el.style.setProperty("--rise", 75 + Math.random() * 25 + "vh");
+    el.style.setProperty("--x", 2 + Math.random() * 86 + "%");
+    if (first) {
+      const seconds = 26 + Math.random() * 20;
+      el.style.animationDuration = seconds + "s";
+      el.style.animationDelay = -Math.random() * seconds + "s";
+    }
+  };
+  const fillDrift = () => {
+    if (!drift.clubs || !drift.layer || drift.layer.querySelector(".drift")) return;
+    const pool = drift.kind === "breed" ? drift.clubs.breed.length : drift.kind === "host" ? drift.clubs.host.length : drift.clubs.breed.length + drift.clubs.host.length;
+    const count = Math.min(FLOWS.length, pool);
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("div");
+      el.className = "drift " + FLOWS[i];
+      el.dataset.lane = i;
+      el.addEventListener("animationiteration", () => launch(el, false));
+      launch(el, true);
+      drift.layer.append(el);
+    }
+  };
+  const loadDriftClubs = async () => {
+    if (drift.clubs || drift.loading) return;
+    drift.loading = true;
+    try {
+      const [breed, host] = await Promise.all([App.accountRequest("national-clubs"), App.accountRequest("host-clubs")]);
+      drift.clubs = {
+        breed: [...breed.clubs.map((n) => ({ name: n.name, logo: n.logo, note: "" })), ...(host.specialty || []).map((s) => ({ name: s.name, logo: "", note: hostNote(s) }))],
+        host: host.clubs.map((h) => ({ name: h.name, logo: "", note: hostNote(h) })),
+      };
+    } catch { drift.clubs = { breed: [], host: [] }; }
+    drift.loading = false;
+    fillDrift();
+  };
+  App.syncBackdrop = (on, home, kind = "both") => {
+    document.body.classList?.toggle("club-backdrop-on", !!on);
+    document.body.classList?.toggle("club-backdrop-home", !!on && !!home);
+    if (!on) return;
+    if (!drift.layer) {
+      drift.layer = document.createElement("div");
+      drift.layer.id = "club-backdrop";
+      drift.layer.setAttribute("aria-hidden", "true");
+      document.body.prepend(drift.layer);
+    }
+    if (drift.kind !== kind) {
+      drift.kind = kind;
+      drift.layer.querySelectorAll(".drift").forEach((card) => card.remove());
+    }
+    drift.clubs ? fillDrift() : loadDriftClubs();
   };
 })();

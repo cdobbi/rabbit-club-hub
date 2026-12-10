@@ -178,7 +178,7 @@
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
     entry: { name: "Rabbit Club Hub", route: "welcome", label: "Choose your workspace" },
   };
-  const HOST_VIEWS = new Set(["showadmin", "showworkflow", "showpublish", "showentries", "showmembers", "showapplications", "hostcontacts", "judgehistory", "hostsettings", "showhistory"]);
+  const HOST_VIEWS = new Set(["showadmin", "showworkflow", "showpublish", "showentries", "showmembers", "showapplications", "hostcontacts", "judgehistory", "hostsettings", "showhistory", "hostbreedclubs"]);
   function workspaceLinks(workspace) {
     return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Choose a workspace</a></div>';
   }
@@ -188,11 +188,11 @@
   }
   function adminHeader(on) {
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#admin" data-go="admin">BreedClubHub</a>
-${navigation(ADMIN_NAV, on)}
+${navigation(App.db.hostClubs ? [...ADMIN_NAV.slice(0, 6), ["hostclubs", "Host clubs"], ...ADMIN_NAV.slice(6)] : ADMIN_NAV, on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }
   function publicHeader(on) {
-    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"]];
+    const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Points"], ["standings", "Standings"], ["breeders", "Breeders"], ...(App.db.hostClubs ? [["clubs", "Clubs"]] : [])];
     return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a href="#me" data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
@@ -202,7 +202,7 @@ ${navigation(nav, on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="show">Sign out</a></div>`;
   }
   function showNavigation(on) {
-    const items = [["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["showmembers", "Memberships"], ["hostcontacts", "Judges / officers"], ["showhistory", "Show history"]];
+    const items = [["showadmin", "Shows & sanctions"], ["showentries", "Entries"], ["showmembers", "Memberships"], ["hostcontacts", "Judges / officers"], ["showhistory", "Show history"], ...(App.db.nationalClubs ? [["hostbreedclubs", "Breed clubs"]] : [])];
     return `<nav aria-label="Main navigation">${items.map(([r, l]) => `<a href="#${r}" data-go="${r}" class="${on === r ? "on" : ""}" ${on === r ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   }
 
@@ -304,7 +304,7 @@ ${navigation(nav, on)}
       App.go("showadmin");
       return;
     }
-    const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host"];
+    const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host", "clubs"];
     if (App.auth?.enabled && MEMBER_VIEWS.includes(name) && !App.auth.session?.is_admin && App.auth.session?.workspace !== "member") {
       App.ui.signinNext = { workspace: "member", route: hash };
       App.go(App.auth.session ? WORKSPACES[App.auth.session.workspace].route : "signin/member");
@@ -330,6 +330,7 @@ ${navigation(nav, on)}
       Object.assign(result, prepared);
     }
     document.body.dataset.workspace = workspace;
+    App.syncBackdrop?.(App.auth?.enabled && ["signin", "createaccount", "welcome"].includes(name), name === "welcome", { show: "host", breed: "breed" }[arg]);
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";

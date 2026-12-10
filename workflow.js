@@ -163,6 +163,15 @@ async function migrateWorkflow(client) {
   DROP INDEX IF EXISTS rch_unlisted_host_email_idx;
   CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_typed_email_idx ON rch_unlisted_breed_clubs(host_club_id, lower(email)) WHERE national_id IS NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS rch_unlisted_national_idx ON rch_unlisted_breed_clubs(host_club_id, national_id) WHERE national_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS rch_national_host_clubs (
+    id uuid PRIMARY KEY,
+    name text NOT NULL,
+    city text NOT NULL,
+    state text NOT NULL DEFAULT '',
+    charter_type text NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS rch_national_host_clubs_key ON rch_national_host_clubs(name, city, state);
+  ALTER TABLE rch_national_host_clubs ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT 'host';
   `);
 }
 
@@ -205,6 +214,43 @@ async function importNationalClubs(client, list) {
     [crypto.randomUUID(), c.name, c.secretary, c.email, c.phone, c.membership, c.sanctionFees, c.openFee, c.youthFee,
       c.requestsTo ? JSON.stringify(c.requestsTo) : null, c.reportsTo ? JSON.stringify(c.reportsTo) : null, c.website, c.logo],
   );
+  }
+  return list.length;
+}
+
+// ARBA lists breed-specific and rabbit-club entries with the area clubs; they belong with the breed clubs.
+const hostClubSection = (c) => /RABBIT CLUB/i.test(c.name) || (c.type === "State Specialty" && !/CAVY/i.test(c.name)) ? "breed" : "host";
+
+// The national list of area host clubs comes from ARBA's club search; Club Hub host clubs not on it are added.
+// Test host clubs appear only to test accounts.
+async function hostClubList(client, test = false) {
+  const { rows } = await client.query("SELECT id, name, city, state, charter_type FROM rch_national_host_clubs WHERE section = 'host' ORDER BY name, city");
+  const { rows: hub } = await client.query("SELECT id, name FROM rch_clubs WHERE workspace = 'show' AND is_test = $1 ORDER BY name", [!!test]);
+  const key = (name) => name.toUpperCase().replace(/\s+/g, " ").trim();
+  const onHub = new Set(hub.map((h) => key(h.name)));
+  const listed = new Set(rows.map((r) => key(r.name)));
+  return [
+    ...rows.map((r) => ({ id: r.id, name: r.name, city: r.city, state: r.state, type: r.charter_type, onHub: onHub.has(key(r.name)) })),
+    ...hub.filter((h) => !listed.has(key(h.name))).map((h) => ({ id: h.id, name: h.name, city: "", state: "", type: "", onHub: true })),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function specialtyClubList(client) {
+  const { rows } = await client.query("SELECT id, name, city, state, charter_type FROM rch_national_host_clubs WHERE section = 'breed' ORDER BY name, city");
+  return rows.map((r) => ({ id: r.id, name: r.name, city: r.city, state: r.state, type: r.charter_type }));
+}
+
+async function importHostClubs(client, list) {
+  const types = new Set(["Local", "Fair", "Youth", "State", "State Specialty", "Show Circuit"]);
+  const clean = (value, max) => typeof value === "string" && value.trim() && value.trim().length <= max && !/[\u0000-\u001f\u007f]/.test(value) ? value.trim() : null;
+  for (const c of list) {
+    const name = clean(c.name, 200), city = clean(c.city, 100), state = c.state === "" ? "" : clean(c.state, 3);
+    if (!name || !city || state === null || !types.has(c.type)) throw new Error(`Host club "${c.name}" is not complete.`);
+    await client.query(
+      `INSERT INTO rch_national_host_clubs (id, name, city, state, charter_type, section) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (name, city, state) DO UPDATE SET charter_type = $5, section = $6`,
+      [crypto.randomUUID(), name, city, state, c.type, hostClubSection({ name, type: c.type })],
+    );
   }
   return list.length;
 }
@@ -434,6 +480,7 @@ function createWorkflow(pool, ErrorClass) {
         data.showCatalog = await publishedShows(client, "h.is_test = $1", [!!account.is_test]);
         data.showClubs = [...new Map(data.showCatalog.map((s) => [s.showClubId, { id: s.showClubId, name: s.club, secretary: s.secretary, email: s.secEmail, members: [], officers: [], judges: [], judgingHistory: [], votingUrl: "" }])).values()];
         data.showResults = await resultRows(client, "x.breed_club_id = $1", [account.club_id]);
+        data.hostClubs = await hostClubList(client, account.is_test);
       } else if (account.workspace === "show") {
         role(account, "show");
         const host = await clubRow(client, account.club_id, "show");
@@ -470,6 +517,7 @@ function createWorkflow(pool, ErrorClass) {
           "SELECT id, name, secretary, email, linked_club_id, claim_code, national_id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 ORDER BY name, id", [account.club_id],
         )).rows.map((u) => ({ id: u.id, name: u.name, secretary: u.secretary, email: u.email, linkedClubId: u.linked_club_id, claimCode: u.claim_code, nationalId: u.national_id }));
         data.nationalClubs = await nationalClubs(client, true, account.is_test);
+        data.specialtyClubs = await specialtyClubList(client);
       } else {
         role(account, "member");
         const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
@@ -497,6 +545,9 @@ function createWorkflow(pool, ErrorClass) {
           registrations: await registrationRows(client, "member_id = $1", [account.member_id]),
         });
         data.showClubs = hostRows.map((row) => hostClubOf(row, memberships.filter((r) => r.club_id === row.id).map((r) => ({ ...member, ...r }))));
+        data.hostClubs = await hostClubList(client, account.is_test);
+        data.nationalClubs = await nationalClubs(client, false, account.is_test);
+        data.specialtyClubs = await specialtyClubList(client);
       }
       return data;
     } finally {
@@ -1207,4 +1258,4 @@ function createWorkflow(pool, ErrorClass) {
   return { records, operate, readReportFile };
 }
 
-module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs };
+module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs, hostClubSection };

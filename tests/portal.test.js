@@ -895,7 +895,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   App.demoSessions = { show: true, breed: true, member: true, memberId: "H1" };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
-  const accountPages = ["createaccount", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "showreports", "myresults"];
+  const accountPages = ["createaccount", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "showreports", "myresults", "hostbreedclubs", "hostclubs", "clubs"];
   for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome", ...accountPages].includes(route))) {
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;
@@ -911,4 +911,18 @@ test("each available page keeps instructions in a help dialog, not on the page",
   App.testLocation.hash = "#pointentry/missing";
   App.render();
   assert.doesNotMatch(App.$("#app").innerHTML, /class="help-btn"/);
+});
+
+test("club pages list host clubs, and the breed section mixes national and specialty clubs without clickable cards", () => {
+  const App = browser();
+  App.db.hostClubs = [{ id: "h", name: "CLAY COUNTY FAIR", city: "SPENCER", state: "IA", type: "Fair", onHub: false }];
+  App.db.nationalClubs = [{ id: "n", name: "American Lop Club", logo: "", taken: false }];
+  App.db.specialtyClubs = [{ id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH", type: "State Specialty" }];
+  const html = App.views.clubs().html;
+  assert.match(html, /Spencer, IA · Fair/);
+  assert.ok(html.indexOf("American Lop Club") < html.indexOf("OHIO CHECKERED GIANT RABBIT CLUB"));
+  assert.match(html, /Williamsburg, OH · State Specialty/);
+  assert.doesNotMatch(html, /<button/);
+  assert.doesNotMatch(App.views.hostclubs().html, /OHIO CHECKERED/);
+  assert.match(App.views.hostbreedclubs().html, /OHIO CHECKERED GIANT RABBIT CLUB/);
 });

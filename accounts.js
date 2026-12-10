@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const { promisify } = require("node:util");
 const { Pool } = require("pg");
 const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
-const { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs } = require("./workflow.js");
+const { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs } = require("./workflow.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -361,6 +361,26 @@ function createAccounts(databaseUrl) {
     try { return await nationalClubs(client, false); } finally { client.release(); }
   }
 
+  async function listHostClubs() {
+    const client = await pool.connect();
+    try { return { clubs: await hostClubList(client, false), specialty: await specialtyClubList(client) }; } finally { client.release(); }
+  }
+
+  async function importHosts(list) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const count = await importHostClubs(client, list);
+      await client.query("COMMIT");
+      return count;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async function importNational(list) {
     const client = await pool.connect();
     try {
@@ -376,7 +396,7 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  return { migrate, listNationalClubs, importNational, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
+  return { migrate, listNationalClubs, listHostClubs, importNational, importHosts, createAccount, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records, operate, reportFile, signOut, changePassword, listAccounts, approveAccount, setFirstAdministrator, close: () => pool.end() };
 }
 
 module.exports = { AccountError, createAccounts, hashPassword, verifyPassword };
@@ -395,6 +415,8 @@ if (require.main === module) {
       ? accounts.setFirstAdministrator(process.argv[3], process.argv[4]).then(() => console.log("Administrator account is ready."))
       : command === "--import-national-clubs"
       ? accounts.migrate().then(() => accounts.importNational(JSON.parse(require("node:fs").readFileSync(process.argv[3] || "private-data/national-clubs.json", "utf8")))).then((count) => console.log(`${count} national clubs are ready.`))
+      : command === "--import-host-clubs"
+      ? accounts.migrate().then(() => accounts.importHosts(JSON.parse(require("node:fs").readFileSync(process.argv[3] || "private-data/host-clubs.json", "utf8")))).then((count) => console.log(`${count} host clubs are ready.`))
       : command === undefined
         ? accounts.migrate().then(() => console.log("Account tables are ready."))
         : Promise.reject(new Error("Unknown account command."));

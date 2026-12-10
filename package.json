@@ -10,6 +10,7 @@
     "db:migrate": "node accounts.js",
     "db:first-admin": "node accounts.js --first-admin",
     "db:import-national-clubs": "node accounts.js --import-national-clubs",
+    "db:import-host-clubs": "node accounts.js --import-host-clubs",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

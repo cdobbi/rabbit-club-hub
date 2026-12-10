@@ -76,6 +76,23 @@ header{background:repeating-radial-gradient(circle at 80% 22%,transparent 0 86px
 .club-logo b{width:44px;height:44px;border-radius:50%;background:var(--chip);color:var(--brand);display:grid;place-items:center}
 .club-name{font-size:12px;line-height:1.25}
 .club-card small{color:var(--muted);font-size:11px}
+.club-card.static{cursor:default}
+.club-card.static:hover{border-color:var(--line)}
+#club-backdrop{display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+body.club-backdrop-on #club-backdrop{display:block}
+body.club-backdrop-on header,body.club-backdrop-on main{position:relative;z-index:1}
+#club-backdrop .drift{position:absolute;left:0;top:var(--top);width:132px;opacity:0;animation:club-drift 34s linear infinite}
+#club-backdrop .drift.rtl{animation-name:club-drift-rtl}
+#club-backdrop .drift.diag{top:0;animation-name:club-drift-diag}
+#club-backdrop .club-card{background:#ffffff99;border-color:#ffffff66;cursor:default}
+@keyframes club-drift{0%{transform:translateX(-180px);opacity:0}18%{opacity:var(--peak,.32)}82%{opacity:var(--peak,.32)}100%{transform:translateX(calc(100vw + 40px));opacity:0}}
+@keyframes club-drift-rtl{0%{transform:translateX(calc(100vw + 40px));opacity:0}18%{opacity:var(--peak,.32)}82%{opacity:var(--peak,.32)}100%{transform:translateX(-180px);opacity:0}}
+@keyframes club-drift-diag{0%{transform:translate(-180px,var(--rise));opacity:0}18%{opacity:var(--peak,.32)}82%{opacity:var(--peak,.32)}100%{transform:translate(calc(100vw + 40px),-220px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#club-backdrop .drift,#club-backdrop .drift.diag{animation:none;left:var(--x);top:var(--top);opacity:.22}}
+body.club-backdrop-home #club-backdrop .club-card{background:#ffffff14;border-color:#ffffff26;color:#dbe6ff}
+body.club-backdrop-home #club-backdrop .club-card small{color:#aebbdc}
+body.club-backdrop-home #club-backdrop .club-logo b{background:#ffffff26;color:#dbe6ff}
+body.club-backdrop-home #club-backdrop .drift{--peak:.24}
 .club-chooser{max-width:900px;margin:0 auto}
 .club-mark{height:28px;width:auto;max-width:56px;object-fit:contain;vertical-align:middle;margin-right:8px}
 small .club-mark{height:20px;max-width:40px;margin-right:6px}
