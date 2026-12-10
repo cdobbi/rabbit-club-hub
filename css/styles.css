@@ -606,3 +606,7 @@ body[data-workspace=breed] main .ds-tabs a{padding:4px 12px;font-size:12px}
 body[data-workspace=breed] main .card.scroll[style*="padding:0 10px"]{padding:0}
 body[data-workspace=breed] main td .btn.sm{white-space:nowrap}
 body[data-workspace=breed] main .grid.g11{align-items:start}
+body[data-workspace=breed] main .checks{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+body[data-workspace=breed] main .checks>.row,body[data-workspace=breed] main .checks>p{grid-column:1/-1}
+body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
+@media(max-width:760px){body[data-workspace=breed] main .checks{grid-template-columns:1fr}}
