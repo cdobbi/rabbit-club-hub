@@ -147,11 +147,28 @@
     clearTimeout(t._h);
     t._h = setTimeout(() => (t.style.display = "none"), 2600);
   };
+  /* Every visible error, and the server-down banner, carries a notice to email the developer. */
+  const DEV_EMAIL = "HopNcode@gmail.com";
+  App.devMailto = (detail) => `mailto:${DEV_EMAIL}?subject=${encodeURIComponent("Rabbit Club Hub problem")}&body=${encodeURIComponent(`What I was doing:\n\n\nWhat happened: ${String(detail || "").replace(/\s+/g, " ").trim().slice(0, 300)}\nPage: ${location.hash || "#"}\nTime: ${new Date().toString()}\n\n(Please do not include passwords.)`)}`;
+  const devNote = (detail) => `Still seeing this? Please email the developer at <a href="${App.devMailto(detail)}">${DEV_EMAIL}</a> and tell us what you were doing.`;
+  App.syncDevNotes = () => {
+    document.querySelectorAll(".err").forEach((el) => {
+      const next = el.nextElementSibling, has = next?.classList.contains("dev-note");
+      const detail = el.textContent.replace(/\s+/g, " ").trim();
+      if (el.hidden || !detail) { if (has) next.hidden = true; return; }
+      const note = has ? next : el.insertAdjacentElement("afterend", Object.assign(document.createElement("p"), { className: "dev-note" }));
+      note.hidden = false;
+      if (note.dataset.detail !== detail) { note.dataset.detail = detail; note.innerHTML = devNote(detail); }
+    });
+  };
+  new MutationObserver(() => App.syncDevNotes()).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   App.reportError = (error) => {
     console.error("Application error:", error);
     const banner = App.$("#app-error"), detail = App.$("#app-error-detail");
     const message = typeof error?.message === "string" ? error.message : typeof error === "string" ? error : "";
     detail.textContent = message ? ` ${message}` : " Please try again.";
+    const contact = App.$("#app-error-contact");
+    if (contact) contact.innerHTML = devNote(message);
     banner.hidden = false;
   };
   window.addEventListener("error", (event) => {

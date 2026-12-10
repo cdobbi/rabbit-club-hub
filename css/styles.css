@@ -627,3 +627,27 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 .join-other label{margin:0}
 .join-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .join-actions .btn{flex:1 1 220px;text-align:center}
+
+.dev-note{margin:-10px 0 16px;font-size:13px;color:var(--muted)}
+.dev-note[hidden]{display:none}
+#app-error-contact{display:block;margin-top:3px;font-size:13px}
+#app-error-contact a{color:inherit;font-weight:600}
+/* Join a club picker: compact, in line with the other member pages */
+.join-back{margin:0 0 10px;font-size:13px}
+#join-who{display:flex;flex-wrap:wrap;gap:2px 26px;align-items:flex-start;margin:0 0 6px}
+#join-who .join-type{margin:0 0 8px;gap:8px}
+#join-who .join-type legend{float:none;width:100%;margin:0 0 5px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#join-who .join-type label{padding:6px 14px;border-radius:999px;font-size:14px;gap:6px}
+#join-who .join-other{flex-basis:100%;order:3;margin:0 0 8px;padding:10px 12px;gap:8px 12px;border-radius:12px}
+#join-who .join-other label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+#join-who .join-other input,#join-who .join-other select{margin-top:3px;padding:6px 10px;font-size:13px;text-transform:none;letter-spacing:0;font-weight:500}
+#join-who .err{flex-basis:100%;order:4;margin:0 0 8px;padding:8px 12px;font-size:13px}
+.toolbar:has(+ [data-join-list]){margin:2px 0 8px}
+.toolbar:has(+ [data-join-list]) input{max-width:360px;padding:7px 12px;font-size:14px}
+[data-join-list] .club-cards{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:8px 0 18px}
+[data-join-list] .club-card{padding:8px 6px;gap:4px;border-radius:9px}
+[data-join-list] .club-logo{width:52px;height:38px}
+[data-join-list] .club-logo b{width:34px;height:34px;font-size:12px}
+[data-join-list] .club-name{font-size:11.5px;line-height:1.2}
+[data-join-list] .club-card small{font-size:10.5px}
+[data-join-list] .club-card .btn.sm{padding:3px 12px;font-size:12px}
