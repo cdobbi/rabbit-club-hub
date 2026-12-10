@@ -14,10 +14,11 @@
     const original = App.actions[name];
     App.actions[name] = (...args) => (live() ? fn(...args) : original?.(...args));
   };
+  const sanctionOf = (r) => r.sanctionNumber || db().sanctions?.find((s) => s.arba === r.arba)?.number || "";
   const posted = (r) => db().pointEntries
-    .filter((p) => p.personId === r.memberId && p.sanctionNumber === r.sanctionNumber && p.ear.toUpperCase() === r.ear.toUpperCase() && p.status === "Reviewed")
+    .filter((p) => p.personId === r.memberId && p.sanctionNumber === sanctionOf(r) && p.ear.toUpperCase() === r.ear.toUpperCase() && p.status === "Reviewed")
     .map((p) => `${esc(p.category)} ${p.points}`).join("<br>") || "Not posted yet";
-  const resultCells = (r) => `<td>${esc(r.show)}<br><small>${esc(r.division)}</small></td><td class="mono">${esc(r.sanctionNumber)}</td><td>${esc(r.variety)}</td><td class="mono">${esc(r.ear)}</td><td>${esc(r.award)}</td><td>${r.rabbitCount} / ${r.exhibitorCount}</td><td>${posted(r)}</td>`;
+  const resultCells = (r) => `<td>${esc(r.show)}<br><small>${esc(r.division)}</small></td><td class="mono">${esc(sanctionOf(r))}</td><td>${esc(r.variety)}</td><td class="mono">${esc(r.ear)}</td><td>${esc(r.award)}</td><td>${r.rabbitCount} / ${r.exhibitorCount}</td><td>${posted(r)}</td>`;
 
   replace("sendRequest", async () => {
     if (!App.guardSteps("rq-steps")) return;
@@ -477,7 +478,7 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
     const r = (db().showResults || []).find((x) => x.id === el.dataset.id);
     if (!r) return;
     App.ui.pointPrefill = {
-      personId: r.memberId, sanctionNumber: r.sanctionNumber, ear: r.ear, award: r.award, rabbitCount: r.rabbitCount,
+      personId: r.memberId, sanctionNumber: sanctionOf(r), ear: r.ear, award: r.award, rabbitCount: r.rabbitCount,
       exhibitorCount: r.exhibitorCount, source: `Show report · ${r.hostClub} · ${r.date}`, ...(["Black", "Blue"].includes(r.variety) ? { variety: r.variety } : {}),
     };
     App.go("pointentry");
