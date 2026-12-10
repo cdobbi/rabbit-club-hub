@@ -373,9 +373,9 @@ test("renewal and judge group drafts preserve scope, message and private recipie
   memberForm.elements = { subject: { value: "Renew" }, body: { value: "Please renew" } };
   App.actions.openMembershipReminder({ dataset: { scope: "host" } });
   App.actions.sendAllMembershipReminders();
-  const memberDraft = require("../js/email.js").emailDraft(links[0]); console.log("DBG", JSON.stringify(links), JSON.stringify(club.members.map((m) => m.email)));
+  const memberDraft = require("../js/email.js").emailDraft(links[0]);
   assert.equal(memberDraft.to, club.members[0].email);
-  assert.equal(memberDraft.bcc, club.members[1].email);
+  assert.equal(memberDraft.bcc, club.members.slice(1).map((m) => m.email).join(","));
   assert.equal(memberDraft.body, "Please renew");
   const judgeDialog = App.$("#judge-email-dialog");
   judgeDialog.showModal = () => {};
@@ -892,7 +892,7 @@ test("demo disclaimers are absent from workspace pages and help", () => {
 
 test("each available page keeps instructions in a help dialog, not on the page", () => {
   const App = browser();
-  App.demoSessions = { show: true, breed: true, member: true };
+  App.demoSessions = { show: true, breed: true, member: true, memberId: "H1" };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
   for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome"].includes(route))) {
