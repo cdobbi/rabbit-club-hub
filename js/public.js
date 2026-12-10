@@ -11,6 +11,63 @@
     const member = db().showClubs.find((c) => c.id === key)?.members.find((m) => m.householdId === App.memberId());
     return member ? { household: h, person: h.people[0], expires: member.expires } : null;
   };
+  /* Applies the Me / Another individual choice to a draft. `form` only needs .elements[name].value, so the join page and the dialog share it. */
+  App.applyRecipient = (kind, draft, form, showError) => {
+    const choice = form.elements.recipient.value;
+    let name = choice === "self" ? App.household(App.memberId()).people[0].name : form.elements.name.value.trim();
+    const existing = choice === "other" && kind === "join" ? form.elements.existing.value : "";
+    const lookup = memberLookup(form);
+    if (choice === "other") {
+      try {
+        B.personName(name);
+        if (kind === "join") { B.contactEmail(lookup.email, true); B.contactPhone(lookup.phone, true); }
+      } catch (error) { showError(error.message); return false; }
+    }
+    const membershipMatches = choice === "other" && kind === "join" ? B.findMembershipMatches(db(), draft.clubKey, lookup) : [];
+    const error = !name ? "Enter the person's name." : choice === "other" && kind === "join" && !existing && membershipMatches.length !== 1 ? "Choose whether this person is already a member." : choice === "other" && kind === "join" && membershipMatches.length !== 1 && name.trim().split(/\s+/).length < 2 ? "Enter a full name, or add matching details to identify one person." : "";
+    if (error) { showError(error); return false; }
+    const current = kind === "join" ? choice === "self" ? ownMembership(draft.clubKey) : membershipMatches.length === 1 ? membershipMatches[0] : null : null;
+    if (current && !current.expires) { showError("This membership has no expiration date. Contact the secretary before paying."); return false; }
+    if (choice === "other" && current) name = current.person.name;
+    Object.assign(draft, { recipientChoice: choice, recipientName: name, recipientExisting: existing, recipientNumber: lookup.number });
+    if (kind === "join") {
+      draft.requesterHouseholdId = App.memberId();
+      const match = current;
+      if (match) {
+        draft.action = match.expires < App.today() && draft.clubKey === "breed" && App.days(match.expires, App.today()) > 30 ? "new" : "renew";
+        draft.currentMembershipId = match.household.id;
+        draft.currentExpires = match.expires;
+        if (draft.clubKey === "breed") {
+          draft.plan = match.household.plan;
+          draft.region = match.household.region || "Domestic";
+        } else {
+          const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === match.household.id);
+          draft.plan = roster.length > 1 ? "Family" : roster[0].division === "Youth" ? "Youth" : "Individual";
+        }
+      }
+      if (choice === "other") {
+        draft.householdId = null;
+        if (match) { draft.recipientExisting = "yes"; draft.matchEvidence = lookup; }
+        else {
+          if (membershipMatches.length > 1) draft.recipientExisting = "unknown";
+          draft.action = existing === "yes" || membershipMatches.length > 1 ? "renew" : "new";
+        }
+        draft.people = [{ name, division: "Adult", dob: "" }];
+      } else if (match && draft.clubKey === "breed") {
+        draft.people = match.household.people.map(({ name: personName, division, dob }) => ({ name: personName, division, dob: dob || "" }));
+        Object.assign(draft, { email: match.household.email, phone: match.household.phone, address: match.household.address, state: match.household.state });
+      } else if (match) {
+        const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === App.memberId());
+        draft.people = roster.map(({ name: personName, division, dob }) => ({ name: personName, division: division || "Adult", dob: dob || "" }));
+        Object.assign(draft, { email: match.household.email || "", phone: match.household.phone || "", address: match.household.address || "", state: match.household.state || "" });
+      } else if (choice === "self") {
+        const own = App.household(App.memberId());
+        draft.people = [{ name: own.people[0].name, division: "Adult", dob: "" }];
+        Object.assign(draft, { email: own.email, phone: own.phone || "", address: own.address || "", state: own.state || "" });
+      }
+    } else draft.beneficiary = name;
+    return true;
+  };
   App.promptRecipient = (kind) => {
     const draft = kind === "join" ? App.ui.join : App.ui.rq;
     if (draft.recipientChoice) return;
@@ -42,61 +99,8 @@
     form.oninput = updateRecipient;
     form.onsubmit = (event) => {
       event.preventDefault();
-      const choice = form.elements.recipient.value;
-      let name = choice === "self" ? App.household(App.memberId()).people[0].name : form.elements.name.value.trim();
-      const existing = choice === "other" && kind === "join" ? form.elements.existing.value : "";
-      const lookup = memberLookup(form);
-      if (choice === "other") {
-        try {
-          B.personName(name);
-          if (kind === "join") { B.contactEmail(lookup.email, true); B.contactPhone(lookup.phone, true); }
-        } catch (error) {
-          const el = App.$("#recipient-error"); el.textContent = error.message; el.hidden = false; return;
-        }
-      }
-      const membershipMatches = choice === "other" && kind === "join" ? B.findMembershipMatches(db(), draft.clubKey, lookup) : [];
-      const error = !name ? "Enter the person's name." : choice === "other" && kind === "join" && !existing && membershipMatches.length !== 1 ? "Choose whether this person is already a member." : choice === "other" && kind === "join" && membershipMatches.length !== 1 && name.trim().split(/\s+/).length < 2 ? "Enter a full name, or add matching details to identify one person." : "";
-      if (error) { const el = App.$("#recipient-error"); el.textContent = error; el.hidden = false; return; }
-      const current = kind === "join" ? choice === "self" ? ownMembership(draft.clubKey) : membershipMatches.length === 1 ? membershipMatches[0] : null : null;
-      if (current && !current.expires) { const el = App.$("#recipient-error"); el.textContent = "This membership has no expiration date. Contact the secretary before paying."; el.hidden = false; return; }
-      if (choice === "other" && current) name = current.person.name;
-      Object.assign(draft, { recipientChoice: choice, recipientName: name, recipientExisting: existing, recipientNumber: lookup.number });
-      if (kind === "join") {
-        draft.requesterHouseholdId = App.memberId();
-        const match = current;
-        if (match) {
-          draft.action = match.expires < App.today() && draft.clubKey === "breed" && App.days(match.expires, App.today()) > 30 ? "new" : "renew";
-          draft.currentMembershipId = match.household.id;
-          draft.currentExpires = match.expires;
-          if (draft.clubKey === "breed") {
-            draft.plan = match.household.plan;
-            draft.region = match.household.region || "Domestic";
-          } else {
-            const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === match.household.id);
-            draft.plan = roster.length > 1 ? "Family" : roster[0].division === "Youth" ? "Youth" : "Individual";
-          }
-        }
-        if (choice === "other") {
-          draft.householdId = null;
-          if (match) { draft.recipientExisting = "yes"; draft.matchEvidence = lookup; }
-          else {
-            if (membershipMatches.length > 1) draft.recipientExisting = "unknown";
-            draft.action = existing === "yes" || membershipMatches.length > 1 ? "renew" : "new";
-          }
-          draft.people = [{ name, division: "Adult", dob: "" }];
-        } else if (match && draft.clubKey === "breed") {
-          draft.people = match.household.people.map(({ name: personName, division, dob }) => ({ name: personName, division, dob: dob || "" }));
-          Object.assign(draft, { email: match.household.email, phone: match.household.phone, address: match.household.address, state: match.household.state });
-        } else if (match) {
-          const roster = db().showClubs.find((c) => c.id === draft.clubKey).members.filter((m) => m.householdId === App.memberId());
-          draft.people = roster.map(({ name: personName, division, dob }) => ({ name: personName, division: division || "Adult", dob: dob || "" }));
-          Object.assign(draft, { email: match.household.email || "", phone: match.household.phone || "", address: match.household.address || "", state: match.household.state || "" });
-        } else if (choice === "self") {
-          const own = App.household(App.memberId());
-          draft.people = [{ name: own.people[0].name, division: "Adult", dob: "" }];
-          Object.assign(draft, { email: own.email, phone: own.phone || "", address: own.address || "", state: own.state || "" });
-        }
-      } else draft.beneficiary = name;
+      const showError = (message) => { const el = App.$("#recipient-error"); el.textContent = message; el.hidden = false; };
+      if (!App.applyRecipient(kind, draft, form, showError)) return;
       dialog.close();
       App.render();
     };
@@ -572,6 +576,13 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
 
   /* ---------- Join / renew: one page ---------- */
   const newJoin = (clubKey = "breed") => ({ clubKey, householdId: App.memberId(), requesterHouseholdId: App.memberId(), action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: clubKey === "breed" ? "Card (demo)" : "Check", rabbitry: "", committee: false, directoryListing: false, notes: "", consent: false, err: "" });
+  App.newJoin = newJoin;
+  /* With the club lists available, "who is this for" is asked at the top of the Join a club page; otherwise the dialog is used. */
+  App.promptJoin = (key) => {
+    if (App.ui.join?.recipientChoice) return;
+    if (App.db.hostClubs) { App.ui.joinType = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("joinclub"); return; }
+    App.promptRecipient("join");
+  };
   App.actions.chooseJoinClub = (key) => { if (!key) return; App.ui.join = null; App.go("join/" + key); };
   App.actions.startRenewal = (el) => {
     const h = App.household(App.memberId());
@@ -620,7 +631,7 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
   ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
  <button class="btn block" type="submit" ${feeError ? "disabled" : ""}>Save application</button>
  </div>${App.stepClose(true)}
-</div></form>`, "Join / Renew", () => App.promptRecipient("join"));
+</div></form>`, "Join / Renew", () => App.promptJoin(key));
   };
   App.actions.submitJoin = () => {
     const j = App.ui.join;

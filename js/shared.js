@@ -616,7 +616,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
   const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.type, h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
   const sameName = (a, b) => String(a).toUpperCase().replace(/\s+/g, " ").trim() === String(b).toUpperCase().replace(/\s+/g, " ").trim();
-  const joinBtn = (kind, id) => `<button type="button" class="btn sm" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">Join</button>`;
+  const joinBtn = (kind, id, label = "Join") => `<button type="button" class="btn sm" data-act="joinPick" data-kind="${kind}" data-id="${esc(id)}">${label}</button>`;
   const isMember = (kind, id) => {
     const h = App.household?.(App.memberId());
     if (!h) return false;
@@ -625,7 +625,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   };
   const hubAction = (kind, name) => {
     const club = (kind === "breed" ? db().breedClubs || [] : db().showClubs || []).find((c) => sameName(c.name, name));
-    return club ? isMember(kind, club.id) ? '<span class="chip ok">Member</span>' : joinBtn(kind, club.id) : "";
+    return club ? isMember(kind, club.id) ? '<span class="chip ok">Member</span>' + joinBtn(kind, club.id, "Renew") : joinBtn(kind, club.id) : "";
   };
   const plainCard = (name, logo, note, action = "") => `<div class="club-card static" data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}</div>`;
   const breedCards = (joinable) => [
@@ -634,22 +634,39 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
   const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "")).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
+  const JOIN_FIELDS = ["recipient", "name", "memberEmail", "memberPhone", "number", "existing"];
+  const who = () => App.ui.joinWho || (App.ui.joinWho = {});
   V.joinclub = () => {
-    const type = App.ui.joinType;
-    const radio = (value, label) => `<label><input type="radio" name="join-type" value="${value}" ${type === value ? "checked" : ""} onchange="App.ui.joinType=this.value;App.render()"> ${label}</label>`;
+    const type = App.ui.joinType, w = who();
+    const radio = (group, value, label, checked, onchange) => `<label><input type="radio" name="${group}" value="${value}" ${checked ? "checked" : ""} onchange="${onchange}"> ${label}</label>`;
     const cards = type === "breed" ? cardGrid(breedCards(true), "No breed clubs are available.") : type === "host" ? cardGrid(hostClubCards(true), "No host clubs are available.") : "";
+    const field = (label, name, attrs = "") => `<label>${label}<input name="${name}" ${attrs} value="${esc(w[name] || "")}"></label>`;
     return { workspace: "member", admin: false, area: "memberships", title: "Join a club", html: `<h1>Join a club</h1><p class="sub"><a href="#memberships" data-go="memberships">← My memberships</a></p>
-<fieldset class="join-type"><legend>What kind of club do you want to join?</legend>${radio("breed", "Breed club")}${radio("host", "Host club")}</fieldset>
+<form id="join-who" onsubmit="return false" oninput="App.rememberJoinWho(this)">
+<fieldset class="join-type"><legend>Who is this for?</legend>${radio("recipient", "self", "Me", w.recipient === "self", "App.rememberJoinWho(this.form);App.render()")}${radio("recipient", "other", "Another individual", w.recipient === "other", "App.rememberJoinWho(this.form);App.render()")}</fieldset>
+${w.recipient === "other" ? `<div class="join-other">${field("Name", "name", 'maxlength="200" autocomplete="off"')}${field("Member's email (optional)", "memberEmail", 'type="email" maxlength="254"')}${field("Member's phone (optional, 10 digits)", "memberPhone", 'type="tel" maxlength="100"')}${field("Membership number (optional)", "number", 'maxlength="200"')}<label>Already a member?<select name="existing">${[["", "Choose one"], ["no", "No"], ["yes", "Yes"], ["unknown", "Not sure"]].map(([v, l]) => `<option value="${v}" ${w.existing === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>` : ""}
+<fieldset class="join-type"><legend>What kind of club?</legend>${radio("join-type", "breed", "Breed club", type === "breed", "App.ui.joinType=this.value;App.render()")}${radio("join-type", "host", "Host club", type === "host", "App.ui.joinType=this.value;App.render()")}</fieldset>
+<p id="join-who-error" class="err" role="alert" hidden></p>
+</form>
 ${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div><div data-join-list>${cards}</div>` : ""}` };
+  };
+  App.rememberJoinWho = (form) => {
+    const w = who();
+    for (const name of JOIN_FIELDS) if (form.elements[name]) w[name] = form.elements[name].value;
   };
   App.filterJoinCards = (query) => {
     const q = query.trim().toLowerCase();
     App.$$("[data-join-list] .club-card").forEach((card) => { card.hidden = !!q && !card.dataset.name.includes(q); });
   };
   App.actions.joinPick = (el) => {
-    App.ui.join = null;
-    if (el.dataset.kind === "breed") { if (el.dataset.id !== db().club.id) App.actions.chooseRequestClub(el.dataset.id); App.go("join/breed"); }
-    else App.go("join/" + el.dataset.id);
+    const w = who(), error = (message) => { const e = App.$("#join-who-error"); if (e) { e.textContent = message; e.hidden = false; e.scrollIntoView?.({ block: "center" }); } };
+    if (!w.recipient) return error("Choose Me or Another individual first.");
+    const snapshot = { elements: Object.fromEntries(JOIN_FIELDS.map((name) => [name, { value: w[name] || "" }])) };
+    const key = el.dataset.kind === "breed" ? "breed" : el.dataset.id;
+    if (el.dataset.kind === "breed" && el.dataset.id !== db().club.id) App.actions.chooseRequestClub(el.dataset.id);
+    const draft = App.ui.join = App.newJoin(key);
+    if (!App.applyRecipient("join", draft, snapshot, error)) { App.ui.join = null; return; }
+    App.go("join/" + key);
   };
   App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
