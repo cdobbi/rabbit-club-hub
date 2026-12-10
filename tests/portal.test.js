@@ -895,7 +895,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   App.demoSessions = { show: true, breed: true, member: true, memberId: "H1" };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
-  const accountPages = ["createaccount", "adminsignin", "createadmin", "accountapprovals", "changepassword"];
+  const accountPages = ["createaccount", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "showreports", "myresults"];
   for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome", ...accountPages].includes(route))) {
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;
