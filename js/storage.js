@@ -81,6 +81,7 @@
     }
     if (account.workspace === "show") App.ui.showClubId = account.club_id;
     App.db = db;
+    App.applyClub?.();
     App.demoSessions = { [account.workspace]: true };
   };
   App.openAccountPages = async (account) => {

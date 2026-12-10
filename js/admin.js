@@ -89,7 +89,7 @@ ${list.map((h) => `<tr class="click" data-go="m/${h.id}"><td data-sort-value="${
     const pays = db().payments.filter((p) => p.householdId === h.id).sort((a, b) => (a.date < b.date ? 1 : -1));
     const ex = db().exhibitors.filter((x) => x.householdId === h.id);
     const renewing = App.ui.renewing === h.id;
-    const plans = Object.keys(db().club.membershipFees?.[h.region || "Domestic"] || {});
+    const plans = App.plans(Object.keys(db().club.membershipFees?.[h.region || "Domestic"] || {}));
     const published = plans.includes(h.plan);
     return admin("members", `
 <a data-go="members">← Members</a>
@@ -164,7 +164,7 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
   /* ---------- Add member ---------- */
   V.addmember = () => {
     const nm = App.ui.nm || (App.ui.nm = { plan: "Individual", years: 1, region: "Domestic", people: [["", "Adult"]], email: "", phone: "", address: "", state: "", method: "Check", ref: "", err: "" });
-    const plans = Object.keys(db().club.membershipFees?.[nm.region] || {});
+    const plans = App.plans(Object.keys(db().club.membershipFees?.[nm.region] || {}));
     let amount, feeError = "";
     try { amount = B.membershipFee(db().club, nm.plan, nm.years, "new", nm.region); }
     catch (error) { feeError = error.message; }

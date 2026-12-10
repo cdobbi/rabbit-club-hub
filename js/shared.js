@@ -37,13 +37,78 @@
 
   const originalCard = App.actions.simulateCardPayment;
   App.actions.simulateCardPayment = async (form) => {
-    if (!live() || form.dataset.kind !== "Sanction") return originalCard(form);
+    const kind = form.dataset.kind;
+    if (!live() || !["Sanction", "Membership"].includes(kind)) return originalCard(form);
     const fields = new FormData(form);
-    const result = await App.workflow("payRequest", { requestId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") });
+    const result = kind === "Sanction"
+      ? await App.workflow("payRequest", { requestId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") })
+      : await App.workflow("payMembership", { applicationId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") });
     if (!result) return;
-    App.toast("Payment entry saved. Waiting for club approval.");
+    App.toast(kind === "Sanction" ? "Payment entry saved. Waiting for club approval." : "Payment entry saved. Waiting for club review.");
     App.render();
   };
+
+  App.plans = (list) => (live() ? list.filter((plan) => !["Family", "Husband/Wife"].includes(plan)) : list);
+  App.applyClub = () => {
+    const d = App.db;
+    if (!d.memberships) return;
+    const m = d.memberships.find((x) => x.club_id === d.club.id);
+    Object.assign(d.households[0], { active: !!m && m.active, plan: m?.plan || "Individual", region: m?.region || "Domestic", joined: m?.joined || "", expires: m?.expires || "" });
+    d.applications = d.allApplications.filter((a) => a.clubKey !== "breed" || a.clubId === d.club.id);
+  };
+
+  replace("submitJoin", async () => {
+    const j = App.ui.join;
+    if (!App.guardSteps("join-steps")) return;
+    if (!App.$("#join-form").reportValidity()) return;
+    const result = await App.workflow("submitMembership", { ...j, breedClubId: db().club.id });
+    if (!result) return;
+    App.ui.join = null;
+    delete App.ui.steps["join-steps"];
+    App.toast("Application saved for this club.");
+    App.go(j.clubKey === "breed" ? "memberships" : "welcome");
+  });
+
+  replace("reviewClubApplication", async (form) => {
+    const f = Object.fromEntries(new FormData(form));
+    const result = await App.workflow("reviewMembership", { id: form.dataset.id, decision: f.decision, method: f.method, ref: f.ref, targetHouseholdId: f.targetHouseholdId });
+    if (!result) return;
+    App.toast("Club review saved.");
+    App.render();
+  });
+
+  replace("renew", async (el) => {
+    const result = await App.workflow("renewMember", {
+      id: el.dataset.id, years: App.$("#rnYears").value, plan: App.$("#rnPlan").value, region: App.$("#rnRegion").value,
+      method: App.$("#rnMethod").value, ref: App.$("#rnRef").value.trim(),
+    });
+    if (!result) return;
+    App.ui.renewing = null;
+    App.toast("Renewed through " + App.fmt(result.expires));
+    App.render();
+  });
+
+  replace("toggleActive", async (el) => {
+    const result = await App.workflow("setMemberActive", { id: el.dataset.id });
+    if (result) App.render();
+  });
+
+  replace("saveMember", async () => {
+    const result = await App.workflow("addMember", { ...App.ui.nm });
+    if (!result) return;
+    App.ui.nm = null;
+    delete App.ui.steps["member-steps"];
+    App.toast("Member added");
+    App.go("m/" + result.id);
+  });
+
+  replace("saveMemberAccount", async (form) => {
+    if (!form.reportValidity()) return;
+    const result = await App.workflow("saveMemberAccount", Object.fromEntries(new FormData(form)));
+    if (!result) return;
+    App.toast("Account information saved.");
+    App.render();
+  });
 
   replace("markPaid", async (el) => {
     const id = el.dataset.id;
@@ -112,6 +177,7 @@
     if (!club) return;
     db().club = club;
     App.ui.breedClubId = id;
+    App.applyClub();
     App.render();
   };
 

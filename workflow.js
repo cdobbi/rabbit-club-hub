@@ -63,6 +63,32 @@ async function migrateWorkflow(client) {
     );
     CREATE INDEX IF NOT EXISTS rch_point_entries_breed_idx ON rch_point_entries(breed_club_id);
     CREATE INDEX IF NOT EXISTS rch_point_entries_member_idx ON rch_point_entries(member_id);
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS phone text NOT NULL DEFAULT '';
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '';
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT '';
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS division text NOT NULL DEFAULT 'Adult';
+    ALTER TABLE rch_members ADD COLUMN IF NOT EXISTS dob date;
+    ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS plan text;
+    ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS region text;
+    ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS joined date;
+    ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS expires date;
+    ALTER TABLE rch_club_memberships ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+    CREATE TABLE IF NOT EXISTS rch_membership_applications (
+      id text PRIMARY KEY,
+      club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      member_id uuid NOT NULL REFERENCES rch_members(id),
+      data jsonb NOT NULL,
+      payments jsonb NOT NULL DEFAULT '[]'
+    );
+    CREATE INDEX IF NOT EXISTS rch_membership_applications_club_idx ON rch_membership_applications(club_id);
+    CREATE INDEX IF NOT EXISTS rch_membership_applications_member_idx ON rch_membership_applications(member_id);
+    CREATE TABLE IF NOT EXISTS rch_club_payments (
+      id text PRIMARY KEY,
+      club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      member_id uuid NOT NULL REFERENCES rch_members(id),
+      data jsonb NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS rch_club_payments_club_idx ON rch_club_payments(club_id);
   `);
 }
 
@@ -107,9 +133,13 @@ function clubObject(row) {
   };
 }
 
-const householdOf = (m) => ({
-  id: m.id, name: m.name, plan: "Individual", region: "Domestic", joined: "", expires: "", email: m.email, phone: "",
-  address: "", state: "", notes: "", active: true, people: [{ id: m.id, name: m.name, division: "Adult", dob: "" }],
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MULTI_PERSON_PLANS = ["Family", "Husband/Wife"];
+
+const householdOf = (m, member = true) => ({
+  id: m.id, name: m.name, plan: m.plan || "Individual", region: m.region || "Domestic", joined: m.joined || "", expires: m.expires || "",
+  email: m.email, phone: m.phone || "", address: m.address || "", state: m.state || "", notes: "", active: member && m.active !== false,
+  people: [{ id: m.id, name: m.name, division: m.division || "Adult", dob: m.dob || "" }],
 });
 
 function eventOf(r) {
@@ -147,8 +177,8 @@ const catalogOf = (s) => ({
 
 const hostClubOf = (row, members) => ({
   id: row.id, name: row.name, secretary: row.settings?.secretary?.name || "", email: row.settings?.secretary?.email || "",
-  members: members.map((m) => ({ id: m.id, householdId: m.id, name: m.name, email: m.email, phone: "", division: "Adult", expires: "" })),
-  officers: [], judges: [], judgingHistory: [], votingUrl: "",
+  members: members.map((m) => ({ id: m.id, householdId: m.id, name: m.name, email: m.email, phone: m.phone || "", address: m.address || "", division: m.division || "Adult", dob: m.dob || "", role: "Member", expires: m.expires || "" })),
+  officers: [], judges: [], judgingHistory: [], votingUrl: "", ...(row.settings?.dues ? { dues: row.settings.dues } : {}),
 });
 
 function createWorkflow(pool, ErrorClass) {
@@ -183,24 +213,48 @@ function createWorkflow(pool, ErrorClass) {
             h.name AS host_name, h.settings AS host_settings
      FROM rch_shows s JOIN rch_clubs h ON h.id = s.host_club_id WHERE ${where} ORDER BY s.show_date, s.id`, params,
   )).rows.map(catalogOf);
+  const MEMBER_FIELDS = `m.id, m.name, m.email, m.phone, m.address, m.state, m.division, to_char(m.dob, 'YYYY-MM-DD') AS dob`;
+  const MEMBERSHIP_FIELDS = `cm.plan, cm.region, to_char(cm.joined, 'YYYY-MM-DD') AS joined, to_char(cm.expires, 'YYYY-MM-DD') AS expires, cm.active`;
   const clubMembers = async (client, clubId) => (await client.query(
-    `SELECT m.id, m.name, m.email FROM rch_members m JOIN rch_club_memberships cm ON cm.member_id = m.id
+    `SELECT ${MEMBER_FIELDS}, ${MEMBERSHIP_FIELDS} FROM rch_members m JOIN rch_club_memberships cm ON cm.member_id = m.id
      WHERE cm.club_id = $1 ORDER BY m.name, m.id`, [clubId],
   )).rows;
+  const membersById = async (client, ids) => ids.length ? (await client.query(
+    `SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = ANY($1::uuid[]) ORDER BY m.name, m.id`, [ids],
+  )).rows : [];
+  const applicationRows = async (client, where, params) => (await client.query(
+    `SELECT id, club_id, member_id, data, payments FROM rch_membership_applications WHERE ${where} ORDER BY id`, params,
+  )).rows;
+  const applicationOf = (r) => ({ ...r.data, id: r.id, clubId: r.club_id, requesterHouseholdId: r.member_id });
+  const clubPaymentRows = async (client, clubId) => (await client.query(
+    "SELECT id, member_id, data FROM rch_club_payments WHERE club_id = $1 ORDER BY id", [clubId],
+  )).rows.map((p) => ({ ...p.data, id: p.id, householdId: p.member_id }));
 
-  async function breedData(client, clubId) {
-    const club = await clubRow(client, clubId, "breed");
-    const requests = await requestRows(client, "r.breed_club_id = $1", [clubId]);
+  async function clubLegacyData(client, clubId, extraMemberIds = []) {
+    const club = await clubRow(client, clubId);
     const members = await clubMembers(client, clubId);
-    return {
-      row: club,
-      db: {
-        version: 1, seq: 0, club: clubObject(club), households: members.map(householdOf),
-        events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
-        payments: requests.flatMap((r) => r.payments), pointEntries: await pointRows(client, "breed_club_id = $1", [clubId]),
-      },
-    };
+    const apps = await applicationRows(client, "club_id = $1", [clubId]);
+    const known = new Set(members.map((m) => m.id));
+    const applicantIds = [...new Set([...apps.map((a) => a.member_id), ...apps.map((a) => a.data.householdId), ...extraMemberIds])].filter((id) => UUID.test(id || "") && !known.has(id));
+    const applicants = await membersById(client, applicantIds);
+    const households = [...members.map((m) => householdOf(m, true)), ...applicants.map((m) => householdOf(m, false))];
+    const applications = apps.map(applicationOf);
+    const applicationPayments = apps.flatMap((a) => a.payments);
+    const base = { version: 1, seq: 0, households, applications, events: [], sanctions: [], pointEntries: [], payments: [], clubPayments: [] };
+    if (club.workspace === "breed") {
+      const requests = await requestRows(client, "r.breed_club_id = $1", [clubId]);
+      return { row: club, members, db: {
+        ...base, club: clubObject(club), events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
+        payments: [...requests.flatMap((r) => r.payments), ...applicationPayments, ...await clubPaymentRows(client, clubId)],
+        pointEntries: await pointRows(client, "breed_club_id = $1", [clubId]),
+      } };
+    }
+    return { row: club, members, db: {
+      ...base, club: clubObject({ id: "", name: "", settings: null }), showClubs: [hostClubOf(club, members)],
+      clubPayments: [...applicationPayments, ...await clubPaymentRows(client, clubId)],
+    } };
   }
+  const breedData = (client, clubId, extraMemberIds) => clubLegacyData(client, clubId, extraMemberIds);
 
   async function records(account) {
     if (!account) fail("Sign in to view club records.");
@@ -234,7 +288,11 @@ function createWorkflow(pool, ErrorClass) {
           id: b.id, name: b.name, abbr: b.settings?.abbr || b.name, secretary: clubObject(b).secretary, president: b.settings?.president,
           events: forBreed(b.id).map(eventOf), sanctions: forBreed(b.id).flatMap((r) => r.sanctions),
         }));
-        data.showClubs = [hostClubOf(host, await clubMembers(client, account.club_id))];
+        const hostData = await clubLegacyData(client, account.club_id);
+        data.showClubs = hostData.db.showClubs;
+        data.households = hostData.db.households;
+        data.applications = hostData.db.applications;
+        data.clubPayments = hostData.db.clubPayments;
         data.showCatalog = await publishedShows(client, "s.host_club_id = $1", [account.club_id]);
         data.showResults = await resultRows(client, "x.host_club_id = $1", [account.club_id]);
         const exhibitors = new Map();
@@ -243,27 +301,73 @@ function createWorkflow(pool, ErrorClass) {
         data.exhibitors = [...exhibitors.values()].sort((a, b) => a.name.localeCompare(b.name));
       } else {
         role(account, "member");
-        const { rows: [member] } = await client.query("SELECT id, name, email FROM rch_members WHERE id = $1", [account.member_id]);
+        const { rows: [member] } = await client.query(`SELECT ${MEMBER_FIELDS} FROM rch_members m WHERE m.id = $1`, [account.member_id]);
         const breeds = (await client.query(
           "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'breed' ORDER BY name, id",
         )).rows;
-        const memberOf = new Set((await client.query("SELECT club_id FROM rch_club_memberships WHERE member_id = $1", [account.member_id])).rows.map((r) => r.club_id));
+        const hostRows = (await client.query(
+          "SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE workspace = 'show' ORDER BY name, id",
+        )).rows;
+        const memberships = (await client.query(
+          `SELECT cm.club_id, ${MEMBERSHIP_FIELDS} FROM rch_club_memberships cm WHERE cm.member_id = $1`, [account.member_id],
+        )).rows;
+        const memberOf = new Set(memberships.map((r) => r.club_id));
         const requests = await requestRows(client, "r.requester_member_id = $1", [account.member_id]);
         const chosen = breeds.find((b) => memberOf.has(b.id)) || breeds[0];
+        const apps = await applicationRows(client, "member_id = $1 OR data->>'householdId' = $1::text", [account.member_id]);
+        const own = memberships.find((r) => chosen && r.club_id === chosen.id);
         Object.assign(data, {
           version: 1, seq: 0, club: chosen ? clubObject(chosen) : clubObject({ id: "", name: "", settings: null }),
-          households: [{ ...householdOf(member), active: !!chosen && memberOf.has(chosen.id) }], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
-          payments: requests.flatMap((r) => r.payments), pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
-          showCatalog: (await publishedShows(client)).filter((s) => s.shows.length), showClubs: [], breedClubs: breeds.map(clubObject),
+          households: [householdOf({ ...member, ...(own || {}) }, !!own)], events: requests.map(eventOf), sanctions: requests.flatMap((r) => r.sanctions),
+          payments: [...requests.flatMap((r) => r.payments), ...apps.flatMap((a) => a.payments)], pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
+          showCatalog: (await publishedShows(client)).filter((s) => s.shows.length), breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
+          memberships, allApplications: apps.map(applicationOf), applications: apps.map(applicationOf), clubPayments: [],
         });
-        const hosts = [...new Map(data.showCatalog.map((s) => [s.showClubId, { id: s.showClubId, name: s.club, secretary: s.secretary, email: s.secEmail, members: [], officers: [], judges: [], judgingHistory: [], votingUrl: "" }])).values()];
-        data.showClubs = hosts;
+        data.showClubs = hostRows.map((row) => hostClubOf(row, memberships.filter((r) => r.club_id === row.id).map((r) => ({ ...member, ...r }))));
       }
       return data;
     } finally {
       client.release();
     }
+  }
+
+  const setSeq = async (client, db) => { db.seq = Number((await client.query("SELECT nextval('rch_record_seq') AS n")).rows[0].n); };
+  const upsertMembership = (client, clubId, memberId, m) => client.query(
+    `INSERT INTO rch_club_memberships (club_id, member_id, plan, region, joined, expires, active) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (club_id, member_id) DO UPDATE SET plan = EXCLUDED.plan, region = EXCLUDED.region,
+       joined = COALESCE(rch_club_memberships.joined, EXCLUDED.joined), expires = EXCLUDED.expires, active = EXCLUDED.active`,
+    [clubId, memberId, m.plan || null, m.region || null, m.joined || null, m.expires || null, m.active !== false],
+  );
+  async function saveApplication(client, db, id) {
+    const a = db.applications.find((r) => r.id === id);
+    const payments = [...db.payments, ...db.clubPayments].filter((p) => p.applicationId === id);
+    const { id: ignoredId, clubId, requesterHouseholdId, ...data } = a;
+    await client.query("UPDATE rch_membership_applications SET data = $2, payments = $3 WHERE id = $1", [id, JSON.stringify(data), JSON.stringify(payments)]);
+  }
+  // Approved applications can name a person who has no account yet; they get an individual member record here.
+  async function materializeMember(client, db, application, extension) {
+    const h = db.households.find((r) => r.id === application.householdId);
+    if (!h) fail("The membership record could not be found.");
+    const person = h.people[0];
+    const contact = { email: h.email || application.email, phone: h.phone || application.phone || "", address: h.address || application.address || "", state: h.state || application.state || "" };
+    if (!UUID.test(h.id)) {
+      const id = crypto.randomUUID();
+      await client.query(
+        "INSERT INTO rch_members (id, name, email, phone, address, state, division, dob) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [id, person.name, contact.email, contact.phone, contact.address, contact.state, person.division || "Adult", person.dob || null],
+      );
+      for (const p of [...db.payments, ...db.clubPayments]) if (p.householdId === h.id) p.householdId = id;
+      h.id = id;
+      person.id = id;
+      application.householdId = id;
+    } else if (!extension) {
+      await client.query(
+        "UPDATE rch_members SET name = $2, email = $3, phone = $4, address = $5, state = $6, division = $7, dob = $8 WHERE id = $1",
+        [h.id, person.name, contact.email, contact.phone, contact.address, contact.state, person.division || "Adult", person.dob || null],
+      );
+    }
+    return h;
   }
 
   const OPS = {
@@ -467,6 +571,151 @@ function createWorkflow(pool, ErrorClass) {
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`, [id, account.club_id, personId, JSON.stringify(data)],
       );
       return { id, category: entry.category };
+    },
+
+    async submitMembership(client, account, body) {
+      role(account, "member");
+      const key = body.clubKey === "breed" ? "breed" : String(body.clubKey || "");
+      const clubId = key === "breed" ? body.breedClubId : key;
+      if (!UUID.test(clubId || "")) fail("Choose a club.");
+      const club = await clubRow(client, clubId);
+      if ((key === "breed") !== (club.workspace === "breed")) fail("Choose a club.");
+      if (MULTI_PERSON_PLANS.includes(body.plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
+      const { db } = await clubLegacyData(client, clubId, [account.member_id]);
+      await setSeq(client, db);
+      const member = db.households.find((h) => h.id === account.member_id);
+      const other = body.recipientChoice === "other";
+      if (!other && (!Array.isArray(body.people) || body.people.length !== 1 || String(body.people[0]?.name || "").trim().toLowerCase() !== member.name.toLowerCase())) {
+        fail("Enter your name exactly as it appears on your account.");
+      }
+      let row;
+      try {
+        row = B.submitMembership(db, { ...body, clubKey: key, requesterHouseholdId: account.member_id, householdId: other ? null : account.member_id }, B.today());
+      } catch (error) { fail(error.message); }
+      const { id, clubId: ignoredClub, requesterHouseholdId, ...data } = row;
+      await client.query("INSERT INTO rch_membership_applications (id, club_id, member_id, data) VALUES ($1, $2, $3, $4)", [id, clubId, account.member_id, JSON.stringify(data)]);
+      return { id };
+    },
+
+    async payMembership(client, account, body) {
+      role(account, "member");
+      const { rows: [application] } = await client.query("SELECT club_id, member_id FROM rch_membership_applications WHERE id = $1 FOR UPDATE", [body.applicationId]);
+      if (!application || application.member_id !== account.member_id) fail("This application cannot receive a card payment entry.");
+      const { db } = await clubLegacyData(client, application.club_id, [account.member_id]);
+      await setSeq(client, db);
+      let payment;
+      try { payment = B.simulateCardPayment(db, "Membership", body.applicationId, body.payer, body.beneficiary, B.today()); } catch (error) { fail(error.message); }
+      await saveApplication(client, db, body.applicationId);
+      return { id: payment.id };
+    },
+
+    async reviewMembership(client, account, body) {
+      if (!["breed", "show"].includes(account.workspace)) fail("This account cannot do that.");
+      role(account, account.workspace);
+      const { rows: [locked] } = await client.query("SELECT id FROM rch_membership_applications WHERE id = $1 AND club_id = $2 FOR UPDATE", [body.id, account.club_id]);
+      if (!locked) fail("Select a pending application belonging to this club.");
+      const { db } = await clubLegacyData(client, account.club_id);
+      await setSeq(client, db);
+      const key = account.workspace === "breed" ? "breed" : account.club_id;
+      const a = db.applications.find((r) => r.id === body.id);
+      try {
+        B.reviewMembership(db, key, body.id, body.decision, { method: body.method, ref: body.ref, targetHouseholdId: body.targetHouseholdId }, B.today());
+      } catch (error) { fail(error.message); }
+      if (a.status === "Approved") {
+        const extension = !!a.recipientExisting && a.recipientExisting !== "no" && (a.action === "renew" || !!a.matchEvidence);
+        const oldId = a.householdId;
+        const h = await materializeMember(client, db, a, extension);
+        if (key === "breed") await upsertMembership(client, account.club_id, h.id, h);
+        else {
+          const roster = db.showClubs[0].members.find((r) => r.householdId === oldId);
+          await upsertMembership(client, account.club_id, h.id, { plan: a.plan, joined: B.today(), expires: roster?.expires || a.expires, active: true });
+        }
+      }
+      await saveApplication(client, db, a.id);
+      return { status: a.status };
+    },
+
+    async renewMember(client, account, body) {
+      role(account, "breed");
+      const { db, members } = await clubLegacyData(client, account.club_id);
+      await setSeq(client, db);
+      const h = members.some((m) => m.id === body.id) && db.households.find((r) => r.id === body.id);
+      if (!h) fail("Member not found.");
+      const years = Number(body.years), plan = body.plan, region = body.region, today = B.today();
+      if (!plan) fail("Choose a published plan before recording a renewal.");
+      if (MULTI_PERSON_PLANS.includes(plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
+      if (!["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"].includes(body.method)) fail("Choose how the payment was received.");
+      let amount, expires;
+      try {
+        const peopleError = B.membershipPeopleError(plan, h.people);
+        if (peopleError) throw new Error(peopleError);
+        const ageError = B.ageEligibilityError(h.people, today);
+        if (ageError) throw new Error(ageError);
+        const late = h.expires && Math.round((Date.parse(today) - Date.parse(h.expires)) / 86400000) > 30;
+        amount = B.membershipFee(db.club, plan, years, late ? "new" : "renew", region);
+        expires = B.membershipExpiry(today, years, h.expires);
+      } catch (error) { fail(error.message); }
+      await upsertMembership(client, account.club_id, h.id, { plan, region, joined: h.joined, expires, active: true });
+      const payment = { date: today, kind: "Membership", clubKey: "breed", amount, method: body.method, ref: String(body.ref || "").trim().slice(0, 200), note: `${plan} renewal · ${years} yr · ${region}` };
+      await client.query("INSERT INTO rch_club_payments (id, club_id, member_id, data) VALUES ($1, $2, $3, $4)", [db.seq ? `P${db.seq}` : await nextId(client, "P"), account.club_id, h.id, JSON.stringify(payment)]);
+      return { expires };
+    },
+
+    async setMemberActive(client, account, body) {
+      role(account, "breed");
+      const { rowCount } = await client.query("UPDATE rch_club_memberships SET active = NOT active WHERE club_id = $1 AND member_id = $2", [account.club_id, body.id]);
+      if (!rowCount) fail("Member not found.");
+      return {};
+    },
+
+    async addMember(client, account, body) {
+      role(account, "breed");
+      const { db, members } = await clubLegacyData(client, account.club_id);
+      await setSeq(client, db);
+      const people = (Array.isArray(body.people) ? body.people : []).filter((p) => String(p?.[0] || "").trim());
+      if (people.length !== 1) fail("Each membership covers one person right now. Enter one person's name.");
+      if (MULTI_PERSON_PLANS.includes(body.plan)) fail("Family and Husband/Wife memberships are not available yet. Choose Individual or Youth.");
+      const [name, division, dob] = [String(people[0][0]).trim(), people[0][1], people[0][2] || ""];
+      const years = Number(body.years), today = B.today();
+      if (!["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order", "Not paid yet"].includes(body.method)) fail("Choose how the payment was received.");
+      let email, phone, amount;
+      try {
+        B.personName(name);
+        email = B.contactEmail(body.email);
+        phone = B.contactPhone(body.phone, true);
+        const peopleError = B.membershipPeopleError(body.plan, [{ name, division }]);
+        if (peopleError) throw new Error(peopleError);
+        const ageError = B.ageEligibilityError([{ name, division, dob }], today);
+        if (ageError) throw new Error(ageError);
+        amount = B.membershipFee(db.club, body.plan, years, "new", body.region);
+      } catch (error) { fail(error.message); }
+      const address = typeof body.address === "string" ? body.address.trim().slice(0, 500) : "";
+      const state = typeof body.state === "string" ? body.state.trim().slice(0, 100) : "";
+      const { rows: [existing] } = await client.query("SELECT id FROM rch_members WHERE lower(email) = lower($1) ORDER BY account_id IS NULL LIMIT 1", [email]);
+      if (existing && members.some((m) => m.id === existing.id)) fail("This person is already a member of this club.");
+      const id = existing?.id || crypto.randomUUID();
+      if (!existing) {
+        await client.query(
+          "INSERT INTO rch_members (id, name, email, phone, address, state, division, dob) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+          [id, name, email, phone, address, state, division, dob || null],
+        );
+      }
+      const expires = `${db.club.pointsYear + years}-06-30`;
+      await upsertMembership(client, account.club_id, id, { plan: body.plan, region: body.region, joined: today, expires, active: true });
+      if (body.method !== "Not paid yet" && amount > 0) {
+        const payment = { date: today, kind: "Membership", clubKey: "breed", amount, method: body.method, ref: String(body.ref || "").trim().slice(0, 200), note: `${body.plan} membership` };
+        await client.query("INSERT INTO rch_club_payments (id, club_id, member_id, data) VALUES ($1, $2, $3, $4)", [await nextId(client, "P"), account.club_id, id, JSON.stringify(payment)]);
+      }
+      return { id };
+    },
+
+    async saveMemberAccount(client, account, body) {
+      role(account, "member");
+      let email, phone;
+      try { email = B.contactEmail(body.email); phone = B.contactPhone(body.phone, true); } catch (error) { fail(error.message); }
+      const address = text(body.address, "a mailing address", 500), state = text(body.state, "a state", 100);
+      await client.query("UPDATE rch_members SET email = $2, phone = $3, address = $4, state = $5 WHERE id = $1", [account.member_id, email, phone, address, state]);
+      return {};
     },
   };
 
