@@ -776,8 +776,29 @@ ${sheet(["Ear #", "Name", "Breed", "Variety", "Sex", "Born", ""], rabbits.map((r
   App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
     html: `<h1>Breed clubs</h1>${cardGrid(breedCards(), "No breed clubs are available.")}` });
+  /* Breed clubs sanction the shows area (host) clubs put on: picking a host club card starts a sanction for it. */
+  const sanctionCards = () => [
+    '<button type="button" class="club-card club-add" data-act="sanctionHostClub" data-id="__new" data-name="add a host club not listed"><span class="club-logo"><b>+</b></span><span class="club-name">Add a host club</span></button>',
+    ...(db().hostClubs || []).map((h) => cardHtml("sanctionHostClub", h.id, h.name, "", hostNote(h))),
+  ].join("");
   V.hostclubs = () => ({ admin: true, area: "hostclubs", title: "Host clubs",
-    html: `<h1>Host clubs</h1>${cardGrid(hostClubCards(), "No host clubs are available.")}` });
+    html: `<h1>Host clubs</h1><p class="sub">Choose the host club putting on the show to sanction it.</p><div data-club-list><div class="toolbar">${searchBox.replace("Search breed clubs", "Search host clubs")}</div><div class="club-cards">${sanctionCards()}</div></div>` });
+  App.actions.sanctionHostClub = (el) => {
+    App.$("#host-picker-dialog")?.close();
+    const h = el.dataset.id === "__new" ? null : (db().hostClubs || []).find((x) => x.id === el.dataset.id);
+    App.ui.ms = App.newManualDraft();
+    if (h) Object.assign(App.ui.ms, { club: h.name, city: titleCase(h.city || ""), state: h.state || "" });
+    App.go("newsanction");
+    if (h) App.prefillClub(h.name);
+  };
+  App.actions.openHostClubPicker = () => {
+    let dialog = App.$("#host-picker-dialog");
+    if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "host-picker-dialog"; dialog.setAttribute("aria-label", "Find a host club"); document.body.append(dialog); }
+    dialog.innerHTML = `<div data-club-list><div class="toolbar"><h2 style="margin:0;flex:1">Find a host club</h2><button type="button" class="btn sm ghost" onclick="this.closest('dialog').close()">Close</button></div>
+<div class="toolbar">${searchBox.replace("Search breed clubs", "Search host clubs")}</div><div class="club-cards">${sanctionCards()}</div></div>`;
+    dialog.showModal();
+    dialog.querySelector("input").focus();
+  };
   V.clubs = () => ({ admin: false, area: "clubs", title: "Clubs",
     html: `<h1>Clubs</h1><h2>Host clubs</h2>${cardGrid(hostClubCards(true), "No host clubs are available.")}<h2>Breed clubs</h2>${cardGrid(breedCards(true), "No breed clubs are available.")}` });
 

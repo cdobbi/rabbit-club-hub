@@ -467,6 +467,7 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
     }
     return draft;
   }
+  App.newManualDraft = blankDraft;
   App.actions.manualForPublishedShow = (id) => {
     const event = db().showCatalog.find((show) => show.id === id);
     if (!event || event.date < App.today()) return App.toast("Choose an upcoming published event.");
@@ -500,7 +501,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
    <div class="field"><label>Their email (for the confirmation)</label><input placeholder="optional" ${b("requesterEmail")}></div></div>
   </div>
   <div class="card"><h2>2. The show</h2>
-   <div class="field"><label>Host club putting on the show</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)" ${m.catalogId ? "readonly" : ""}><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
+   <div class="field"><label>Host club putting on the show${m.catalogId ? "" : ' <a href="#" data-act="openHostClubPicker" style="font-weight:500;text-transform:none;letter-spacing:0">choose from the host club cards</a>'}</label><input list="clubList" placeholder="Start typing…" value="${esc(m.club)}" oninput="App.ui.ms.club=this.value" onchange="App.prefillClub(this.value)" ${m.catalogId ? "readonly" : ""}><datalist id="clubList">${clubs.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></div>
    <div class="grid" style="grid-template-columns:1fr 1fr 80px;gap:8px"><div class="field"><label>Show date</label><input type="date" ${b("date", m.catalogId ? "readonly" : "")}></div><div class="field"><label>City</label><input ${b("city", m.catalogId ? "readonly" : "")}></div><div class="field"><label>State</label><input maxlength="2" value="${esc(m.state)}" oninput="App.ui.ms.state=this.value.toUpperCase()" ${m.catalogId ? "readonly" : ""}></div></div>
    <div class="grid g11"><div class="field"><label>Show secretary</label><input ${b("secretary", m.catalogId ? "readonly" : "")}></div><div class="field"><label>Show secretary email</label><input ${b("secEmail", m.catalogId ? "readonly" : "")}></div></div>
   </div>
