@@ -629,16 +629,17 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   const isMember = (kind, id) => {
     const h = App.household?.(App.memberId());
     if (!h) return false;
-    if (kind === "breed") return !!h.active && id === db().club.id;
+    if (kind === "breed") return db().memberships ? !!db().memberships.find((m) => m.club_id === id)?.active : !!h.active && id === db().club.id;
     return !!db().showClubs.find((c) => c.id === id)?.members.some((m) => m.householdId === App.memberId());
   };
   const hubAction = (kind, name) => {
     const club = (kind === "breed" ? db().breedClubs || [] : db().showClubs || []).find((c) => sameName(c.name, name));
     return club ? isMember(kind, club.id) ? '<span class="chip ok">Member</span>' + joinBtn(kind, club.id, "Renew") : joinBtn(kind, club.id) : "";
   };
+  const siteLink = (url) => /^https?:\/\//i.test(url || "") ? `<a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Join on website</a>` : "";
   const plainCard = (name, logo, note, action = "") => `<div class="club-card static" data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}</div>`;
   const breedCards = (joinable) => [
-    ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : "", joinable && onHub ? hubAction("breed", n.name) : "") }; }),
+    ...(db().nationalClubs || []).map((n) => { const onHub = n.claimedClubId || n.taken; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : joinable ? "Not on Club Hub yet" : "", joinable ? onHub ? hubAction("breed", n.name) : siteLink(n.website) : "") }; }),
     ...(db().specialtyClubs || []).map((s) => ({ name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(s)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
   const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => plainCard(h.name, "", hostNote(h), joinable && h.onHub ? hubAction("host", h.name) : "")).join("");
@@ -657,7 +658,7 @@ ${w.recipient === "other" ? `<div class="join-other">${field("Name", "name", 'ma
 <fieldset class="join-type"><legend>What kind of club?</legend>${radio("join-type", "breed", "Breed club", type === "breed", "App.ui.joinType=this.value;App.render()")}${radio("join-type", "host", "Host club", type === "host", "App.ui.joinType=this.value;App.render()")}</fieldset>
 <p id="join-who-error" class="err" role="alert" hidden></p>
 </form>
-${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div><div data-join-list>${cards}</div>` : ""}` };
+${type ? `<div class="toolbar"><input type="search" aria-label="Search clubs" placeholder="Search ${type === "breed" ? "breed" : "host"} clubs by name, city or state…" oninput="App.filterJoinCards(this.value)"></div>${type === "breed" ? '<p class="demo-instruction">Clubs marked "Not on Club Hub yet" take membership requests and fees on their own website. Click <b>Join on website</b> on the club\'s card to submit your request and pay your fees there.</p>' : ""}<div data-join-list>${cards}</div>` : ""}` };
   };
   App.rememberJoinWho = (form) => {
     const w = who();

@@ -218,11 +218,11 @@ async function nationalClubs(client, detailed, test = false, withReal = false) {
   // Test accounts browsing the club cards also get the real clubs, so their logos show; real accounts never get test clubs.
   const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
   return rows.map((n) => ({
-  id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id,
+  id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id, website: n.website || "",
   ...(detailed ? {
     secretary: n.secretary, email: n.email, phone: n.phone, membership: n.membership, sanctionFees: n.sanction_fees,
     openFee: n.open_fee === null ? null : Number(n.open_fee), youthFee: n.youth_fee === null ? null : Number(n.youth_fee),
-    requestsTo: n.requests_to, reportsTo: n.reports_to, website: n.website,
+    requestsTo: n.requests_to, reportsTo: n.reports_to,
   } : {}),
   }));
 }

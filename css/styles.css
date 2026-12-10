@@ -655,9 +655,7 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 .alert-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
 .alert-row:first-of-type{border-top:0}
 #feature-dialog{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
-#feature-dialog::backdrop,#access-dialog::backdrop{background:#00000070}
-#access-dialog{width:min(480px,calc(100% - 32px));border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
-#access-dialog label{display:block;margin:10px 0 4px}
+#feature-dialog::backdrop{background:#00000070}
 .rabbit-form{margin:0 0 16px}.rabbit-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;margin-bottom:10px}
 .entry-saved{margin:0 0 12px;max-width:420px}
 
@@ -683,3 +681,6 @@ body[data-workspace=member] main .toolbar{gap:10px;margin-bottom:12px}
 body[data-workspace=member] main .toolbar input{height:30px}
 body[data-workspace=member] main .stepper input,body[data-workspace=member] main .stepper select{height:30px}
 body[data-workspace=member] main th,body[data-workspace=member] main td{padding-top:7px;padding-bottom:7px}
+main .login.card .access-row{margin-top:2px}
+.access-error{margin:6px 0 0;font-size:12.5px;color:var(--bad)}
+.access-help{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
