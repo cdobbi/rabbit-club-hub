@@ -378,7 +378,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       if (signedIn) {
         App.auth.session = account.is_admin ? account : (await App.accountRequest("session")).account;
         if (!account.is_admin) await App.openAccountPages(App.auth.session);
-        App.go(account.is_admin ? "accountapprovals" : "me");
+        App.go(account.is_admin ? "accountapprovals" : { show: "showadmin", breed: "admin", member: "me" }[account.workspace]);
       } else {
         App.go("signin/" + account.workspace);
         App.toast("Account created. Approval is required.");

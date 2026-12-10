@@ -9,6 +9,7 @@ const { migrateWorkflow, createWorkflow } = require("./workflow.js");
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const WORKSPACES = new Set(["member", "show", "breed"]);
+const REQUIRE_APPROVAL = process.env.REQUIRE_ACCOUNT_APPROVAL === "true";
 
 class AccountError extends Error {}
 
@@ -137,7 +138,7 @@ function createAccounts(databaseUrl) {
       const { rows } = await client.query(
         `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, email, workspace, status, is_admin`,
-        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" ? "approved" : "pending", clubId],
+        [crypto.randomUUID(), email, workspace, passwordHash, workspace === "member" || !REQUIRE_APPROVAL ? "approved" : "pending", clubId],
       );
       const account = rows[0];
       if (workspace === "member") {
