@@ -22,8 +22,8 @@ function normalizeEmail(value) {
 }
 
 function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 1024) {
-    throw new AccountError("Password must contain at least 12 characters and at most 1024 bytes.");
+  if (typeof password !== "string" || password.length < 10 || Buffer.byteLength(password, "utf8") > 1024) {
+    throw new AccountError("Password must contain at least 10 characters and at most 1024 bytes.");
   }
 }
 
