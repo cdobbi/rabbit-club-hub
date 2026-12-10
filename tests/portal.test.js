@@ -373,7 +373,7 @@ test("renewal and judge group drafts preserve scope, message and private recipie
   memberForm.elements = { subject: { value: "Renew" }, body: { value: "Please renew" } };
   App.actions.openMembershipReminder({ dataset: { scope: "host" } });
   App.actions.sendAllMembershipReminders();
-  const memberDraft = require("../js/email.js").emailDraft(links[0]);
+  const memberDraft = require("../js/email.js").emailDraft(links[0]); console.log("DBG", JSON.stringify(links), JSON.stringify(club.members.map((m) => m.email)));
   assert.equal(memberDraft.to, club.members[0].email);
   assert.equal(memberDraft.bcc, club.members[1].email);
   assert.equal(memberDraft.body, "Please renew");
