@@ -25,7 +25,7 @@ test("invalid account inputs are rejected before reaching the database", async (
       await assert.rejects(() => accounts.createAccount({ ...club, workspace, accessCode: "1234" }), /4-digit access code/);
     }
     assert.equal(await accounts.getSession("invalid"), null);
-    await assert.rejects(() => accounts.approveAccount("invalid", "invalid"), /administrator/i);
+    await assert.rejects(() => accounts.listAccounts("invalid"), /administrator/i);
   } finally {
     await accounts.close();
   }

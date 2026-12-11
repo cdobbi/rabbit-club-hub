@@ -1,5 +1,5 @@
 // Sends the account verification email over SMTP. It uses the same SMTP_* settings as Warren Ledger, so the same mail account can be reused.
-// Without those settings nothing is sent and email verification is not required.
+// Account creation remains disabled until email verification can be sent.
 const nodemailer = require("nodemailer");
 
 function createMailer(env = process.env) {

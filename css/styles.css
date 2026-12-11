@@ -199,6 +199,9 @@ label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bot
 .menu{position:relative}.menu .pop{display:none;position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.1);min-width:200px;z-index:5}
 .menu.open .pop{display:block}.pop a{display:block;padding:10px 14px;color:var(--ink)}.pop a:hover{background:var(--chip);text-decoration:none}
 .login{max-width:420px;margin:40px auto}
+.accountapprovals-page .admin-console .card,.resetpassword-page .admin-reset .card{color:var(--ink)}
+.accountapprovals-page .admin-console .card h1,.resetpassword-page .admin-reset .card h1{color:var(--brand-dark)}
+.accountapprovals-page .admin-console .card .sub,.resetpassword-page .admin-reset .card .sub{color:var(--muted)}
 .signin-field{display:flex;align-items:stretch;gap:6px}.signin-field input{min-width:0;flex:1}.visibility-toggle{border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:8px;cursor:pointer}.visibility-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
 .scroll{overflow-x:auto}
 .tile-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}

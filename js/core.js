@@ -356,7 +356,7 @@ ${navigation(nav, on)}
     document.body.classList?.toggle("opening-on", name === "opening");
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "accountapprovals", "resetpassword", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
     App.$("#hdr").insertAdjacentHTML("beforeend", '<a class="admin-link" href="#adminsignin" data-go="adminsignin">Administration</a>');
     App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";

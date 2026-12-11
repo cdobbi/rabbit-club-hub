@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const B = require("./js/data.js");
-const { AccountError, createAccounts } = require("./accounts.js");
+const { AccountError, ADMIN_EMAIL, createAccounts } = require("./accounts.js");
 const presentationSlides = require("./presentation/slides.js");
 
 const ROOT = __dirname;
@@ -103,19 +103,23 @@ async function createLocalServer(options = {}) {
         try {
           if (url.pathname === "/api/accounts/session" && req.method === "GET") {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
-            return reply(200, { account: await accounts.getSession(sessionToken), bootstrapAvailable: !!bootstrapEmail && local && !await accounts.hasAdministrator() });
+            const bootstrapAuthorized = String(bootstrapEmail || "").trim().toLowerCase() === ADMIN_EMAIL;
+            return reply(200, { account: await accounts.getSession(sessionToken), bootstrapAvailable: bootstrapAuthorized && local && !await accounts.hasAdministrator() });
           }
           if (url.pathname === "/api/accounts/verify" && req.method === "GET") {
             const result = await accounts.verifyEmail(url.searchParams.get("token"));
             const home = { member: "me", show: "showadmin", breed: "admin" };
             const headers = { "Cache-Control": "no-store", ...securityHeaders };
             if (result?.token) headers["Set-Cookie"] = sessionCookie(result.token, 43200);
-            headers.Location = !result ? "/?verify=expired#signin/member" : result.token ? `/?verify=ok#${home[result.workspace] || "me"}` : `/?verify=pending#signin/${result.workspace}`;
+            headers.Location = !result ? "/?verify=expired#signin/member" : `/?verify=ok#${home[result.workspace] || "me"}`;
             res.writeHead(302, headers);
             return res.end();
           }
           if (url.pathname === "/api/accounts/list" && req.method === "GET") {
             return reply(200, { accounts: await accounts.listAccounts(sessionToken) });
+          }
+          if (url.pathname === "/api/accounts/admin/activity" && req.method === "GET") {
+            return reply(200, await accounts.adminActivity(sessionToken));
           }
           if (url.pathname === "/api/accounts/national-clubs" && req.method === "GET") {
             return reply(200, { clubs: await accounts.listNationalClubs() });
@@ -155,6 +159,9 @@ async function createLocalServer(options = {}) {
           if (url.pathname.startsWith("/api/accounts/action/")) {
             return reply(200, await accounts.operate(sessionToken, url.pathname.slice("/api/accounts/action/".length), body));
           }
+          if (url.pathname === "/api/accounts/activity") {
+            return reply(200, await accounts.recordActivity(sessionToken, body.active));
+          }
           if (url.pathname === "/api/accounts/create") {
             const result = await accounts.createAccount(body, origin);
             if (result.token) res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
@@ -168,7 +175,8 @@ async function createLocalServer(options = {}) {
             return reply(200, { sent: true });
           }
           if (url.pathname === "/api/accounts/create-admin") {
-            if (!bootstrapEmail || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
+            if (String(bootstrapEmail || "").trim().toLowerCase() !== ADMIN_EMAIL ||
+                !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
               return reply(403, { error: "Administrator setup is not available." });
             }
             const result = await accounts.createFirstAdministrator(body, bootstrapEmail);
@@ -192,6 +200,23 @@ async function createLocalServer(options = {}) {
             res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(200, { account });
           }
+          if (url.pathname === "/api/accounts/reset-password") {
+            return reply(200, await accounts.resetPassword(body.token, body.password, body.confirmPassword));
+          }
+          const adminOperations = {
+            "/api/accounts/admin/lock": ["setAccountLocked", true],
+            "/api/accounts/admin/unlock": ["setAccountLocked", false],
+            "/api/accounts/admin/archive": ["setAccountArchived", true],
+            "/api/accounts/admin/restore": ["setAccountArchived", false],
+            "/api/accounts/admin/reset-link": ["createPasswordResetLink"],
+          };
+          if (adminOperations[url.pathname]) {
+            const [operation, value] = adminOperations[url.pathname];
+            const result = operation === "createPasswordResetLink"
+              ? await accounts[operation](sessionToken, body.id)
+              : await accounts[operation](sessionToken, body.id, value);
+            return reply(200, result);
+          }
           if (url.pathname === "/api/accounts/signout") {
             await accounts.signOut(sessionToken);
             res.setHeader("Set-Cookie", sessionCookie("", 0));
@@ -201,9 +226,6 @@ async function createLocalServer(options = {}) {
             await accounts.changePassword(sessionToken, body);
             res.setHeader("Set-Cookie", sessionCookie("", 0));
             return reply(200, { changed: true });
-          }
-          if (url.pathname === "/api/accounts/approve") {
-            return reply(200, { account: await accounts.approveAccount(sessionToken, body.id) });
           }
           return reply(404, { error: "Not found." });
         } catch (error) {

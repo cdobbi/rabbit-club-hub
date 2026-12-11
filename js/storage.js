@@ -3,6 +3,9 @@
 (function () {
   const browserSave = App.save, start = App.start;
   let revision, token, pending = null, active = null, blocked = false;
+  let activityTrackingStarted = false, activityActive = false, activityErrorShown = false;
+  let activityRequest = Promise.resolve();
+  let lastActivityAt = Date.now();
   const claimCode = new URLSearchParams(location.search).get("claim");
   if (/^[0-9a-f]{32}$/.test(claimCode || "")) {
     sessionStorage.setItem("rch-claim", claimCode);
@@ -75,6 +78,50 @@
     if (!response.ok) throw new Error(result.error || "Account request failed.");
     return result;
   };
+  const sendActivity = (isActive) => {
+    if (!App.auth?.enabled || !App.auth.session) {
+      activityActive = false;
+      return;
+    }
+    if (!isActive && !activityActive) return;
+    activityActive = isActive;
+    activityRequest = activityRequest.then(() => App.accountRequest("activity", { active: isActive })).then(() => {
+      activityErrorShown = false;
+    }).catch((error) => {
+      activityActive = false;
+      if (!activityErrorShown) {
+        activityErrorShown = true;
+        App.reportError(error);
+        App.toast(error.message);
+      }
+    });
+    return activityRequest;
+  };
+  App.flushAccountActivity = () => activityRequest;
+  App.startAccountActivityTracking = () => {
+    lastActivityAt = Date.now();
+    if (!activityTrackingStarted) {
+      activityTrackingStarted = true;
+      const noteActivity = () => {
+        lastActivityAt = Date.now();
+        if (document.visibilityState === "visible" && !activityActive) sendActivity(true);
+      };
+      ["pointerdown", "pointermove", "keydown", "input", "touchstart", "scroll"].forEach((event) => {
+        document.addEventListener(event, noteActivity, { passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") sendActivity(false);
+        else if (Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
+      });
+      setInterval(() => {
+        const isActive = !!App.auth?.session &&
+          document.visibilityState === "visible" &&
+          Date.now() - lastActivityAt < 5 * 60 * 1000;
+        sendActivity(isActive);
+      }, 60 * 1000);
+    }
+    sendActivity(document.visibilityState === "visible");
+  };
   App.loadRecords = async () => {
     const account = App.auth.session;
     const claim = account.workspace === "breed" ? sessionStorage.getItem("rch-claim") : null;
@@ -136,11 +183,12 @@
         const session = await App.accountRequest("session");
         App.auth = { enabled: true, session: session.account, bootstrapAvailable: session.bootstrapAvailable };
         if (session.account) await App.openAccountPages(session.account);
+        if (session.account) App.startAccountActivityTracking();
       }
       const verified = new URLSearchParams(location.search).get("verify");
       if (verified) {
         history.replaceState(null, "", location.pathname + location.hash);
-        setTimeout(() => App.toast(verified === "ok" ? "Your email is confirmed. Welcome to Rabbit Club Hub." : verified === "pending" ? "Your email is confirmed. Your account is waiting for approval." : "That link has expired or was already used. Sign in to get a new one."), 700);
+        setTimeout(() => App.toast(verified === "ok" ? "Your email is confirmed. Welcome to Rabbit Club Hub." : "That link has expired or was already used. Sign in to get a new one."), 700);
       }
       App.save = App.fileSave = () => {
         try {

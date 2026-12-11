@@ -2,6 +2,9 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
+  const ADMIN_EMAIL = "hopncode@gmail.com";
+  const isSiteAdministrator = () => App.auth?.enabled && App.auth.session?.is_admin &&
+    App.auth.session.email?.trim().toLowerCase() === ADMIN_EMAIL;
   const db = () => App.db;
   const pub = (area, html, title, after) => ({ admin: false, area, html, title, after });
   const memberLookup = (form) => ({ name: form.elements.name.value.trim(), email: form.elements.memberEmail.value.trim(), phone: form.elements.memberPhone.value.trim(), number: form.elements.number.value.trim() });
@@ -370,14 +373,14 @@ ${workspace !== "member" ? `<div id="access-row" class="access-row" hidden><labe
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Sign in</button>
 ${App.auth.bootstrapAvailable ? '<p><a href="#createadmin" data-go="createadmin">Create administrator account</a></p>' : ""}
-${App.auth.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Account approvals</a></p><p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</form>`
+${App.auth.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Open Administration</a></p><p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</form>`
       : '<div class="card"><h1>Administration</h1><p>Account service is not configured.</p></div>',
   });
   V.createadmin = () => ({
     workspace: "entry", signin: true, title: "Create administrator account",
     html: App.auth?.enabled && App.auth.bootstrapAvailable ? `<form id="create-account" class="login card" data-workspace="admin" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create administrator account</h1>
-<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required>
+<label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" value="${ADMIN_EMAIL}" readonly required>
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <button class="btn block" type="submit">Create account</button>
@@ -424,6 +427,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       if (signedIn) {
         App.auth.session = account.is_admin ? account : (await App.accountRequest("session")).account;
         if (!account.is_admin) await App.openAccountPages(App.auth.session);
+        App.startAccountActivityTracking();
         App.go(account.is_admin ? "accountapprovals" : { show: "showadmin", breed: "admin", member: "me" }[account.workspace]);
       } else {
         App.go("signin/" + account.workspace);
@@ -475,6 +479,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       });
       if (!account) throw new Error("The account session could not be opened.");
       App.auth.session = account;
+      App.startAccountActivityTracking();
       if (account.is_admin && form.dataset.workspace === "show") {
         location.hash = "showadmin";
         location.reload();
@@ -500,56 +505,210 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     try {
       await App.flushData();
       if (App.dataSaveFailed()) throw new Error("Resolve the data save error before signing out.");
+      await App.flushAccountActivity();
       await App.accountRequest("signout", {});
       App.auth.session = null;
       App.demoSessions = {};
       if (App.fileSave) App.save = App.fileSave;
       App.db = B.buildSeed();
       delete App.ui.showClubId;
-      delete App.ui.accountApprovals;
+      delete App.ui.adminAccounts;
+      delete App.ui.adminAccountsError;
+      delete App.ui.adminTab;
+      delete App.ui.adminActivity;
+      delete App.ui.adminActivityError;
+      clearTimeout(adminActivityRefreshTimer);
       App.go("welcome");
     } catch (error) {
       App.reportError(error);
       App.toast(error.message);
     }
   };
-  App.actions.loadAccountApprovals = async () => {
-    if (App.ui.accountApprovalsLoading) return;
-    App.ui.accountApprovalsLoading = true;
+  App.actions.loadAdminAccounts = async () => {
+    if (App.ui.adminAccountsLoading) return;
+    App.ui.adminAccountsLoading = true;
     try {
       const result = await App.accountRequest("list");
-      App.ui.accountApprovals = result.accounts;
-      delete App.ui.accountApprovalsError;
+      App.ui.adminAccounts = result.accounts;
+      delete App.ui.adminAccountsError;
       return true;
     } catch (error) {
       App.reportError(error);
-      App.ui.accountApprovalsError = error.message;
+      App.ui.adminAccountsError = error.message;
       App.toast(error.message);
       return false;
     } finally {
-      App.ui.accountApprovalsLoading = false;
+      App.ui.adminAccountsLoading = false;
       if (location.hash === "#accountapprovals") App.render();
     }
   };
-  App.actions.approveAccount = async (button) => {
+  let adminActivityRefreshTimer;
+  const adminActivityDuration = (value) => {
+    const seconds = Math.max(0, Math.floor(Number(value) || 0));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return hours ? `${hours}h ${minutes}m` : minutes ? `${minutes}m` : `${seconds}s`;
+  };
+  const adminActivityDate = (value) => value ? new Date(value).toLocaleString() : "—";
+  App.actions.loadAdminActivity = async () => {
+    if (App.ui.adminActivityLoading) return;
+    App.ui.adminActivityLoading = true;
+    delete App.ui.adminActivityError;
+    App.render();
+    try {
+      const activity = await App.accountRequest("admin/activity");
+      if (App.auth?.session?.is_admin) App.ui.adminActivity = activity;
+      else delete App.ui.adminActivity;
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+      App.ui.adminActivityError = error.message;
+    } finally {
+      App.ui.adminActivityLoading = false;
+      if (location.hash === "#accountapprovals" && App.ui.adminTab === "activity") App.render();
+      clearTimeout(adminActivityRefreshTimer);
+      if (location.hash === "#accountapprovals" && App.ui.adminTab === "activity") {
+        adminActivityRefreshTimer = setTimeout(() => {
+          if (location.hash === "#accountapprovals" && App.ui.adminTab === "activity") App.actions.loadAdminActivity();
+        }, 60 * 1000);
+      }
+    }
+  };
+  const adminActivityView = (activity) => {
+    const accounts = activity.accounts.map((row) => {
+      const signedIn = Number(row.signed_in_sessions) || 0;
+      const active = Number(row.active_sessions) || 0;
+      const status = active
+        ? `${active} active · ${signedIn} signed in`
+        : signedIn ? `${signedIn} signed in · idle` : "Signed out";
+      const statusClass = active ? "ok" : signedIn ? "warn" : "";
+      return `<tr><td><b>${esc(row.email)}</b></td><td>${esc({ show: "HostClubHub", breed: "BreedClubHub", member: "MemberClubHub", admin: "Administration" }[row.workspace] || row.workspace)}</td><td>${Number(row.sign_in_count) || 0}</td><td><span class="chip ${statusClass}">${status}</span></td><td>${adminActivityDate(row.last_signed_in_at)}</td><td>${adminActivityDuration(row.total_active_seconds)}</td></tr>`;
+    }).join("");
+    const sessions = activity.sessions.map((row) => {
+      const statusClass = row.status === "Active now" ? "ok" : row.status === "Signed in · idle" ? "warn" : "";
+      return `<tr><td><b>${esc(row.email)}</b></td><td>${esc({ show: "HostClubHub", breed: "BreedClubHub", member: "MemberClubHub", admin: "Administration" }[row.workspace] || row.workspace)}</td><td>${adminActivityDate(row.signed_in_at)}</td><td><span class="chip ${statusClass}">${esc(row.status)}</span></td><td>${adminActivityDate(row.last_activity_at)}</td><td>${adminActivityDuration(row.active_seconds)}</td><td>${adminActivityDate(row.ended_at)}</td></tr>`;
+    }).join("");
+    return `<div class="row" style="flex-wrap:wrap"><h2>Time by account</h2><button class="btn sm ghost" data-act="loadAdminActivity">Refresh</button></div>
+<div class="card scroll sheet"><table><thead><tr><th>Email</th><th>Workspace</th><th>Sign-ins</th><th>Current status</th><th>Last sign-in</th><th>Total active time</th></tr></thead><tbody>${accounts || '<tr><td colspan="6">No account activity yet.</td></tr>'}</tbody></table></div>
+<h2>Sign-in history</h2><div class="card scroll sheet"><table><thead><tr><th>Email</th><th>Workspace</th><th>Signed in</th><th>Status</th><th>Last activity</th><th>Active time</th><th>Signed out</th></tr></thead><tbody>${sessions || '<tr><td colspan="7">No sign-ins recorded yet.</td></tr>'}</tbody></table></div>`;
+  };
+  const adminAccountRows = (rows) => rows.map((row) => {
+    const archived = !!row.archived_at;
+    const locked = !!row.locked_at;
+    const status = archived ? "Archived" : locked ? "Locked" : row.email_verified ? "Active" : "Email unverified";
+    const statusClass = archived || locked ? "bad" : row.email_verified ? "ok" : "warn";
+    const created = row.created_at ? new Date(row.created_at).toLocaleDateString() : "—";
+    const actions = row.is_admin ? "" : archived
+      ? `<button class="btn sm ok" data-act="restoreAdminAccount" data-id="${esc(row.id)}" data-email="${esc(row.email)}">Restore</button>`
+      : `${locked
+          ? `<button class="btn sm ghost" data-act="unlockAdminAccount" data-id="${esc(row.id)}" data-email="${esc(row.email)}">Unlock</button>`
+          : `<button class="btn sm ghost" data-act="lockAdminAccount" data-id="${esc(row.id)}" data-email="${esc(row.email)}">Lock</button>`}
+        <button class="btn sm ghost" data-act="createAccountResetLink" data-id="${esc(row.id)}" data-email="${esc(row.email)}">Copy reset link</button>
+        <button class="btn sm ghost" data-act="archiveAdminAccount" data-id="${esc(row.id)}" data-email="${esc(row.email)}">Archive</button>`;
+    return `<tr><td><b>${esc(row.email)}</b></td><td>${esc({ show: "HostClubHub", breed: "BreedClubHub", member: "MemberClubHub", admin: "Administration" }[row.workspace] || row.workspace)}</td><td><span class="chip ${statusClass}">${status}</span></td><td>${created}</td><td><div class="quick-actions">${actions}</div></td></tr>`;
+  }).join("");
+  const adminAccountAction = async (button, action, success, confirmMessage) => {
+    if (confirmMessage && !window.confirm(confirmMessage)) return;
     button.disabled = true;
     try {
-      await App.accountRequest("approve", { id: button.dataset.id });
-      if (await App.actions.loadAccountApprovals()) App.toast("Account approved.");
+      await App.accountRequest("admin/" + action, { id: button.dataset.id });
+      if (await App.actions.loadAdminAccounts()) App.toast(success);
     } catch (error) {
       App.reportError(error);
       App.toast(error.message);
       button.disabled = false;
     }
   };
+  App.actions.lockAdminAccount = (button) => adminAccountAction(button, "lock", "Account locked and signed out.", `Lock ${button.dataset.email}? They will be signed out and unable to sign in until unlocked.`);
+  App.actions.unlockAdminAccount = (button) => adminAccountAction(button, "unlock", "Account unlocked.");
+  App.actions.archiveAdminAccount = (button) => adminAccountAction(button, "archive", "Account archived. Its data is preserved and it can be restored.", `Archive ${button.dataset.email}? They will be signed out and blocked from signing in. Their data will be preserved.`);
+  App.actions.restoreAdminAccount = (button) => adminAccountAction(button, "restore", "Account restored.");
+  App.actions.createAccountResetLink = async (button) => {
+    button.disabled = true;
+    try {
+      const { token } = await App.accountRequest("admin/reset-link", { id: button.dataset.id });
+      const link = `${location.origin}${location.pathname}#resetpassword/${token}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        App.toast(`One-time reset link for ${button.dataset.email} copied. It expires in one hour.`);
+      } catch {
+        window.prompt(`One-time reset link for ${button.dataset.email} (expires in one hour):`, link);
+      }
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
   V.accountapprovals = () => {
-    const allowed = App.auth?.enabled && App.auth.session?.is_admin;
-    const rows = App.ui.accountApprovals;
-    return { workspace: "entry", signin: true, title: "Account approvals", html: `<div class="card">
-<h1>Administration</h1>
-${!allowed ? "<p>Administrator access is required.</p>" : App.ui.accountApprovalsError ? `<p class="err">${esc(App.ui.accountApprovalsError)}</p><button class="btn" data-act="loadAccountApprovals">Retry</button>` : !rows ? "<p>Loading accounts…</p>" : `<h2>Accounts</h2><table><thead><tr><th>Email</th><th>Workspace</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.email)}</td><td>${esc({ show: "HostClubHub", breed: "BreedClubHub", member: "MemberClubHub", admin: "Administration" }[row.workspace] || row.workspace)}</td><td>${row.status === "pending" ? "Pending approval" : "Approved"}</td><td>${row.status === "pending" ? `<button class="btn sm" data-act="approveAccount" data-id="${esc(row.id)}">Approve</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4">No accounts found.</td></tr>'}</tbody></table>`}
-${allowed ? '<p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</div>`,
-      after: allowed && !rows && !App.ui.accountApprovalsError ? App.actions.loadAccountApprovals : null };
+    const allowed = isSiteAdministrator();
+    const rows = App.ui.adminAccounts;
+    const unverified = rows?.filter((row) => !row.email_verified && !row.archived_at && !row.locked_at).length || 0;
+    const locked = rows?.filter((row) => !!row.locked_at && !row.archived_at).length || 0;
+    const archived = rows?.filter((row) => !!row.archived_at).length || 0;
+    const tab = App.ui.adminTab || "overview";
+    const contents = tab === "activity"
+      ? App.ui.adminActivityError
+        ? `<p class="err">${esc(App.ui.adminActivityError)}</p><button class="btn" data-act="loadAdminActivity">Retry</button>`
+        : !App.ui.adminActivity ? "<p>Loading activity…</p>" : adminActivityView(App.ui.adminActivity)
+      : App.ui.adminAccountsError
+        ? `<p class="err">${esc(App.ui.adminAccountsError)}</p><button class="btn" data-act="loadAdminAccounts">Retry</button>`
+        : !rows ? "<p>Loading accounts…</p>" : tab === "overview"
+          ? `<div class="grid g4" style="margin-bottom:20px">
+ <div class="card"><div class="stat">${rows.length}<small>accounts</small></div></div>
+ <div class="card"><div class="stat">${unverified}<small>emails to verify</small></div></div>
+ <div class="card"><div class="stat">${locked}<small>locked accounts</small></div></div>
+ <div class="card"><div class="stat">${archived}<small>archived accounts</small></div></div>
+</div>
+<div class="grid g2">
+ <div class="card"><h2>Needs attention</h2>${unverified
+          ? `<p>${unverified} account${unverified === 1 ? "" : "s"} have unverified email addresses.</p><button class="btn sm" onclick="App.ui.adminTab='accounts';App.render()">Review accounts</button>`
+          : `<p class="sub">No unverified email addresses.</p>`}</div>
+ <div class="card"><h2>Account management</h2><p class="sub">Review account access, restore archived accounts, and prepare one-time password reset links.</p><button class="btn sm" onclick="App.ui.adminTab='accounts';App.render()">Open accounts</button></div>
+</div>`
+          : `<div class="toolbar"><input id="admin-account-search" placeholder="Search email or workspace…" oninput="App.filterRows('#admin-account-rows', this.value)"></div>
+<div class="card scroll sheet"><table><thead><tr><th>Email</th><th>Workspace</th><th>Access</th><th>Created</th><th>Actions</th></tr></thead><tbody id="admin-account-rows">${adminAccountRows(rows) || '<tr><td colspan="5">No accounts found.</td></tr>'}</tbody></table></div>`;
+    return { workspace: "entry", signin: true, title: "Administration", html: !allowed
+      ? `<div class="admin-console"><div class="login card"><h1>Administration</h1><p>Administrator access is required.</p></div></div>`
+      : `<section class="admin-console">
+<div class="row" style="flex-wrap:wrap"><div><h1>Administration</h1><p class="sub">Private app administration · ${esc(ADMIN_EMAIL)}</p></div><div class="quick-actions"><a class="btn ghost" href="#changepassword" data-go="changepassword">Change password</a><button class="btn ghost" data-act="signOutAccount">Sign out</button></div></div>
+<div class="tabs"><a class="${tab === "overview" ? "on" : ""}" onclick="App.ui.adminTab='overview';App.render()">Overview</a><a class="${tab === "accounts" ? "on" : ""}" onclick="App.ui.adminTab='accounts';App.render()">Accounts (${rows?.length ?? "…"})</a><a class="${tab === "activity" ? "on" : ""}" onclick="App.ui.adminTab='activity';App.actions.loadAdminActivity()">Activity</a></div>${contents}
+</section>`,
+      after: allowed && !rows && !App.ui.adminAccountsError ? App.actions.loadAdminAccounts
+        : allowed && tab === "activity" && !App.ui.adminActivity && !App.ui.adminActivityError && !App.ui.adminActivityLoading ? App.actions.loadAdminActivity : null };
+  };
+  V.resetpassword = (token = "") => ({
+    workspace: "entry", signin: true, title: "Set a new password",
+    html: `<div class="admin-reset">${/^[a-f0-9]{64}$/.test(token) ? `<form id="account-reset-form" class="login card" data-token="${esc(token)}" onsubmit="event.preventDefault();App.actions.finishAccountPasswordReset()">
+<h1>Set a new password</h1><p class="sub">This one-time link expires after one hour.</p>
+<label for="reset-new-password">New password</label><input id="reset-new-password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required>
+<label for="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required>
+<button class="btn block" type="submit">Set password</button></form>`
+      : `<div class="login card"><h1>Reset link unavailable</h1><p>This reset link is invalid or has expired. Ask the administrator for a new link.</p></div>`}</div>`,
+  });
+  App.actions.finishAccountPasswordReset = async () => {
+    const form = App.$("#account-reset-form");
+    if (!form?.reportValidity()) return;
+    const password = App.$("#reset-new-password").value;
+    const confirmPassword = App.$("#reset-confirm-password").value;
+    if (password !== confirmPassword) return App.toast("Passwords do not match.");
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await App.accountRequest("reset-password", {
+        token: form.dataset.token, password, confirmPassword,
+      });
+      App.go("signin/" + result.workspace);
+      App.toast(result.locked
+        ? "Password updated. The account must be unlocked before signing in."
+        : "Password updated. Sign in with your new password.");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
   };
   V.changepassword = () => ({
     workspace: "entry", signin: true, title: "Change password",
@@ -575,7 +734,10 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
       App.auth.session = null;
       App.db = B.buildSeed();
       delete App.ui.showClubId;
-      delete App.ui.accountApprovals;
+      delete App.ui.adminAccounts;
+      delete App.ui.adminActivity;
+      delete App.ui.adminActivityError;
+      clearTimeout(adminActivityRefreshTimer);
       App.go(account.is_admin ? "adminsignin" : "signin/" + account.workspace);
       App.toast("Password changed. Sign in again.");
     } catch (error) {
