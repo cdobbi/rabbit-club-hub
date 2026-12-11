@@ -351,10 +351,11 @@ ${passwordField("signin-password", "Password", "current-password")}
   V.checkemail = () => {
     const v = App.ui.verifyEmail || { email: "", workspace: "member" };
     return { workspace: v.workspace, signin: true, title: "Check your email", html: `<div class="login card">
-<h1>Check your email</h1><p class="sub">Confirm your address</p>
-<p>${v.failed ? "Your account is created, but we could not send the email just now." : "We sent a confirmation link to"} <b>${esc(v.email)}</b>.${v.failed ? " Use the button below to try again." : " Open it to finish setting up your account; it takes you straight into your hub. The link works for 24 hours."}</p>
+<h1>Verify your email</h1><p class="sub">One more step</p>
+<p>${v.failed ? "Your account is created, but the verification email could not be sent." : "We sent a verification link to"} <b>${esc(v.email)}</b>.</p>
+<p>${v.failed ? "Use the button below to send the link again." : "Open the email and select the verification link. It takes you straight into your hub and expires after 24 hours."}</p>
 <p id="resend-note" class="access-help" hidden></p>
-<button class="btn block" type="button" data-act="resendVerification">Send the link again</button>
+<button class="btn block" type="button" data-act="resendVerification">${v.failed ? "Try sending the email again" : "Resend verification email"}</button>
 <p style="font-size:13px"><a href="#signin/${esc(v.workspace)}" data-go="signin/${esc(v.workspace)}">Back to sign in</a></p></div>` };
   };
   App.actions.resendVerification = async () => {
@@ -374,7 +375,9 @@ ${workspace === "breed" && App.breedSignupField ? App.breedSignupField() : works
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required value="${esc(App.ui.signupDraft?.email || "")}">
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
-<button class="btn block" type="submit">Create account</button>
+<p class="access-help">After you create the account, we’ll send a verification link to this email address.</p>
+<p id="create-account-error" class="access-error" role="alert" hidden></p>
+<button class="btn block" type="submit">Create account and send verification email</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#signin/${workspace}" data-go="signin/${workspace}">Sign in</a></p></form>` };
   };
   V.adminsignin = () => ({
@@ -405,6 +408,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     if (!form.reportValidity()) return;
     if (form.dataset.workspace === "breed" && !App.ui.signupClub) return App.toast("Choose your breed club.");
     if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
+    const errorRow = App.$("#create-account-error");
+    if (errorRow) errorRow.hidden = true;
     return App.submitCreateAccount(form);
   };
   App.submitCreateAccount = async (form) => {
@@ -438,6 +443,13 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         App.toast("Account created. Approval is required.");
       }
     } catch (error) {
+      if (/Email verification is unavailable/i.test(error.message)) {
+        const errorRow = App.$("#create-account-error");
+        if (errorRow) {
+          errorRow.textContent = "Email delivery is not configured yet, so we could not create the account or send a verification link.";
+          errorRow.hidden = false;
+        }
+      }
       App.reportError(error);
       App.toast(error.message);
     } finally {
