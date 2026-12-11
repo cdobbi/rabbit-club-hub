@@ -28,7 +28,7 @@ PostgreSQL also stores shared club, member, membership, show, sanction request, 
 
 National club cards use their stored logo links, with verified club-site links for American Chinchilla and Champagne d'Argent when no logo is stored.
 
-In MemberClubHub, **Clubs** and **Join a club** use the same host/breed picker. Participating clubs offer an in-house application; other clubs link to their website or contact information when available. Hover, focus or tap a card to see its available details.
+In MemberClubHub, **Clubs** provides the host/breed picker. Participating clubs offer an in-house application; other clubs link to their website or contact information when available. Hover, focus or tap a card to see its available details.
 
 Records marked `is_test` (clubs, breed club cards and accounts) are a permanent set for testing. Real accounts and the public sign-up list never see them, test accounts see only test records, and the app never deletes them.
 

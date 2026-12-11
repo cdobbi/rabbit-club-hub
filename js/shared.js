@@ -632,7 +632,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
 
   /* ---------- Club pages (cards for browsing) and the faint cards drifting behind sign-in ---------- */
   const titleCase = (text) => text.toLowerCase().replace(/(^|[\s(/-])([a-z])/g, (match, before, letter) => before + letter.toUpperCase());
-  const hostNote = (h) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
+  const hostNote = (h, showHub = true) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), showHub && h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
   /* State and local breed clubs show their breed's national club logo. Only clear matches are used. */
   const BREED_LOGOS = [["MINI REX", "National Mini Rex Rabbit Club"], ["REX", "National Rex Rabbit Club"], ["FUZZY LOP", "American Fuzzy Lop Rabbit Club"], ["HOLLAND LOP", "Holland Lop Rabbit Specialty Club"], ["MINI LOP", "Lop Rabbit Club of America"], ["LOP", "Lop Rabbit Club of America"], ["CHECKERED GIANT", "American Checkered Giant Rabbit Club"], ["FLEMISH", "National Federation of Flemish Giant Rabbit Breeders, Inc."], ["NEW ZEALAND", "American Federation of New Zealand Rabbit Breeders"], ["NETHERLAND DWARF", "American Netherland Dwarf Rabbit Club"], ["DUTCH", "American Dutch Rabbit Club"], ["POLISH", "American Polish Rabbit Club"], ["LIONHEAD", "North American Lionhead Rabbit Club"], ["CALIFORNIAN", "National Californian Rabbit Specialty Club"], ["TAN", "American Tan Rabbit Specialty Club"], ["SATIN", "American Satin Rabbit Breeders Association"], ["ANGORA", "National Angora Rabbit Breeders Club"], ["SILVER MARTEN", "Silver Marten Rabbit Club"], ["SILVER FOX", "National Silver Fox Rabbit Club"], ["HARLEQUIN", "American Harlequin Rabbit Club"], ["HIMALAYAN", "American Himalayan Rabbit Association"], ["ENGLISH SPOT", "American English Spot Rabbit Club"], ["BEVEREN", "American Beveren Rabbit Club"], ["DWARF HOTOT", "American Dwarf Hotot Rabbit Club"], ["HOTOT", "Hotot Rabbit Breeders International"], ["JERSEY WOOLY", "National Jersey Wooly Rabbit Club"], ["PALOMINO", "Palomino Rabbit CoBreeders Association"], ["RHINELANDER", "Rhinelander Rabbit Club of America"], ["THRIANTA", "American Thrianta Rabbit Breeders Assoc."], ["GIANT CHINCHILLA", "Giant Chinchilla Rabbit Association"], ["STANDARD CHINCHILLA", "American Standard Chinchilla Rabbit Breeders Assoc."], ["CZECH FROSTY", "Czech Frosty Rabbit Club"], ["BLUE HOLICER", "Blue Holicer Rabbit Club"], ["CREME D ARGENT", "Creme d'Argent Rabbit Federation"], ["BRITANNIA", "American Britannia Petite Rabbit Society"], ["PAPILLON", "Dwarf Papillon Rabbit Club of America"]];
   const specialtyLogo = (name, nationals = db().nationalClubs || []) => {
@@ -662,7 +662,7 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   }).join("");
   const plainCard = (name, logo, note, action = "", info = "") => `<div class="club-card static${info ? " has-info" : ""}"${info ? ' tabindex="0"' : ""} data-name="${esc((name + " " + (note || "")).toLowerCase())}">${logoSpan(name, logo)}<span class="club-name${name.length > 48 ? " xlong" : name.length > 32 ? " long" : ""}">${esc(name)}</span>${note ? `<small>${esc(note)}</small>` : ""}${action}${info ? `<div class="club-info" role="group" aria-label="About ${esc(name)}"><b>${esc(name)}</b>${info}</div>` : ""}</div>`;
   const nationalInfo = (n) => infoLines([["Secretary", n.secretary], ["Email", n.email, "mail"], ["Phone", n.phone, "tel"], ["Address", n.address], ["Website", n.website, "web"]]);
-  const localInfo = (c) => infoLines([["Location", [titleCase(c.city || ""), c.state].filter(Boolean).join(", ")], ["Club Hub", c.onHub ? "On Club Hub" : ""], ["Secretary", typeof c.secretary === "string" ? c.secretary : c.secretary?.name], ["Email", c.email || c.secretary?.email, "mail"], ["Phone", c.phone, "tel"], ["Address", c.address || c.mail || c.secretary?.mail], ["Website", c.website, "web"]]);
+  const localInfo = (c, showHub = true) => infoLines([["Location", [titleCase(c.city || ""), c.state].filter(Boolean).join(", ")], ["Club Hub", showHub && c.onHub ? "On Club Hub" : ""], ["Secretary", typeof c.secretary === "string" ? c.secretary : c.secretary?.name], ["Email", c.email || c.secretary?.email, "mail"], ["Phone", c.phone, "tel"], ["Address", c.address || c.mail || c.secretary?.mail], ["Website", c.website, "web"]]);
   if (!App.clubInfoBound) {
     App.clubInfoBound = true;
     document.addEventListener("click", (event) => {
@@ -685,13 +685,13 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
     if (shift) panel.style.transform = `translateX(calc(-50% + ${shift}px))`;
   };
   const breedCards = (joinable) => [
-    ...(db().nationalClubs || []).map((n) => { const action = joinable ? hubAction("breed", n.name) : ""; const onHub = n.claimedClubId || n.taken || !!action; return { name: n.name, html: plainCard(n.name, n.logo, onHub ? "On Club Hub" : "", joinable ? action || outsideAction(n) : "", nationalInfo(n)) }; }),
-    ...(db().specialtyClubs || []).map((s) => { const club = joinable && (db().breedClubs || []).find((c) => sameName(c.name, s.name)); const details = { ...s, ...club, onHub: !!club }; return { name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(details), club ? hubAction("breed", s.name) : joinable ? outsideAction(s) : "", localInfo(details)) }; }),
-    ...(joinable ? db().breedClubs || [] : []).filter((c) => ![...(db().nationalClubs || []), ...(db().specialtyClubs || [])].some((listed) => sameName(listed.name, c.name))).map((c) => ({ name: c.name, html: plainCard(c.name, "", "On Club Hub", hubAction("breed", c.name), localInfo({ ...c, onHub: true })) })),
+    ...(db().nationalClubs || []).map((n) => { const action = joinable ? hubAction("breed", n.name) : ""; const onHub = n.claimedClubId || n.taken || !!action; return { name: n.name, html: plainCard(n.name, n.logo, !joinable && onHub ? "On Club Hub" : "", joinable ? action || outsideAction(n) : "", nationalInfo(n)) }; }),
+    ...(db().specialtyClubs || []).map((s) => { const club = joinable && (db().breedClubs || []).find((c) => sameName(c.name, s.name)); const details = { ...s, ...club, onHub: !!club }; return { name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(details, !joinable), club ? hubAction("breed", s.name) : joinable ? outsideAction(s) : "", localInfo(details, !joinable)) }; }),
+    ...(joinable ? db().breedClubs || [] : []).filter((c) => ![...(db().nationalClubs || []), ...(db().specialtyClubs || [])].some((listed) => sameName(listed.name, c.name))).map((c) => ({ name: c.name, html: plainCard(c.name, "", "", hubAction("breed", c.name), localInfo({ ...c, onHub: true }, false)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
   const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => {
     const club = h.onHub && (db().showClubs || []).find((c) => sameName(c.name, h.name));
-    return plainCard(h.name, "", hostNote(h), joinable ? (club && hubAction("host", h.name)) || outsideAction(h) : "", localInfo({ ...h, ...club }));
+    return plainCard(h.name, "", hostNote(h, !joinable), joinable ? (club && hubAction("host", h.name)) || outsideAction(h) : "", localInfo({ ...h, ...club }, !joinable));
   }).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
   const JOIN_FIELDS = ["recipient", "name", "memberEmail", "memberPhone", "number", "existing"];
@@ -780,7 +780,7 @@ ${sheet(["Ear #", "Name", "Breed", "Variety", "Sex", "Born", ""], rabbits.map((r
     if (!window.confirm(`Remove ${rabbit ? "ear # " + rabbit.ear : "this rabbit"} from your list? Past entries are not changed.`)) return;
     if (await App.workflow("deleteRabbit", { id: el.dataset.id })) { App.toast("Rabbit removed"); App.render(); }
   };
-  App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="joinclub">+ Join a club</a>' : "";
+  App.joinClubButton = () => App.db.hostClubs ? '<a class="btn" data-go="clubs">+ Join a club</a>' : "";
   V.hostbreedclubs = () => ({ workspace: "show", admin: false, area: "hostbreedclubs", title: "Breed clubs",
     html: `<h1>Breed clubs</h1>${cardGrid(breedCards(), "No breed clubs are available.")}` });
   /* Breed clubs sanction the shows area (host) clubs put on: picking a host club card starts a sanction for it. */

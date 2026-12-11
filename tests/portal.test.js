@@ -949,6 +949,7 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.match(html, /Breed Secretary/);
   assert.match(html, /secretary@example.com/);
   assert.doesNotMatch(html, /CLAY COUNTY FAIR/);
+  assert.doesNotMatch(html, /On Club Hub/);
 
   App.ui.joinType = "host";
   html = App.views.clubs().html;
@@ -957,6 +958,7 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.match(html, /Host Secretary/);
   assert.match(html, /host@example.com/);
   assert.doesNotMatch(html, /American Lop Club/);
+  assert.doesNotMatch(html, /On Club Hub/);
   assert.doesNotMatch(App.views.hostclubs().html, /OHIO CHECKERED/);
   assert.match(App.views.hostbreedclubs().html, /OHIO CHECKERED GIANT RABBIT CLUB/);
 });

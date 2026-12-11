@@ -56,7 +56,7 @@
       const pending = db().allApplications.some((a) => a.clubKey === "breed" && a.clubId === c.id && a.status === "Pending review");
       if (!m && !pending) return "";
       const status = m?.active ? m.expires && m.expires < App.today() ? "Expired" : "Current" : pending ? "Pending review" : "Not joined";
-      const action = pending ? "Application pending" : m?.active ? '<a data-go="joinclub">Renew</a>' : '<a data-go="joinclub">Join</a>';
+      const action = pending ? "Application pending" : m?.active ? '<a data-go="clubs">Renew</a>' : '<a data-go="clubs">Join</a>';
       return `<tr><td>${esc(c.name)}</td><td>Breed club</td><td>${status}</td><td data-sort-value="${esc(m?.active ? m.expires || "" : "")}">${m?.active ? m.expires ? App.fmt(m.expires) : "Lifetime" : "-"}</td><td>${action}</td></tr>`;
     }).join("");
     const breedRows = db().memberships ? liveBreedRows() : sampleBreedRows;
