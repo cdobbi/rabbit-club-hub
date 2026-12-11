@@ -161,7 +161,7 @@ function createAccounts(databaseUrl) {
       for (const session of existingSessions) {
         await client.query(
           `INSERT INTO rch_activity_sessions (id, token_hash, account_id, signed_in_at, last_activity_at, is_active)
-           VALUES ($1, $2, $3, $4 - interval '12 hours', NULL, false)
+           VALUES ($1, $2, $3, $4::timestamptz - interval '12 hours', NULL, false)
            ON CONFLICT (token_hash) DO NOTHING`,
           [crypto.randomUUID(), session.token_hash, session.account_id, session.expires_at],
         );
