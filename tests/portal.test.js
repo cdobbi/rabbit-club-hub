@@ -747,8 +747,8 @@ test("memberships include linked host clubs without including other households",
   const App = browser(), club = App.db.showClubs[0];
   const unlinked = App.db.showClubs.find((c) => c.name === "Sagebrush Valley Rabbit Club");
   const html = App.views.me().html;
-  assert.match(html, /class="membership-summary">RRCA/);
-  assert.ok(!html.includes(`class="membership-summary">${App.esc(club.name)}`));
+  assert.doesNotMatch(html, /class="membership-summary"/);
+  assert.match(html, /View memberships/);
   const memberships = App.views.memberships().html;
   assert.match(memberships, /Rhinelander Rabbit Club of America/);
   assert.match(memberships, /Great Lakes Rabbit &amp; Cavy Club<\/td><td>Host club<\/td><td>Current/);
