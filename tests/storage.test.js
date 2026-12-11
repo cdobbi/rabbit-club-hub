@@ -110,6 +110,30 @@ test("member pages refresh on navigation and tab return without replacing edits"
   assert.deepEqual(messages, ["Could not refresh club updates: Offline"]);
 });
 
+test("older record requests cannot overwrite newer records or a signed-out session", async () => {
+  const pending = [];
+  const account = { workspace: "member" };
+  const App = { actions: {}, auth: { session: account }, ui: {}, db: {} };
+  const context = {
+    App, URLSearchParams, location: { search: "" },
+    BCH: { buildSeed: () => ({}), ensureWorkspaces: (data) => data },
+  };
+  vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
+  App.accountRequest = () => new Promise((resolve) => pending.push(resolve));
+  const first = App.loadRecords(), second = App.loadRecords();
+  pending[1]({ breedClubs: [], club: { id: "new" } });
+  assert.equal(await second, true);
+  pending[0]({ breedClubs: [], club: { id: "old" } });
+  assert.equal(await first, false);
+  assert.equal(App.db.club.id, "new");
+
+  const third = App.loadRecords();
+  App.auth.session = null;
+  pending[2]({ breedClubs: [], club: { id: "signed-out" } });
+  assert.equal(await third, false);
+  assert.equal(App.db.club.id, "new");
+});
+
 test("activity updates do not retry on every pointer movement after a connection failure", async () => {
   const documentEvents = {}, windowEvents = {}, errors = [], requests = [];
   let interval, offline = true;

@@ -34,6 +34,8 @@ In MemberClubHub, **Clubs** opens with breed clubs selected, except when choosin
 
 Only Rhinelander Rabbit Club of America applications require acknowledgement of the RRCA rules and Code of Conduct.
 
+Member account pages refresh club records when opened or when returning to the tab. Pages with in-progress edits wait until the next navigation to refresh.
+
 Records marked `is_test` (clubs, breed club cards and accounts) are a permanent set for testing. Real accounts and the public sign-up list never see them, test accounts see only test records, and the app never deletes them.
 
 ## Hosting on Render
