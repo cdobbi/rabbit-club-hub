@@ -921,6 +921,7 @@ test("member club picker filters club types and offers the appropriate membershi
   App.db.hostClubs = [
     { id: "h", name: "CLAY COUNTY FAIR", city: "SPENCER", state: "IA", onHub: false },
     { id: "listed-host", name: "Hub Host", city: "OMAHA", state: "NE", onHub: true },
+    { id: "texas-host", name: "ALAMO AREA RABBIT CLUB", state: "TX", onHub: false },
   ];
   App.db.showClubs = [{ id: "host", name: "Hub Host", secretary: "Host Secretary", email: "host@example.com", members: [] }];
   App.db.nationalClubs = [
@@ -931,6 +932,7 @@ test("member club picker filters club types and offers the appropriate membershi
   App.db.specialtyClubs = [
     { id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH" },
     { id: "texas", name: "TEXAS CALIFORNIAN RABBIT SPECIALTY CLUB", city: "SMITHVILLE", state: "TX" },
+    { id: "wisconsin", name: "WISCONSIN SATIN BREEDERS ASSOCIATION", state: "WI" },
   ];
   App.db.breedClubs = [
     { id: "breed", name: "American Lop Club" },
@@ -954,6 +956,8 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.match(html, /Breed Secretary/);
   assert.match(html, /secretary@example.com/);
   assert.match(html, /href="https:\/\/texascals\.org\/membership\/"[^>]*>Join on website/);
+  assert.match(html, /mailto:wcwright108@gmail\.com/);
+  assert.match(html, /href="mailto:pjholmes930@gmail\.com">Email club/);
   assert.doesNotMatch(html, /CLAY COUNTY FAIR/);
   assert.doesNotMatch(html, /On Club Hub/);
 
@@ -963,6 +967,7 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.match(html, /data-kind="host" data-id="host"/);
   assert.match(html, /Host Secretary/);
   assert.match(html, /host@example.com/);
+  assert.match(html, /href="mailto:aarc\.secretary@yahoo\.com">Email club/);
   assert.doesNotMatch(html, /American Lop Club/);
   assert.doesNotMatch(html, /On Club Hub/);
   assert.doesNotMatch(App.views.hostclubs().html, /OHIO CHECKERED/);

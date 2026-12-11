@@ -30,7 +30,7 @@ National club cards use their stored logo links, with verified club-site links f
 
 Failed activity updates show an error and retry on the regular activity timer or when the browser reconnects.
 
-In MemberClubHub, **Clubs** opens with breed clubs selected, except when choosing a host club for a renewal. Participating clubs offer an in-house application; other clubs link to their website or contact information when available. The Texas Californian Rabbit Specialty Club card links to its official membership page. Hover, focus or tap a card to see its available details.
+In MemberClubHub, **Clubs** opens with breed clubs selected, except when choosing a host club for a renewal. Participating clubs offer an in-house application; other clubs link to their website or contact information when available. The Texas Californian Rabbit Specialty Club card links to its official membership page. Some contact emails come from the [Texas Rabbit Breeders Association](https://www.trba.net/clubs), [Ohio State Netherland Dwarf Rabbit Club](https://osndrc.weebly.com/), and [American Satin Rabbit Breeders Association](https://asrba.org/affiliated-clubs/); published contacts can change. Hover, focus or tap a card to see its available details.
 
 Records marked `is_test` (clubs, breed club cards and accounts) are a permanent set for testing. Real accounts and the public sign-up list never see them, test accounts see only test records, and the app never deletes them.
 

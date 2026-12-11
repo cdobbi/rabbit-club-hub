@@ -635,9 +635,28 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   const hostNote = (h, showHub = true) => [[titleCase(h.city || ""), h.state].filter(Boolean).join(", "), showHub && h.onHub ? "On Club Hub" : ""].filter(Boolean).join(" · ");
   /* State and local breed clubs show their breed's national club logo. Only clear matches are used. */
   const BREED_LOGOS = [["MINI REX", "National Mini Rex Rabbit Club"], ["REX", "National Rex Rabbit Club"], ["FUZZY LOP", "American Fuzzy Lop Rabbit Club"], ["HOLLAND LOP", "Holland Lop Rabbit Specialty Club"], ["MINI LOP", "Lop Rabbit Club of America"], ["LOP", "Lop Rabbit Club of America"], ["CHECKERED GIANT", "American Checkered Giant Rabbit Club"], ["FLEMISH", "National Federation of Flemish Giant Rabbit Breeders, Inc."], ["NEW ZEALAND", "American Federation of New Zealand Rabbit Breeders"], ["NETHERLAND DWARF", "American Netherland Dwarf Rabbit Club"], ["DUTCH", "American Dutch Rabbit Club"], ["POLISH", "American Polish Rabbit Club"], ["LIONHEAD", "North American Lionhead Rabbit Club"], ["CALIFORNIAN", "National Californian Rabbit Specialty Club"], ["TAN", "American Tan Rabbit Specialty Club"], ["SATIN", "American Satin Rabbit Breeders Association"], ["ANGORA", "National Angora Rabbit Breeders Club"], ["SILVER MARTEN", "Silver Marten Rabbit Club"], ["SILVER FOX", "National Silver Fox Rabbit Club"], ["HARLEQUIN", "American Harlequin Rabbit Club"], ["HIMALAYAN", "American Himalayan Rabbit Association"], ["ENGLISH SPOT", "American English Spot Rabbit Club"], ["BEVEREN", "American Beveren Rabbit Club"], ["DWARF HOTOT", "American Dwarf Hotot Rabbit Club"], ["HOTOT", "Hotot Rabbit Breeders International"], ["JERSEY WOOLY", "National Jersey Wooly Rabbit Club"], ["PALOMINO", "Palomino Rabbit CoBreeders Association"], ["RHINELANDER", "Rhinelander Rabbit Club of America"], ["THRIANTA", "American Thrianta Rabbit Breeders Assoc."], ["GIANT CHINCHILLA", "Giant Chinchilla Rabbit Association"], ["STANDARD CHINCHILLA", "American Standard Chinchilla Rabbit Breeders Assoc."], ["CZECH FROSTY", "Czech Frosty Rabbit Club"], ["BLUE HOLICER", "Blue Holicer Rabbit Club"], ["CREME D ARGENT", "Creme d'Argent Rabbit Federation"], ["BRITANNIA", "American Britannia Petite Rabbit Society"], ["PAPILLON", "Dwarf Papillon Rabbit Club of America"]];
-  const SPECIALTY_WEBSITES = new Map([
-    ["TEXAS CALIFORNIAN RABBIT SPECIALTY CLUB|TX", "https://texascals.org/membership/"],
+  const CLUB_CONTACTS = new Map([
+    ["ALAMO AREA RABBIT CLUB|TX", { email: "aarc.secretary@yahoo.com" }],
+    ["LLANO ESTACADO RBA|TX", { email: "tplamb86@yahoo.com" }],
+    ["MID-TEX RBA|TX", { email: "midtexsecretary@gmail.com" }],
+    ["SOUTHWEST RBA|TX", { email: "dwarfh@verizon.net" }],
+    ["SOUTHWEST REGIONAL RABBIT BREEDERS ASSOCIATION/TEXAS|TX", { email: "swrrbatxtreasurer@gmail.com" }],
+    ["TEXAS PANHANDLE RABBIT BREEDERS ASSOCIATION|TX", { email: "fireandicerabbitry@gmail.com" }],
+    ["TEXAS RBA|TX", { email: "texasrabbitbreeders@gmail.com" }],
+    ["LONE STAR NETHERLAND DWARF SPECIALTY CLUB|TX", { email: "rnrsmith727@gmail.com" }],
+    ["LONE STAR POLISH RABBIT FANCIERS|TX", { email: "lonestarpolishrabbit@gmail.com" }],
+    ["OHIO STATE NETHERLAND DWARF RABBIT CLUB|OH", { email: "osndrc@gmail.com" }],
+    ["TEXAS CALIFORNIAN RABBIT SPECIALTY CLUB|TX", { email: "wcwright108@gmail.com", website: "https://texascals.org/membership/" }],
+    ["TEXAS FLEMISH GIANT RBA|TX", { email: "txflemishgiantrba@gmail.com" }],
+    ["TEXAS LOP RABBIT SPECIALTY CLUB|TX", { email: "nail.roni@yahoo.com" }],
+    ["TEXAS MINI REX RABBIT CLUB|TX", { email: "fbbarn@gmail.com" }],
+    ["TEXAS NEW ZEALAND RABBIT BREEDERS CLUB|TX", { email: "morgankarenloyd@gmail.com" }],
+    ["TEXAS REX RABBIT CLUB|TX", { email: "philnjill@msn.com" }],
+    ["TEXAS SATINS|TX", { email: "mibotello@yahoo.com" }],
+    ["TEXAS TAN RABBIT SPECIALTY CLUB|TX", { email: "ttrscsec@gmail.com" }],
+    ["WISCONSIN SATIN BREEDERS ASSOCIATION|WI", { email: "pjholmes930@gmail.com" }],
   ]);
+  const clubContacts = (club) => CLUB_CONTACTS.get(`${club.name.toUpperCase()}|${(club.state || "").toUpperCase()}`) || {};
   const specialtyLogo = (name, nationals = db().nationalClubs || []) => {
     const text = String(name).toUpperCase().replace(/[^A-Z ]/g, " ");
     const hit = BREED_LOGOS.find(([key]) => new RegExp("\\b" + key + (key === "TAN" || key === "LOP" ? "\\b" : "")).test(text));
@@ -689,12 +708,13 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
   };
   const breedCards = (joinable) => [
     ...(db().nationalClubs || []).map((n) => { const action = joinable ? hubAction("breed", n.name) : ""; const onHub = n.claimedClubId || n.taken || !!action; return { name: n.name, html: plainCard(n.name, n.logo, !joinable && onHub ? "On Club Hub" : "", joinable ? action || outsideAction(n) : "", nationalInfo(n)) }; }),
-    ...(db().specialtyClubs || []).map((s) => { const club = joinable && (db().breedClubs || []).find((c) => sameName(c.name, s.name)); const website = s.website || club?.website || SPECIALTY_WEBSITES.get(`${s.name.toUpperCase()}|${(s.state || "").toUpperCase()}`); const details = { ...s, ...club, website, onHub: !!club }; return { name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(details, !joinable), club ? hubAction("breed", s.name) : joinable ? outsideAction(details) : "", localInfo(details, !joinable)) }; }),
+    ...(db().specialtyClubs || []).map((s) => { const club = joinable && (db().breedClubs || []).find((c) => sameName(c.name, s.name)), contacts = clubContacts(s); const details = { ...s, ...club, website: s.website || club?.website || contacts.website, email: s.email || club?.email || club?.secretary?.email || contacts.email, onHub: !!club }; return { name: s.name, html: plainCard(s.name, specialtyLogo(s.name), hostNote(details, !joinable), club ? hubAction("breed", s.name) : joinable ? outsideAction(details) : "", localInfo(details, !joinable)) }; }),
     ...(joinable ? db().breedClubs || [] : []).filter((c) => ![...(db().nationalClubs || []), ...(db().specialtyClubs || [])].some((listed) => sameName(listed.name, c.name))).map((c) => ({ name: c.name, html: plainCard(c.name, "", "", hubAction("breed", c.name), localInfo({ ...c, onHub: true }, false)) })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((card) => card.html).join("");
   const hostClubCards = (joinable) => (db().hostClubs || []).map((h) => {
     const club = h.onHub && (db().showClubs || []).find((c) => sameName(c.name, h.name));
-    return plainCard(h.name, "", hostNote(h, !joinable), joinable ? (club && hubAction("host", h.name)) || outsideAction(h) : "", localInfo({ ...h, ...club }, !joinable));
+    const details = { ...h, ...club, email: h.email || club?.email || club?.secretary?.email || clubContacts(h).email };
+    return plainCard(h.name, "", hostNote(h, !joinable), joinable ? (club && hubAction("host", h.name)) || outsideAction(details) : "", localInfo(details, !joinable));
   }).join("");
   const cardGrid = (cards, empty) => cards ? `<div class="club-cards">${cards}</div>` : `<p class="sub">${empty}</p>`;
   const JOIN_FIELDS = ["recipient", "name", "memberEmail", "memberPhone", "number", "existing"];
