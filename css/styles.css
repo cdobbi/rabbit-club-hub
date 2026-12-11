@@ -717,21 +717,22 @@ body.club-backdrop-home #club-backdrop .drift:nth-child(6n+3) .club-logo b{backg
 body.club-backdrop-home #club-backdrop .drift:nth-child(6n) .club-logo b{background:rgba(232,205,140,.42);color:#fff4d6}
 .club-card.club-add .club-logo b{background:transparent;border:2px dashed #7d2a66;color:#7d2a66;font-size:22px}
 
-body[data-workspace=member]{font-size:19px}
-body[data-workspace=member] .workspace-brand{font-size:19px}
-body[data-workspace=member] header nav a,body[data-workspace=member] header .who{font-size:16px}
-body[data-workspace=member] .workspace-links,body[data-workspace=member] #recent-pages,body[data-workspace=member] .product-credit{font-size:14px}
-body[data-workspace=member] main{max-width:1475px}
-body[data-workspace=member] main h1{font-size:35px}
-body[data-workspace=member] main h2{font-size:20px}
-body[data-workspace=member] main .btn{font-size:15px;padding:8px 18px}
-body[data-workspace=member] main .btn.sm{font-size:14px;padding:6px 13px}
-body[data-workspace=member] main input:not([type=radio]):not([type=checkbox]),body[data-workspace=member] main select,body[data-workspace=member] main textarea,
-body[data-workspace=member] dialog input:not([type=radio]):not([type=checkbox]),body[data-workspace=member] dialog select,body[data-workspace=member] dialog textarea{font-size:15px}
-body[data-workspace=member] main label,body[data-workspace=member] dialog label{font-size:13px}
-body[data-workspace=member] main label:has(input[type=radio]),body[data-workspace=member] main label:has(input[type=checkbox]){font-size:15px}
-body[data-workspace=member] main .toolbar input,body[data-workspace=member] main .stepper input,body[data-workspace=member] main .stepper select{height:36px}
-body[data-workspace=member] main .sheet th,body[data-workspace=member] main .sheet td{font-size:15px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]){font-size:clamp(16px,1.1875vw,19px)}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) .workspace-brand{font-size:clamp(15px,1.1875vw,19px)}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) header nav a,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) header .who,body[data-workspace=show] #host-navigation nav a{font-size:clamp(14px,1vw,16px)}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) .workspace-links,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) #recent-pages,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) .product-credit{font-size:14px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main{max-width:1475px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main h1{font-size:clamp(27px,2.1875vw,35px)}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main h2{font-size:clamp(16px,1.25vw,20px)}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .btn{font-size:15px;padding:8px 18px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .btn.sm{font-size:14px;padding:6px 13px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main input:not([type=radio]):not([type=checkbox]),body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main select,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main textarea,
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) dialog input:not([type=radio]):not([type=checkbox]),body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) dialog select,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) dialog textarea{font-size:15px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main label,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) dialog label{font-size:13px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main label:has(input[type=radio]),body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main label:has(input[type=checkbox]){font-size:15px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .toolbar input,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .toolbar select,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .stepper input,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .stepper select{height:36px}
+body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .sheet th,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .sheet td,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .scroll th,body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .scroll td{font-size:15px}
+body[data-workspace=breed] main .sort-heading{font-size:inherit}
 body[data-workspace=member] .join-back,body[data-workspace=member] .join-note{font-size:15px}
 body[data-workspace=member] #join-who .join-type legend{font-size:13px}
 body[data-workspace=member] #join-who .join-type label{padding:4px 12px;font-size:15px}
