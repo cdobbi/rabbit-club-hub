@@ -19,6 +19,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   const context = {
     BCH: Object.assign({}, B, samples),
     URLSearchParams,
+    MutationObserver: class { observe() {} },
     location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
     localStorage: { getItem: (key) => isolated && key === "bch-empty-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
     sessionStorage: { getItem: (key) => sessionSaved.get(key), setItem: (key, value) => sessionSaved.set(key, value) },

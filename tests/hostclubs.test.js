@@ -2,10 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { hostClubSection, nationalClubs } = require("../workflow.js");
 
-test("rabbit clubs and rabbit specialty clubs go to the breed section; other clubs stay host clubs", () => {
+test("rabbit state specialty clubs go to the breed section; local clubs stay host clubs", () => {
   for (const [name, type, section] of [
     ["OHIO CHECKERED GIANT RABBIT CLUB", "State Specialty", "breed"],
-    ["ACADIANA RABBIT CLUB", "Local", "breed"],
+    ["ACADIANA RABBIT CLUB", "Local", "host"],
     ["INDIANA MINI LOP CLUB", "State Specialty", "breed"],
     ["GRAND CANYON STATE CAVY CLUB", "State Specialty", "host"],
     ["CLAY COUNTY FAIR", "Fair", "host"],

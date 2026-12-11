@@ -232,6 +232,13 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
     const payInfo = App.payInstructions(r.pay, "Include the show name in the note.");
     const summaryShow = r.club ? `${esc(r.club)} · ${App.fmt(r.date)}` : "";
     App.stepChecks["rq-show"] = () => (App.ui.rq?.club && App.ui.rq.shows.some((s) => s.name.trim() && s.arba.trim()) ? "" : "Choose a show and list at least one sanction with its ARBA #.");
+    App.stepChecks["rq-recipient"] = () => {
+      if (!r.recipientChoice) return "Choose Me or Another individual.";
+      if (!r.beneficiary.trim()) return "Enter who the sanction payment is for.";
+      try { r.beneficiary.split(/[,;&]/).forEach((name) => B.personName(name)); }
+      catch (error) { return error.message; }
+      return "";
+    };
     return pub("host", `
 <div class="rq">
 <h1>Request a Rhinelander sanction</h1>
@@ -243,9 +250,10 @@ ${App.stepOpen(0, "Which show?", summaryShow, "rq-show")}
   <input id="show" placeholder="Search host club, city or date (e.g. Sagebrush)" value="${esc(r.q)}" oninput="App.showFill(this.value)">
   <div id="showfill" style="margin-top:10px"></div>
 ${App.stepClose()}
-${App.stepOpen(1, "About you", esc(r.name))}
+${App.stepOpen(1, "About you", esc(r.name), "rq-recipient")}
   <div class="grid g11"><input placeholder="Your name" required aria-label="Your name" value="${esc(r.name)}" oninput="App.ui.rq.name=this.value"><input type="email" required placeholder="Your email" aria-label="Your email" value="${esc(r.email)}" oninput="App.ui.rq.email=this.value"></div>
-  <label>Who is this sanction payment for?<input required maxlength="200" placeholder="Exhibitor or exhibitors' names" value="${esc(r.beneficiary || "")}" oninput="App.ui.rq.beneficiary=this.value"></label>
+  <fieldset id="rq-recipient" class="join-type"><legend>Who is this for?</legend><label><input type="radio" name="rq-recipient" value="self" ${r.recipientChoice === "self" ? "checked" : ""} onchange="App.actions.chooseSanctionRecipient(this.value)"> Me</label><label><input type="radio" name="rq-recipient" value="other" ${r.recipientChoice === "other" ? "checked" : ""} onchange="App.actions.chooseSanctionRecipient(this.value)"> Another individual</label></fieldset>
+  ${r.recipientChoice === "other" ? `<label>Who is this sanction payment for?<input required maxlength="200" placeholder="Exhibitor or exhibitors' names" value="${esc(r.beneficiary || "")}" oninput="App.ui.rq.recipientName=App.ui.rq.beneficiary=this.value"></label>` : ""}
   <p class="demo-instruction">Enter the exhibitor or exhibitors, even when someone else requests or pays for the sanction.</p>
 ${App.stepClose()}
 ${App.stepOpen(2, "How will you pay?", esc(r.pay === "Card (demo)" ? "Credit card" : r.pay))}
@@ -255,7 +263,12 @@ ${App.stepOpen(2, "How will you pay?", esc(r.pay === "Card (demo)" ? "Credit car
   <div class="rq-total"><b id="tot"></b><a class="btn" data-act="sendRequest">Send request</a></div>
 ${App.stepClose(true)}
 </div>
-</div>`, "Request a sanction", () => { App.drawShowFill(); App.promptRecipient("host"); });
+</div>`, "Request a sanction", () => { App.drawShowFill(); });
+  };
+  App.actions.chooseSanctionRecipient = (choice) => {
+    App.ui.rq.recipientChoice = choice;
+    App.ui.rq.beneficiary = choice === "self" ? App.household(App.memberId()).people[0].name : (App.ui.rq.recipientName || "");
+    App.render();
   };
   const matches = (s, q) => (s.club + " " + s.city + " " + s.state + " " + App.fmt(s.date) + " " + s.date + " " + s.shows.map((show) => show.name).join(" ")).toLowerCase().includes(q);
   App.showFill = (v) => {

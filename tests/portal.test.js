@@ -621,6 +621,28 @@ test("published events appear before entries open and prefill breed sanction req
   assert.match(App.ui.ms.errors.join(" "), /already requested/);
 });
 
+test("sanction recipient choices stay on the page and require a valid beneficiary", () => {
+  const App = browser();
+  App.render = () => {};
+  let html = App.views.host().html;
+  assert.match(html, /name="rq-recipient" value="self"/);
+  assert.match(html, /name="rq-recipient" value="other"/);
+  assert.match(App.stepChecks["rq-recipient"](), /Choose Me or Another individual/);
+  App.actions.chooseSanctionRecipient("self");
+  assert.equal(App.ui.rq.beneficiary, App.household(App.memberId()).people[0].name);
+  assert.equal(App.stepChecks["rq-recipient"](), "");
+  App.actions.chooseSanctionRecipient("other");
+  html = App.views.host().html;
+  assert.match(html, /Who is this sanction payment for/);
+  assert.match(App.stepChecks["rq-recipient"](), /Enter who/);
+  App.ui.rq.beneficiary = "Jamie Example";
+  App.ui.rq.recipientName = "Jamie Example";
+  assert.equal(App.stepChecks["rq-recipient"](), "");
+  App.actions.chooseSanctionRecipient("self");
+  App.actions.chooseSanctionRecipient("other");
+  assert.equal(App.ui.rq.beneficiary, "Jamie Example");
+});
+
 test("member sanction search distinguishes events and rejects changed published details", () => {
   const App = browser(), club = App.db.showClubs[0];
   const event = { id: "CAT-SEARCH-1", club: club.name, showClubId: club.id, date: "2027-06-01", city: "Dayton", state: "OH",
