@@ -33,6 +33,28 @@ const put = (f, data, revision = f.initial.revision) => fetch(f.url + "/api/data
   body: JSON.stringify({ revision, data }),
 });
 
+test("workflow shows validation errors without reporting a server failure", async () => {
+  const errors = [], messages = [];
+  let status = 400;
+  const App = {
+    actions: {},
+    reportError: (error) => errors.push(error.message),
+    toast: (message) => messages.push(message),
+  };
+  const context = {
+    App, URLSearchParams, location: { search: "" },
+    fetch: async () => ({ ok: false, status, json: async () => ({ error: status === 400 ? "Enter a valid phone number." : "Service unavailable." }) }),
+  };
+  vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
+
+  assert.equal(await App.workflow("saveMemberAccount", {}), null);
+  assert.deepEqual(messages, ["Enter a valid phone number."]);
+  assert.deepEqual(errors, []);
+  status = 500;
+  assert.equal(await App.workflow("saveMemberAccount", {}), null);
+  assert.deepEqual(errors, ["Service unavailable."]);
+});
+
 test("activity updates do not retry on every pointer movement after a connection failure", async () => {
   const documentEvents = {}, windowEvents = {}, errors = [], requests = [];
   let interval, offline = true;

@@ -75,7 +75,7 @@
       cache: "no-store",
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Account request failed.");
+    if (!response.ok) throw Object.assign(new Error(result.error || "Account request failed."), { status: response.status });
     return result;
   };
   const sendActivity = (isActive) => {
@@ -153,13 +153,15 @@
     await App.loadRecords();
   };
   App.workflow = async (name, body) => {
+    let actionCompleted = false;
     try {
       const result = await App.accountRequest("action/" + name, body);
+      actionCompleted = true;
       await App.loadRecords();
       return result;
     } catch (error) {
       App.lastError = error.message;
-      App.reportError(error);
+      if (actionCompleted || error.status !== 400) App.reportError(error);
       App.toast(error.message);
       return null;
     }
