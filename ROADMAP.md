@@ -2,6 +2,8 @@
 
 Saved November 7, 2026 for a future work session. These are proposed next steps, not implemented features or approved production requirements.
 
+This is a historical planning document. Some statements about missing accounts, rabbit profiles, entry editing, report uploads, and automatic points predate the PostgreSQL workflow. See README.md for the current intended hub roles and workflow.
+
 ## Guiding goal
 
 Enter information once and let the show secretary, breed-club secretary and exhibitor work from the same linked records. People should handle exceptions and approvals, not copy information between emails and spreadsheets.

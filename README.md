@@ -1,13 +1,26 @@
 # Rabbit Club Hub
 
-Rabbit Club Hub is a portal for ARBA rabbit **breed clubs**: membership, sanctions, show reports, and audit-ready records. It's themed for the Rhinelander Rabbit Club of America (RRCA). **Member accounts, shows, results, and financial records are fictional.** The separate Breeders page uses factual public listings from [RRCA's directory](https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/), not private membership records. It is a snapshot, not a live feed; contact the club for listing updates.
+Rabbit Club Hub connects host clubs, breed clubs, and their members and exhibitors around memberships, shows, sanctions, reports, and points. The separate sample mode uses fictional records.
 
 > A product of **HopNcode** and **Warren Ledger**. © 2026 All rights reserved.
+
+## Hubs and shared workflow
+
+- **HostClubHub** is for the host club's secretary and other authorized club managers. They manage their own club's members and contacts, publish shows and ARBA numbers, review entries, enter show results, and send reports to breed clubs and exhibitors.
+- **BreedClubHub** is for a breed club's board and secretaries managing their own club. They manage its members, dues, sanctions, reports, and points. Its **Host clubs** cards help them choose an area club when entering a sanction. The breed club is not looking for membership in another breed club; its relationship with ARBA is a charter. The current account system uses a club workspace and does not assign separate board-member and secretary permissions.
+- **MemberClubHub** is for members and exhibitors. They manage their account and rabbits, find clubs and shows, apply or renew, enter shows, request breed sanctions, and see their results and points.
+- **Administration** is separate from the breed-club workspace and manages accounts and activity.
+
+The shared workflow is: a host publishes a show; a member requests a breed sanction; the breed club records payment and approves the request, or uses its configured automatic approval; the host enters results or uploads a report after the show; and the breed club and exhibitor can view the relevant records. ARBA numbers are supplied by the host, not issued by this app.
+
+In PostgreSQL mode, report uploads store the file for the host and breed club, but do not extract results from it. Host-entered results are stored separately. A breed club can configure a sweepstakes points table for eligible results to be posted automatically; other points can be entered by the breed club. Card payments are simulated, not processed. Workflow emails open in the user's email app; account-verification emails are sent by the server.
+
+The descriptions below include historical local and sample-mode behavior. Those sections do not all describe the current PostgreSQL workflow.
 
 ## PostgreSQL accounts
 
 Set `DATABASE_URL` to use the PostgreSQL account service with the local server. Startup creates the account tables; they can also be created with `npm run db:migrate`. Keep the connection URL private. The sign-in and account-creation forms use PostgreSQL in this mode; the administrator can view and manage accounts and generate one-time password-reset links.
-Every new account must verify its email before signing in. Host and breed club signups also require the server-checked 4-digit access code; each new host or breed account creates a club with the supplied name. Manual account approval is not used. Configure email delivery before enabling account creation.
+Every new account must verify its email before signing in. Host and breed club signups also require the server-checked 4-digit access code; a breed club can be selected from the national list or entered if not listed. Manual account approval is not used. Configure email delivery before enabling account creation.
 
 Only `hopncode@gmail.com` is authorized for administrator access. The private Administration page lists accounts and email-verification status, and supports locking/unlocking, reversible archiving, and one-time password-reset links. Its Activity tab shows sign-in history, current session state, and active-time totals; active time counts only while the app is visible and the user has interacted within the last five minutes. Activity history is retained indefinitely and can only be viewed by the authorized administrator. Tracking starts with this feature; earlier active time cannot be reconstructed. Archived accounts and their records are preserved until restored; there is no automatic deletion. For local first-administrator setup, set `ADMIN_BOOTSTRAP_EMAIL=hopncode@gmail.com` before starting the server. The administration link is at the top-right of the header; the administrator can create their account there. Setup accepts local connections only and is disabled once the authorized administrator exists. Existing administrator privileges for other email addresses are revoked during account-service migration. Alternatively, an existing account at the authorized email can be promoted with `npm run db:first-admin -- hopncode@gmail.com <workspace>`, using `member`, `show`, or `breed` for the workspace. The national breed clubs (names, contacts, fees and logo links from ARBA's National Specialty Clubs page) load from `private-data/national-clubs.json`, which git ignores, with `npm run db:import-national-clubs`; running it again updates the same clubs. The area clubs from ARBA's Club Search list load the same way from `private-data/host-clubs.json` (club name, city, state and charter type only) with `npm run db:import-host-clubs`; clubs with "Rabbit Club" in the name and rabbit State Specialty clubs are listed with the breed clubs instead of the host clubs.
 
@@ -119,6 +132,8 @@ Actual public breeders appear only on the Breeders page in working-data mode; sa
 ## What's in it
 
 ### One app, three workspaces
+
+The following describes the earlier local demo; see **Hubs and shared workflow** above for the PostgreSQL account workflow and intended roles.
 
 The default entry page offers three clearly labeled demo workspaces. Return to the entry page to select another demo; the records are shared.
 
