@@ -374,7 +374,6 @@ ${workspace === "breed" && App.breedSignupField ? App.breedSignupField() : works
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required value="${esc(App.ui.signupDraft?.email || "")}">
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
-${workspace !== "member" ? `<div id="access-row" class="access-row" hidden><label for="access-code">4-digit access code</label><input id="access-code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}"><p id="access-error" class="access-error" role="alert" hidden></p><p class="access-help">Host and breed club accounts are in a private preview. Want to try it? Email <a href="${App.devMailto("", "I'd like to try Rabbit Club Hub. Please send me a 4-digit access code.", "Rabbit Club Hub access code")}">Christi at HopNcode@gmail.com</a> for a code.</p></div>` : ""}
 <button class="btn block" type="submit">Create account</button>
 <p style="font-size:13px;margin-bottom:0"><a href="#signin/${workspace}" data-go="signin/${workspace}">Sign in</a></p></form>` };
   };
@@ -406,16 +405,9 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     if (!form.reportValidity()) return;
     if (form.dataset.workspace === "breed" && !App.ui.signupClub) return App.toast("Choose your breed club.");
     if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
-    const needsCode = form.dataset.workspace === "show" || form.dataset.workspace === "breed";
-    if (!needsCode) return App.submitCreateAccount(form);
-    /* Host and breed club accounts need a 4-digit preview code; it appears after the first click and the server checks it. */
-    const row = App.$("#access-row"), input = App.$("#access-code");
-    if (row.hidden) { row.hidden = false; input.required = true; input.focus(); return; }
-    if (!/^\d{4}$/.test(input.value.trim())) return App.accessError("Enter the 4-digit access code.");
-    return App.submitCreateAccount(form, input.value.trim());
+    return App.submitCreateAccount(form);
   };
-  App.accessError = (message) => { const e = App.$("#access-error"); if (!e) return false; e.textContent = message; e.hidden = false; App.$("#access-code")?.focus(); return true; };
-  App.submitCreateAccount = async (form, accessCode) => {
+  App.submitCreateAccount = async (form) => {
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
@@ -428,7 +420,6 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         ...(form.dataset.workspace === "show" || (form.dataset.workspace === "breed" && !App.ui.signupClub.nationalId) ? { clubName: App.$("#account-club-name").value } : {}),
         ...(form.dataset.workspace === "breed" && App.ui.signupClub.nationalId ? { nationalClubId: App.ui.signupClub.nationalId } : {}),
         ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
-        ...(accessCode !== undefined ? { accessCode } : {}),
       });
       App.ui.signupClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
@@ -447,7 +438,6 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         App.toast("Account created. Approval is required.");
       }
     } catch (error) {
-      if (/access code/i.test(error.message) && App.accessError("That code is not right. Check it and try again.")) return;
       App.reportError(error);
       App.toast(error.message);
     } finally {
