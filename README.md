@@ -32,6 +32,8 @@ Failed activity updates show an error and retry on the regular activity timer or
 
 In MemberClubHub, **Clubs** opens with breed clubs selected, except when choosing a host club for a renewal. Participating clubs offer an in-house application; other clubs link to their website or contact information when available. The Texas Californian Rabbit Specialty Club card links to its official membership page. Some contact emails come from the [Texas Rabbit Breeders Association](https://www.trba.net/clubs), [Ohio State Netherland Dwarf Rabbit Club](https://osndrc.weebly.com/), and [American Satin Rabbit Breeders Association](https://asrba.org/affiliated-clubs/); published contacts can change. Hover, focus or tap a card to see its available details.
 
+Only Rhinelander Rabbit Club of America applications require acknowledgement of the RRCA rules and Code of Conduct.
+
 Records marked `is_test` (clubs, breed club cards and accounts) are a permanent set for testing. Real accounts and the public sign-up list never see them, test accounts see only test records, and the app never deletes them.
 
 ## Hosting on Render
