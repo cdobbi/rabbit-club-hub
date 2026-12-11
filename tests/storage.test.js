@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const vm = require("node:vm");
 const { createLocalServer } = require("../server.js");
 require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
@@ -30,6 +31,50 @@ const put = (f, data, revision = f.initial.revision) => fetch(f.url + "/api/data
   method: "PUT",
   headers: { "Content-Type": "application/json", "X-Club-Hub-Token": f.initial.token },
   body: JSON.stringify({ revision, data }),
+});
+
+test("activity updates do not retry on every pointer movement after a connection failure", async () => {
+  const documentEvents = {}, windowEvents = {}, errors = [], requests = [];
+  let interval, offline = true;
+  const App = {
+    actions: {}, auth: { enabled: true, session: {} },
+    reportError: (error) => errors.push(error.message), toast() {},
+  };
+  const context = {
+    App, URLSearchParams, location: { search: "" },
+    document: { visibilityState: "visible", addEventListener: (name, fn) => { documentEvents[name] = fn; } },
+    window: { addEventListener: (name, fn) => { windowEvents[name] = fn; } },
+    setInterval: (fn) => { interval = fn; },
+  };
+  vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
+  App.accountRequest = async (name, body) => {
+    requests.push({ name, active: body.active });
+    if (offline) throw new Error("Offline");
+    return {};
+  };
+
+  App.startAccountActivityTracking();
+  await App.flushAccountActivity();
+  documentEvents.pointermove();
+  documentEvents.pointermove();
+  await App.flushAccountActivity();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(errors, ["Offline"]);
+
+  interval();
+  await App.flushAccountActivity();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(errors, ["Offline"]);
+
+  offline = false;
+  windowEvents.online();
+  await App.flushAccountActivity();
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].name, "activity");
+  assert.equal(requests[2].active, true);
+  documentEvents.pointermove();
+  await App.flushAccountActivity();
+  assert.equal(requests.length, 3);
 });
 
 test("all editable record sets persist to JSON and survive a service restart", async (t) => {

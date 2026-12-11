@@ -104,7 +104,7 @@
       activityTrackingStarted = true;
       const noteActivity = () => {
         lastActivityAt = Date.now();
-        if (document.visibilityState === "visible" && !activityActive) sendActivity(true);
+        if (document.visibilityState === "visible" && !activityActive && !activityErrorShown) sendActivity(true);
       };
       ["pointerdown", "pointermove", "keydown", "input", "touchstart", "scroll"].forEach((event) => {
         document.addEventListener(event, noteActivity, { passive: true });
@@ -112,6 +112,9 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") sendActivity(false);
         else if (Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
+      });
+      window.addEventListener("online", () => {
+        if (!activityActive && document.visibilityState === "visible" && Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
       });
       setInterval(() => {
         const isActive = !!App.auth?.session &&
