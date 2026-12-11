@@ -237,6 +237,18 @@ function browser() {
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
 
+test("Stripe sandbox checkout is shown only for test members and test breed clubs", () => {
+  const App = browser();
+  App.auth = { enabled: true, session: { workspace: "member", is_test: true, member_id: "H1" } };
+  const form = App.simulatePaymentForm("Membership", "unknown", "Test Member");
+  assert.match(form, /Pay with Stripe sandbox/);
+  assert.doesNotMatch(form, /4242 4242/);
+  App.auth.session = { workspace: "breed", is_test: true };
+  assert.match(App.views.settings().html, /connectStripeSandbox/);
+  App.auth.session.is_test = false;
+  assert.doesNotMatch(App.views.settings().html, /connectStripeSandbox/);
+});
+
 test("host show history displays five past example summaries and prioritizes recorded registrations", () => {
   const App = browser(), db = App.db;
   for (const name of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
@@ -899,7 +911,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   App.demoSessions = { show: true, breed: true, member: true, memberId: "H1" };
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
-  const accountPages = ["createaccount", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "showreports", "myresults", "hostbreedclubs", "hostclubs", "clubs"];
+  const accountPages = ["createaccount", "checkemail", "resetpassword", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "showreports", "myresults", "hostbreedclubs", "hostclubs", "clubs"];
   for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome", ...accountPages].includes(route))) {
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;

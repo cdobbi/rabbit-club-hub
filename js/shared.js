@@ -41,6 +41,20 @@
   App.actions.simulateCardPayment = async (form) => {
     const kind = form.dataset.kind;
     if (!live() || !["Sanction", "Membership"].includes(kind)) return originalCard(form);
+    const application = kind === "Membership" ? (db().allApplications || db().applications).find((item) => item.id === form.dataset.id) : null;
+    if (App.auth.session.is_test && (kind === "Sanction" || !application?.clubKey || application.clubKey === "breed")) {
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        const result = await App.accountRequest("stripe/checkout", { kind: kind.toLowerCase(), id: form.dataset.id });
+        window.location.assign(result.url);
+      } catch (error) {
+        App.reportError(error);
+        App.toast(error.message);
+        button.disabled = false;
+      }
+      return;
+    }
     const fields = new FormData(form);
     const result = kind === "Sanction"
       ? await App.workflow("payRequest", { requestId: form.dataset.id, payer: fields.get("payer"), beneficiary: fields.get("beneficiary") })
@@ -48,6 +62,16 @@
     if (!result) return;
     App.toast(kind === "Sanction" ? (result.autoApproved ? "Payment received. Your sanction was approved automatically." : "Payment entry saved. Waiting for club approval.") : "Payment entry saved. Waiting for club review.");
     App.render();
+  };
+
+  App.actions.connectStripeSandbox = async () => {
+    try {
+      const result = await App.accountRequest("stripe/onboard", {});
+      window.location.assign(result.url);
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+    }
   };
 
   App.plans = (list) => list;

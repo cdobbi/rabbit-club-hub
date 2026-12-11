@@ -4,6 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const Stripe = require("stripe");
 const B = require("./js/data.js");
 const { AccountError, ADMIN_EMAIL, createAccounts } = require("./accounts.js");
 const presentationSlides = require("./presentation/slides.js");
@@ -98,6 +99,32 @@ async function createLocalServer(options = {}) {
     const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
       .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
     try {
+      if (url.pathname === "/api/stripe/webhook" && req.method === "POST") {
+        if (!accounts) return reply(503, { error: "Account service is not configured." });
+        if (typeof req.headers["stripe-signature"] !== "string") return reply(400, { error: "Missing Stripe signature." });
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 262144) return reply(413, { error: "Stripe event is too large." });
+          chunks.push(chunk);
+        }
+        let event;
+        try {
+          event = accounts.verifyStripeEvent(Buffer.concat(chunks), req.headers["stripe-signature"]);
+        } catch (error) {
+          if (error instanceof Stripe.errors.StripeSignatureVerificationError) return reply(400, { error: "Invalid Stripe signature." });
+          if (error instanceof AccountError) return reply(503, { error: error.message });
+          throw error;
+        }
+        try {
+          await accounts.handleStripeEvent(event);
+        } catch (error) {
+          console.error("Stripe webhook processing error:", error.message);
+          return reply(500, { error: "Stripe event could not be processed." });
+        }
+        return reply(200, { received: true });
+      }
       if (url.pathname.startsWith("/api/accounts/")) {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
         try {
@@ -158,6 +185,12 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname.startsWith("/api/accounts/action/")) {
             return reply(200, await accounts.operate(sessionToken, url.pathname.slice("/api/accounts/action/".length), body));
+          }
+          if (url.pathname === "/api/accounts/stripe/onboard") {
+            return reply(200, await accounts.stripeOnboard(sessionToken, origin));
+          }
+          if (url.pathname === "/api/accounts/stripe/checkout") {
+            return reply(200, await accounts.stripeCheckout(sessionToken, body, origin));
           }
           if (url.pathname === "/api/accounts/activity") {
             return reply(200, await accounts.recordActivity(sessionToken, body.active));

@@ -86,6 +86,28 @@ async function migrateWorkflow(client) {
     );
     CREATE INDEX IF NOT EXISTS rch_membership_applications_club_idx ON rch_membership_applications(club_id);
     CREATE INDEX IF NOT EXISTS rch_membership_applications_member_idx ON rch_membership_applications(member_id);
+    CREATE TABLE IF NOT EXISTS rch_stripe_clubs (
+      club_id uuid PRIMARY KEY REFERENCES rch_clubs(id),
+      account_id text NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS rch_stripe_payments (
+      id uuid PRIMARY KEY,
+      club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      member_id uuid NOT NULL REFERENCES rch_members(id),
+      kind text NOT NULL CHECK (kind IN ('membership', 'sanction')),
+      record_id text NOT NULL,
+      account_id text NOT NULL,
+      amount integer NOT NULL CHECK (amount > 0),
+      application_fee integer NOT NULL CHECK (application_fee >= 0),
+      session_id text NOT NULL UNIQUE,
+      payment_intent text,
+      expires_at timestamptz NOT NULL,
+      status text NOT NULL CHECK (status IN ('open', 'paid', 'expired', 'review')),
+      refunded integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS rch_stripe_open_record_idx
+      ON rch_stripe_payments (kind, record_id) WHERE status = 'open';
     CREATE TABLE IF NOT EXISTS rch_club_payments (
       id text PRIMARY KEY,
       club_id uuid NOT NULL REFERENCES rch_clubs(id),
@@ -462,6 +484,15 @@ function createWorkflow(pool, ErrorClass) {
     if (!rows[0] || (workspace && rows[0].workspace !== workspace)) fail("Club not found.");
     return rows[0];
   };
+  const pendingStripe = async (client, kind, id) => {
+    const { rowCount } = await client.query(
+      `SELECT 1 FROM rch_stripe_payments WHERE kind = $1 AND record_id = $2 AND
+       ((status = 'open' AND expires_at > now()) OR (status = 'review' AND refunded < amount) OR
+        (status = 'paid' AND refunded > 0 AND refunded < amount))`,
+      [kind, id],
+    );
+    if (rowCount) fail("A Stripe checkout is in progress, a payment needs review, or a partial refund needs review before changing this record.");
+  };
   const requestRows = async (client, where, params) => (await client.query(`${REQUEST_SQL} WHERE ${where} ORDER BY COALESCE(s.show_date, NULLIF(r.manual->>'date', '')::date), r.id`, params)).rows;
   const resultRows = async (client, where, params) => (await client.query(`${RESULT_SQL} WHERE ${where} ORDER BY s.show_date, x.id`, params)).rows.map(resultOf);
   const pointRows = async (client, where, params) => (await client.query(
@@ -811,12 +842,17 @@ function createWorkflow(pool, ErrorClass) {
     async payRequest(client, account, body) {
       const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [body.requestId]);
       if (!r || r.status !== "requested" || r.paid) fail("This request cannot receive a payment entry.");
+      if (account.workspace === "member" ? r.requester_member_id !== account.member_id : r.breed_club_id !== account.club_id) {
+        fail("This request cannot receive a payment entry.");
+      }
+      await pendingStripe(client, "sanction", r.id);
       const breed = await clubRow(client, r.breed_club_id, "breed");
       const event = eventOf(r);
       const amount = B.eventTotal(clubObject(breed), event);
       let payment;
       if (account.workspace === "member") {
         role(account, "member");
+        if (account.is_test) fail("Use Stripe checkout for test card payments.");
         if (r.requester_member_id !== account.member_id || r.payment_method !== "Card (demo)") fail("This request cannot receive a card payment entry.");
         if (!(amount > 0)) fail("This request has no amount to pay.");
         let payer, beneficiary;
@@ -862,6 +898,7 @@ function createWorkflow(pool, ErrorClass) {
         "UPDATE rch_sanction_requests SET status = 'declined' WHERE id = $1 AND breed_club_id = $2 AND status = 'requested'", [body.requestId, account.club_id],
       );
       if (!rowCount) fail("Request not found.");
+      await pendingStripe(client, "sanction", body.requestId);
       return {};
     },
 
@@ -1159,8 +1196,12 @@ function createWorkflow(pool, ErrorClass) {
 
     async payMembership(client, account, body) {
       role(account, "member");
-      const { rows: [application] } = await client.query("SELECT club_id, member_id FROM rch_membership_applications WHERE id = $1 FOR UPDATE", [body.applicationId]);
+      const { rows: [application] } = await client.query(
+        "SELECT a.club_id, a.member_id, c.workspace FROM rch_membership_applications a JOIN rch_clubs c ON c.id = a.club_id WHERE a.id = $1 FOR UPDATE OF a",
+        [body.applicationId],
+      );
       if (!application || application.member_id !== account.member_id) fail("This application cannot receive a card payment entry.");
+      if (account.is_test && application.workspace === "breed") fail("Use Stripe checkout for test card payments.");
       const { db } = await clubLegacyData(client, application.club_id, [account.member_id]);
       await setSeq(client, db);
       let payment;
@@ -1174,6 +1215,7 @@ function createWorkflow(pool, ErrorClass) {
       role(account, account.workspace);
       const { rows: [locked] } = await client.query("SELECT id FROM rch_membership_applications WHERE id = $1 AND club_id = $2 FOR UPDATE", [body.id, account.club_id]);
       if (!locked) fail("Select a pending application belonging to this club.");
+      await pendingStripe(client, "membership", body.id);
       const { db } = await clubLegacyData(client, account.club_id);
       await setSeq(client, db);
       const key = account.workspace === "breed" ? "breed" : account.club_id;
@@ -1325,6 +1367,7 @@ function createWorkflow(pool, ErrorClass) {
       const { rows: [r] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [body.id]);
       if (!r || r.requester_member_id !== account.member_id) fail("Request not found.");
       if (r.status !== "requested") fail("Only a request that is still waiting for approval can be cancelled.");
+      await pendingStripe(client, "sanction", body.id);
       await client.query("UPDATE rch_sanction_requests SET status = 'cancelled' WHERE id = $1", [r.id]);
       await addAlert(client, r.breed_club_id, "request-cancelled",
         `${r.requested_by || "A member"} cancelled the sanction request for ${r.host_name} on ${r.show_date}.${r.paid ? " It had already been paid, so a refund may be needed." : ""}`, { requestId: r.id });
@@ -1336,6 +1379,7 @@ function createWorkflow(pool, ErrorClass) {
       const { rows: [a] } = await client.query("SELECT club_id, data FROM rch_membership_applications WHERE id = $1 AND member_id = $2 FOR UPDATE", [body.id, account.member_id]);
       if (!a) fail("Application not found.");
       if (a.data.status !== "Pending review") fail("Only an application that is still pending review can be cancelled.");
+      await pendingStripe(client, "membership", body.id);
       await client.query("UPDATE rch_membership_applications SET data = $2 WHERE id = $1", [body.id, JSON.stringify({ ...a.data, status: "Cancelled" })]);
       const people = (a.data.people || []).map((p) => p.name).join(", ");
       await addAlert(client, a.club_id, "application-cancelled", `${people || "A member"} cancelled their membership application.${a.data.paymentStatus === "Recorded" ? " Dues had been recorded, so a refund may be needed." : ""}`, { applicationId: body.id });
@@ -1495,7 +1539,79 @@ function createWorkflow(pool, ErrorClass) {
     return file;
   }
 
-  return { records, operate, readReportFile };
+  async function completeStripePayment(client, payment, intent) {
+    let valid = false;
+    if (payment.kind === "membership") {
+      const { rows: [application] } = await client.query(
+        "SELECT data, payments FROM rch_membership_applications WHERE id = $1 AND club_id = $2 AND member_id = $3 FOR UPDATE",
+        [payment.record_id, payment.club_id, payment.member_id],
+      );
+      const a = application?.data;
+      valid = !!a && a.status === "Pending review" && a.payment === "Card (demo)" &&
+        a.paymentStatus !== "Recorded" && Math.round(a.amount * 100) === payment.amount;
+      if (valid) {
+        const receipt = { id: await nextId(client, "P"), date: B.today(), kind: "Membership", householdId: a.householdId,
+          clubKey: "breed", applicationId: payment.record_id, amount: payment.amount / 100, method: "Stripe (test)",
+          ref: intent, note: "Stripe test payment" };
+        await client.query("UPDATE rch_membership_applications SET data = $2, payments = payments || $3::jsonb WHERE id = $1",
+          [payment.record_id, JSON.stringify({ ...a, paymentStatus: "Recorded", paymentRef: intent }), JSON.stringify([receipt])]);
+      }
+    } else {
+      const { rows: [request] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [payment.record_id]);
+      const club = request && await clubRow(client, payment.club_id, "breed");
+      valid = !!request && request.breed_club_id === payment.club_id && request.requester_member_id === payment.member_id &&
+        request.status === "requested" && !request.paid && request.payment_method === "Card (demo)" &&
+        Math.round(B.eventTotal(clubObject(club), eventOf(request)) * 100) === payment.amount;
+      if (valid) {
+        const receipt = { id: await nextId(client, "P"), date: B.today(), kind: "Sanction", eventId: request.id,
+          amount: payment.amount / 100, method: "Stripe (test)", ref: intent, note: "Stripe test payment" };
+        await client.query("UPDATE rch_sanction_requests SET paid = true, payments = payments || $2::jsonb WHERE id = $1",
+          [request.id, JSON.stringify([receipt])]);
+        if (club.settings?.autoApprove === true && request.show_date >= B.today()) {
+          try { await issueNumbers(client, request, club, true); }
+          catch (error) {
+            if (!(error instanceof ErrorClass)) throw error;
+            await addAlert(client, payment.club_id, "stripe-review", `Stripe test payment received; sanction needs review: ${error.message}`, { requestId: request.id });
+          }
+        }
+      }
+    }
+    if (!valid) {
+      await addAlert(client, payment.club_id, "stripe-review",
+        "A Stripe test payment was received after its record changed. Review the payment and refund if needed.",
+        { kind: payment.kind, recordId: payment.record_id, paymentIntent: intent });
+    }
+    return valid;
+  }
+
+  async function recordStripeRefund(client, payment, refunded) {
+    if (refunded <= payment.refunded) return;
+    if (payment.kind === "membership") {
+      const { rows: [application] } = await client.query(
+        "SELECT data, payments FROM rch_membership_applications WHERE id = $1 FOR UPDATE", [payment.record_id],
+      );
+      if (application) {
+        const data = application.data.paymentRef === payment.payment_intent
+          ? { ...application.data, paymentStatus: refunded === payment.amount ? "Refunded" : "Partially refunded" }
+          : application.data;
+        const payments = application.payments.map((p) => p.ref === payment.payment_intent ? { ...p, refunded: refunded / 100 } : p);
+        await client.query("UPDATE rch_membership_applications SET data = $2, payments = $3 WHERE id = $1",
+          [payment.record_id, JSON.stringify(data), JSON.stringify(payments)]);
+      }
+    } else {
+      const { rows: [request] } = await client.query("SELECT payments FROM rch_sanction_requests WHERE id = $1 FOR UPDATE", [payment.record_id]);
+      if (request) {
+        const payments = request.payments.map((p) => p.ref === payment.payment_intent ? { ...p, refunded: refunded / 100 } : p);
+        await client.query("UPDATE rch_sanction_requests SET paid = CASE WHEN status = 'requested' THEN false ELSE paid END, payments = $2 WHERE id = $1",
+          [payment.record_id, JSON.stringify(payments)]);
+      }
+    }
+    await client.query("UPDATE rch_stripe_payments SET refunded = $2 WHERE id = $1", [payment.id, refunded]);
+    await addAlert(client, payment.club_id, "stripe-refund", "A Stripe test payment was refunded. Review the related membership or sanction.",
+      { kind: payment.kind, recordId: payment.record_id, refunded: refunded / 100 });
+  }
+
+  return { records, operate, readReportFile, completeStripePayment, recordStripeRefund };
 }
 
 module.exports = { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs, hostClubSection, cleanPointsTable, sweepsPointsFor };

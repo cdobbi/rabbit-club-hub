@@ -13,7 +13,7 @@ Rabbit Club Hub connects host clubs, breed clubs, and their members and exhibito
 
 The shared workflow is: a host publishes a show; a member requests a breed sanction; the breed club records payment and approves the request, or uses its configured automatic approval; the host enters results or uploads a report after the show; and the breed club and exhibitor can view the relevant records. ARBA numbers are supplied by the host, not issued by this app.
 
-In PostgreSQL mode, report uploads store the file for the host and breed club, but do not extract results from it. Host-entered results are stored separately. A breed club can configure a sweepstakes points table for eligible results to be posted automatically; other points can be entered by the breed club. Card payments are simulated, not processed. Workflow emails open in the user's email app; account-verification emails are sent by the server.
+In PostgreSQL mode, report uploads store the file for the host and breed club, but do not extract results from it. Host-entered results are stored separately. A breed club can configure a sweepstakes points table for eligible results to be posted automatically; other points can be entered by the breed club. Card payments are simulated by default; the optional Stripe sandbox is limited to test accounts and test clubs. Workflow emails open in the user's email app; account-verification emails are sent by the server.
 
 The descriptions below include historical local and sample-mode behavior. Those sections do not all describe the current PostgreSQL workflow.
 
@@ -37,6 +37,16 @@ Records marked `is_test` (clubs, breed club cards and accounts) are a permanent 
 ## Hosting on Render
 
 Create a Render Web Service for this repository (build command `npm install`, start command `npm start`) and a Render PostgreSQL database. Set `DATABASE_URL` to the database's internal connection URL in the service's environment variables; never put it in the code. The server then listens on all interfaces on Render's `PORT`, accepts the service's `RENDER_EXTERNAL_HOSTNAME`, and marks session cookies `Secure`. For a custom domain, list it in `ALLOWED_HOSTS` (comma separated). `DATA_DIR` can point the administrator's local JSON file at a Render disk; without one, that file is replaced on each deploy. First-administrator setup is local-only, so on Render promote the existing account at the authorized email with `npm run db:first-admin -- hopncode@gmail.com <workspace>`. The server limits repeated failed sign-ins for the same email.
+
+## Stripe sandbox
+
+The Stripe integration is test-only. It supports breed-club membership dues and sanction fees, not host-club payments or PayPal. It does not enable live payments or set a production launch date. It accepts only Stripe test keys and rejects live events; only accounts and breed clubs marked `is_test` can use it.
+
+Use a separate test PostgreSQL database and keep credentials out of the repository. Set `STRIPE_SANDBOX_ENABLED=true`, `STRIPE_SECRET_KEY` to the Rabbit Club Hub sandbox's test secret or restricted key, and `STRIPE_WEBHOOK_SECRET` to the corresponding webhook signing secret. Configure Stripe Connect and a connected-account webhook at `/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.expired`, and `charge.refunded`. For local testing, Stripe CLI can forward connected-account events with `stripe listen --forward-connect-to localhost:4173/api/stripe/webhook`; use the signing secret displayed by that command in the server environment.
+
+A test breed club connects a Standard Stripe account from Settings. The club must finish onboarding and be responsible for Stripe processing fees before its test members can pay. Checkout charges the connected account directly and deducts a 12.5% test platform fee. The application records payment only after a signed Stripe confirmation; repeat events do not add another receipt. Refunds are initiated in Stripe's dashboard. A connected-account refund event returns any remaining proportional platform fee and alerts the club to review the related record. A partially refunded payment must be reconciled before another payment can be made. Webhook delivery and failed events must be monitored in Stripe.
+
+Production launch pricing and live payments require a separate implementation and review; no live Stripe key should be used with this sandbox.
 
 ## Run it
 

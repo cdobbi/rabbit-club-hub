@@ -6,6 +6,7 @@ const { Pool } = require("pg");
 const { createMailer } = require("./mailer.js");
 const { migrateSharedRecords, readSharedRecords } = require("./shared-records.js");
 const { migrateWorkflow, createWorkflow, nationalClubs, claimNationalClub, importNationalClubs, hostClubList, specialtyClubList, importHostClubs } = require("./workflow.js");
+const { createStripePayments } = require("./stripe-payments.js");
 
 const scrypt = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -485,9 +486,12 @@ function createAccounts(databaseUrl) {
   }
 
   const workflow = createWorkflow(pool, AccountError);
+  const stripePayments = createStripePayments(pool, workflow, AccountError);
   const records = async (token) => workflow.records(await getSession(token));
   const operate = async (token, name, body) => workflow.operate(await getSession(token), name, body);
   const reportFile = async (token, id) => workflow.readReportFile(await getSession(token), id);
+  const stripeOnboard = async (token, origin) => stripePayments.onboard(await getSession(token), origin);
+  const stripeCheckout = async (token, body, origin) => stripePayments.checkout(await getSession(token), body, origin);
 
   async function hasAdministrator() {
     const { rows } = await pool.query("SELECT 1 FROM rch_accounts WHERE is_admin = true AND lower(trim(email)) = $1 LIMIT 1", [ADMIN_EMAIL]);
@@ -734,7 +738,8 @@ function createAccounts(databaseUrl) {
   return {
     migrate, listNationalClubs, listHostClubs, importNational, importHosts, createAccount, resendVerification,
     verifyEmail, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records,
-    operate, reportFile, signOut, recordActivity, adminActivity, changePassword, listAccounts, setAccountLocked,
+    operate, reportFile, stripeOnboard, stripeCheckout, verifyStripeEvent: stripePayments.verifyEvent,
+    handleStripeEvent: stripePayments.handleEvent, signOut, recordActivity, adminActivity, changePassword, listAccounts, setAccountLocked,
     setAccountArchived, createPasswordResetLink, resetPassword, setFirstAdministrator, close: () => pool.end(),
   };
 }

@@ -188,7 +188,8 @@
     const extension = !!a.recipientExisting && a.recipientExisting !== "no" && (a.action === "renew" || !!a.matchEvidence);
     const ageError = extension ? "" : ageEligibilityError(a.people, date);
     if (ageError) throw new Error(ageError);
-    const recorded = a.paymentStatus === "Recorded" && db.payments.find((p) => p.applicationId === a.id && p.clubKey === key);
+    const recorded = a.paymentStatus === "Recorded" && db.payments.find((p) =>
+      p.applicationId === a.id && p.clubKey === key && (!a.paymentRef || p.ref === a.paymentRef));
     if (a.paymentStatus === "Recorded" && !recorded && key === "breed") throw new Error("The recorded payment is missing. Review this application before approving.");
     if (!recorded && (!payment || !["PayPal", "Venmo", "Zelle", "Check", "Cash", "No fee"].includes(payment.method))) throw new Error("Record the payment method before approving.");
     if (!Number.isFinite(a.amount) || a.amount < 0 || (!recorded && a.amount > 0 && payment.method === "No fee") || (recorded && recorded.amount !== a.amount)) throw new Error("Record payment for the full dues amount before approving.");
