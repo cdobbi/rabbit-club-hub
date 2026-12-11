@@ -55,6 +55,61 @@ test("workflow shows validation errors without reporting a server failure", asyn
   assert.deepEqual(errors, ["Service unavailable."]);
 });
 
+test("member pages refresh on navigation and tab return without replacing edits", async () => {
+  const documentEvents = {}, windowEvents = {}, errors = [], messages = [];
+  let loads = 0, renders = 0, resolveLoad;
+  const App = {
+    actions: {}, auth: { enabled: true, session: { workspace: "member" } },
+    reportError: (error) => errors.push(error.message), toast: (message) => messages.push(message),
+    render: () => { renders++; },
+  };
+  const document = {
+    visibilityState: "visible",
+    addEventListener(name, fn) { (documentEvents[name] ||= []).push(fn); },
+  };
+  const context = {
+    App, URLSearchParams, location: { search: "", hash: "#me" }, document,
+    window: { addEventListener: (name, fn) => { windowEvents[name] = fn; } },
+    setInterval() {},
+  };
+  vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
+  App.accountRequest = async () => ({});
+  App.loadRecords = async () => { loads++; return true; };
+  App.startAccountActivityTracking();
+  await App.flushAccountActivity();
+
+  context.location.hash = "#memberships";
+  windowEvents.hashchange();
+  await new Promise(setImmediate);
+  assert.equal(loads, 1);
+  assert.equal(renders, 1);
+  document.visibilityState = "hidden";
+  documentEvents.visibilitychange[0]();
+  document.visibilityState = "visible";
+  documentEvents.visibilitychange[0]();
+  await new Promise(setImmediate);
+  assert.equal(loads, 2);
+  assert.equal(renders, 2);
+
+  App.loadRecords = () => { loads++; return new Promise((resolve) => { resolveLoad = resolve; }); };
+  context.location.hash = "#mysanctions";
+  windowEvents.hashchange();
+  documentEvents.input.forEach((fn) => fn());
+  resolveLoad(true);
+  await new Promise(setImmediate);
+  assert.equal(renders, 2);
+  documentEvents.visibilitychange[0]();
+  await new Promise(setImmediate);
+  assert.equal(loads, 3);
+
+  App.loadRecords = async () => { throw new Error("Offline"); };
+  context.location.hash = "#registershows";
+  windowEvents.hashchange();
+  await new Promise(setImmediate);
+  assert.deepEqual(errors, ["Offline"]);
+  assert.deepEqual(messages, ["Could not refresh club updates: Offline"]);
+});
+
 test("activity updates do not retry on every pointer movement after a connection failure", async () => {
   const documentEvents = {}, windowEvents = {}, errors = [], requests = [];
   let interval, offline = true;

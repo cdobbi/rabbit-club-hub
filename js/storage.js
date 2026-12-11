@@ -6,6 +6,8 @@
   let activityTrackingStarted = false, activityActive = false, activityErrorShown = false;
   let activityRequest = Promise.resolve();
   let lastActivityAt = Date.now();
+  let recordsRequest = 0, workflowsInProgress = 0, memberPageDirty = false;
+  const memberRefreshPages = new Set(["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "rabbits", "clubs"]);
   const claimCode = new URLSearchParams(location.search).get("claim");
   if (/^[0-9a-f]{32}$/.test(claimCode || "")) {
     sessionStorage.setItem("rch-claim", claimCode);
@@ -98,6 +100,18 @@
     return activityRequest;
   };
   App.flushAccountActivity = () => activityRequest;
+  const refreshMemberPage = async () => {
+    const account = App.auth?.session, route = location.hash;
+    if (!App.auth?.enabled || account?.workspace !== "member" || account.is_admin ||
+        !memberRefreshPages.has(route.slice(1).split("/")[0]) || memberPageDirty || workflowsInProgress) return;
+    try {
+      const applied = await App.loadRecords();
+      if (applied && App.auth.session === account && location.hash === route && !memberPageDirty) App.render();
+    } catch (error) {
+      App.reportError(error);
+      App.toast("Could not refresh club updates: " + error.message);
+    }
+  };
   App.startAccountActivityTracking = () => {
     lastActivityAt = Date.now();
     if (!activityTrackingStarted) {
@@ -109,9 +123,17 @@
       ["pointerdown", "pointermove", "keydown", "input", "touchstart", "scroll"].forEach((event) => {
         document.addEventListener(event, noteActivity, { passive: true });
       });
+      ["input", "change"].forEach((event) => document.addEventListener(event, () => { memberPageDirty = true; }));
+      window.addEventListener("hashchange", () => {
+        memberPageDirty = false;
+        refreshMemberPage();
+      });
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "hidden") sendActivity(false);
-        else if (Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
+        else {
+          if (Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
+          refreshMemberPage();
+        }
       });
       window.addEventListener("online", () => {
         if (!activityActive && document.visibilityState === "visible" && Date.now() - lastActivityAt < 5 * 60 * 1000) sendActivity(true);
@@ -127,6 +149,7 @@
   };
   App.loadRecords = async () => {
     const account = App.auth.session;
+    const request = ++recordsRequest;
     const claim = account.workspace === "breed" ? sessionStorage.getItem("rch-claim") : null;
     if (claim) {
       sessionStorage.removeItem("rch-claim");
@@ -136,6 +159,7 @@
       } catch (error) { App.toast(error.message); }
     }
     const data = await App.accountRequest("records");
+    if (request !== recordsRequest || App.auth.session !== account) return false;
     const db = BCH.ensureWorkspaces(Object.assign(BCH.buildSeed(), data));
     if (account.workspace === "member") {
       const chosen = db.breedClubs.find((club) => club.id === App.ui.breedClubId);
@@ -146,6 +170,7 @@
     App.db = db;
     App.applyClub?.();
     App.demoSessions = { [account.workspace]: true };
+    return true;
   };
   App.openAccountPages = async (account) => {
     if (account.is_admin) return;
@@ -154,6 +179,8 @@
   };
   App.workflow = async (name, body) => {
     let actionCompleted = false;
+    workflowsInProgress++;
+    recordsRequest++;
     try {
       const result = await App.accountRequest("action/" + name, body);
       actionCompleted = true;
@@ -164,6 +191,8 @@
       if (actionCompleted || error.status !== 400) App.reportError(error);
       App.toast(error.message);
       return null;
+    } finally {
+      workflowsInProgress--;
     }
   };
   App.start = async () => {
