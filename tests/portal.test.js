@@ -222,6 +222,7 @@ function browser() {
   const context = {
     BCH: { ...B, ...integrity, ...samples }, URLSearchParams, URL,
     FormData: class { constructor(form) { return form.values; } },
+    MutationObserver: class { observe() {} },
     location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
     localStorage: { getItem() { return null; }, setItem() {} },
     sessionStorage: { getItem() { return null; }, setItem() {} },
