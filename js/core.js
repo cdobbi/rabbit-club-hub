@@ -215,7 +215,7 @@ ${navigation(App.db.hostClubs ? [...ADMIN_NAV.slice(0, 6), ["hostclubs", "Host c
   }
   function publicHeader(on) {
     const nav = [["me", "My account"], ["memberships", "Memberships"], ["registershows", "My shows"], ...(App.db.rabbits ? [["rabbits", "My rabbits"]] : []), ["mysanctions", "Sanctions"], ["myresults", "Show reports"], ["points", "Sweeps"], ["standings", "Standings"], ["breeders", "Breeders"], ...(App.db.hostClubs ? [["clubs", "Clubs"]] : [])];
-    return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
+    return `<a class="workspace-brand" href="#me" data-go="me">MemberClubHub</a>
 ${navigation(nav, on)}
 <div class="who"><a href="#me" data-go="me">My account</a><a data-act="demoSignOut" data-workspace="member">Sign out</a></div>`;
   }

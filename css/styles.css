@@ -640,7 +640,7 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 #join-who{display:flex;flex-wrap:wrap;gap:2px 26px;align-items:flex-start;margin:0 0 6px}
 #join-who .join-type{margin:0 0 8px;gap:8px}
 #join-who .join-type legend{float:none;width:100%;margin:0 0 5px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-#join-who .join-type label{padding:6px 14px;border-radius:999px;font-size:14px;gap:6px}
+#join-who .join-type label{padding:4px 11px;border-radius:6px;font-size:13px;gap:6px}
 #join-who .join-other{flex-basis:100%;order:3;margin:0 0 8px;padding:10px 12px;gap:8px 12px;border-radius:12px}
 #join-who .join-other label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 #join-who .join-other input,#join-who .join-other select{margin-top:3px;padding:6px 10px;font-size:13px;text-transform:none;letter-spacing:0;font-weight:500}

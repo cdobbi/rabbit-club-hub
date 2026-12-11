@@ -209,6 +209,7 @@ test("malformed portal records and duplicate points are rejected without changin
 
 function browser() {
   const elements = new Map();
+  const windowEvents = {};
   const element = (selector) => {
     if (!elements.has(selector)) {
       const el = { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} }, insertAdjacentHTML() {} };
@@ -224,7 +225,7 @@ function browser() {
     location: { search: "?sample=1", protocol: "http:", hostname: "127.0.0.1", hash: "#welcome" },
     localStorage: { getItem() { return null; }, setItem() {} },
     sessionStorage: { getItem() { return null; }, setItem() {} },
-    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, addEventListener() {}, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
+    document: { addEventListener() {}, querySelector: element, body: { dataset: {} } }, addEventListener(name, fn) { windowEvents[name] = fn; }, scrollTo() {}, setTimeout() {}, clearTimeout() {}, confirm: () => true,
   };
   context.window = context;
   vm.createContext(context);
@@ -232,7 +233,7 @@ function browser() {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
   context.App.demoSessions.memberId = "H1";
-  return Object.assign(context.App, { testLocation: context.location, testDocument: context.document });
+  return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
 
 test("host show history displays five past example summaries and prioritizes recorded registrations", () => {
@@ -927,16 +928,20 @@ test("member club picker filters club types and offers the appropriate membershi
     { id: "outside", name: "Outside Breed Club", website: "https://example.com/join", email: "breed@example.com" },
     { id: "email", name: "Email Breed Club", email: "contact@example.com" },
   ];
-  App.db.specialtyClubs = [{ id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH" }];
+  App.db.specialtyClubs = [
+    { id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH" },
+    { id: "texas", name: "TEXAS CALIFORNIAN RABBIT SPECIALTY CLUB", city: "SMITHVILLE", state: "TX" },
+  ];
   App.db.breedClubs = [
     { id: "breed", name: "American Lop Club" },
     { id: "specialty", name: "OHIO CHECKERED GIANT RABBIT CLUB", secretary: { name: "Breed Secretary", email: "secretary@example.com" } },
     { id: "other", name: "Unlisted Hub Breed Club", secretary: {} },
   ];
   let html = App.views.clubs().html;
-  assert.match(html, /name="join-type" value="breed"/);
+  assert.match(html, /name="join-type" value="breed" checked/);
   assert.match(html, /name="join-type" value="host"/);
-  assert.doesNotMatch(html, /CLAY COUNTY FAIR|American Lop Club/);
+  assert.match(html, /American Lop Club/);
+  assert.doesNotMatch(html, /CLAY COUNTY FAIR/);
 
   App.ui.joinType = "breed";
   html = App.views.clubs().html;
@@ -948,6 +953,7 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.match(html, /Williamsburg, OH/);
   assert.match(html, /Breed Secretary/);
   assert.match(html, /secretary@example.com/);
+  assert.match(html, /href="https:\/\/texascals\.org\/membership\/"[^>]*>Join on website/);
   assert.doesNotMatch(html, /CLAY COUNTY FAIR/);
   assert.doesNotMatch(html, /On Club Hub/);
 
@@ -961,4 +967,32 @@ test("member club picker filters club types and offers the appropriate membershi
   assert.doesNotMatch(html, /On Club Hub/);
   assert.doesNotMatch(App.views.hostclubs().html, /OHIO CHECKERED/);
   assert.match(App.views.hostbreedclubs().html, /OHIO CHECKERED GIANT RABBIT CLUB/);
+});
+
+test("clubs default to breed on entry but preserve the host renewal context", () => {
+  const App = browser();
+  App.db.hostClubs = [];
+  App.ui.joinType = "host";
+  App.testLocation.hash = "#clubs";
+  App.testWindowEvents.hashchange();
+  assert.equal(App.ui.joinType, "breed");
+
+  App.testLocation.hash = "#join/host";
+  App.promptJoin("host");
+  App.testLocation.hash = "#clubs";
+  App.testWindowEvents.hashchange();
+  assert.equal(App.ui.joinType, "host");
+
+  App.testWindowEvents.hashchange();
+  assert.equal(App.ui.joinType, "breed");
+});
+
+test("member header does not link a selected club to the RRCA website", () => {
+  const App = browser();
+  App.db.hostClubs = [];
+  App.demoSessions.member = true;
+  App.testLocation.hash = "#clubs";
+  App.render();
+  assert.match(App.$("#hdr").innerHTML, /MemberClubHub/);
+  assert.doesNotMatch(App.$("#hdr").innerHTML, /rhinelanderrabbits\.com|class="logo"/);
 });

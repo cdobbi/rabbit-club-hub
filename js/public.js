@@ -783,7 +783,7 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
   /* With the club lists available, "who is this for" is asked at the top of the Join a club page; otherwise the dialog is used. */
   App.promptJoin = (key) => {
     if (App.ui.join?.recipientChoice) return;
-    if (App.db.hostClubs) { App.ui.joinType = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("clubs"); return; }
+    if (App.db.hostClubs) { App.ui.joinType = App.ui.joinTypeOnEntry = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("clubs"); return; }
     App.promptRecipient("join");
   };
   App.actions.startRenewal = (el) => {
