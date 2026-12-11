@@ -915,16 +915,48 @@ test("each available page keeps instructions in a help dialog, not on the page",
   assert.doesNotMatch(App.$("#app").innerHTML, /class="help-btn"/);
 });
 
-test("club pages list host clubs, and the breed section mixes national and specialty clubs without clickable cards", () => {
+test("member club picker filters club types and offers the appropriate membership actions", () => {
   const App = browser();
-  App.db.hostClubs = [{ id: "h", name: "CLAY COUNTY FAIR", city: "SPENCER", state: "IA", type: "Fair", onHub: false }];
-  App.db.nationalClubs = [{ id: "n", name: "American Lop Club", logo: "", taken: false }];
-  App.db.specialtyClubs = [{ id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH", type: "State Specialty" }];
-  const html = App.views.clubs().html;
-  assert.match(html, /Spencer, IA · Fair/);
-  assert.ok(html.indexOf("American Lop Club") < html.indexOf("OHIO CHECKERED GIANT RABBIT CLUB"));
-  assert.match(html, /Williamsburg, OH · State Specialty/);
-  assert.doesNotMatch(html, /<button/);
+  App.db.hostClubs = [
+    { id: "h", name: "CLAY COUNTY FAIR", city: "SPENCER", state: "IA", onHub: false },
+    { id: "listed-host", name: "Hub Host", city: "OMAHA", state: "NE", onHub: true },
+  ];
+  App.db.showClubs = [{ id: "host", name: "Hub Host", secretary: "Host Secretary", email: "host@example.com", members: [] }];
+  App.db.nationalClubs = [
+    { id: "n", name: "American Lop Club", taken: true },
+    { id: "outside", name: "Outside Breed Club", website: "https://example.com/join", email: "breed@example.com" },
+    { id: "email", name: "Email Breed Club", email: "contact@example.com" },
+  ];
+  App.db.specialtyClubs = [{ id: "s", name: "OHIO CHECKERED GIANT RABBIT CLUB", city: "WILLIAMSBURG", state: "OH" }];
+  App.db.breedClubs = [
+    { id: "breed", name: "American Lop Club" },
+    { id: "specialty", name: "OHIO CHECKERED GIANT RABBIT CLUB", secretary: { name: "Breed Secretary", email: "secretary@example.com" } },
+    { id: "other", name: "Unlisted Hub Breed Club", secretary: {} },
+  ];
+  let html = App.views.clubs().html;
+  assert.match(html, /name="join-type" value="breed"/);
+  assert.match(html, /name="join-type" value="host"/);
+  assert.doesNotMatch(html, /CLAY COUNTY FAIR|American Lop Club/);
+
+  App.ui.joinType = "breed";
+  html = App.views.clubs().html;
+  assert.match(html, /data-kind="breed" data-id="breed"/);
+  assert.match(html, /data-kind="breed" data-id="specialty"/);
+  assert.match(html, /data-kind="breed" data-id="other"/);
+  assert.match(html, /href="https:\/\/example.com\/join"[^>]*>Join on website/);
+  assert.match(html, /href="mailto:contact@example.com">Email club/);
+  assert.match(html, /Williamsburg, OH/);
+  assert.match(html, /Breed Secretary/);
+  assert.match(html, /secretary@example.com/);
+  assert.doesNotMatch(html, /CLAY COUNTY FAIR/);
+
+  App.ui.joinType = "host";
+  html = App.views.clubs().html;
+  assert.match(html, /Spencer, IA/);
+  assert.match(html, /data-kind="host" data-id="host"/);
+  assert.match(html, /Host Secretary/);
+  assert.match(html, /host@example.com/);
+  assert.doesNotMatch(html, /American Lop Club/);
   assert.doesNotMatch(App.views.hostclubs().html, /OHIO CHECKERED/);
   assert.match(App.views.hostbreedclubs().html, /OHIO CHECKERED GIANT RABBIT CLUB/);
 });

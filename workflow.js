@@ -202,13 +202,18 @@ const NATIONAL_SQL = `
        (SELECT a.club_id FROM rch_accounts a WHERE a.national_club_id = n.id AND a.status = 'approved') AS claimed_club_id
   FROM rch_national_clubs n`;
 
+const NATIONAL_LOGO_FALLBACKS = new Map([
+  ["American Chinchilla Rabbit Breeders Assoc.", "https://www.acrba.net/img/logo.webp"],
+  ["Champagne d'Argent Rabbit Federation", "https://www.cdarf.us/uploads/b/91d3b3a0-1a90-11ed-9585-c3bcd04615ee/good%20CDARF%20logo.jpg"],
+]);
+
 // The public list shows only what is needed to pick a club; contacts and fees go to signed-in hosts.
 // Test clubs are listed only to test accounts, and test accounts see only test clubs.
 async function nationalClubs(client, detailed, test = false, withReal = false, contact = false) {
   // Test accounts browsing the club cards also get the real clubs, so their logos show; real accounts never get test clubs.
   const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
   return rows.map((n) => ({
-  id: n.id, name: n.name, logo: n.logo_url, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id, website: n.website || "",
+  id: n.id, name: n.name, logo: n.logo_url || NATIONAL_LOGO_FALLBACKS.get(n.name) || null, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id, website: n.website || "",
   ...(contact && !detailed ? { secretary: n.secretary, email: n.email, phone: n.phone, address: n.address || "" } : {}),
   ...(detailed ? {
     secretary: n.secretary, email: n.email, phone: n.phone, address: n.address || "", membership: n.membership, sanctionFees: n.sanction_fees,
