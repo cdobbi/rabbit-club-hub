@@ -241,7 +241,7 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
     };
     return pub("host", `
 <div class="rq">
-<h1>Request a Rhinelander sanction</h1>
+<h1>Request a sanction · ${esc(c.name)}</h1>
 <p class="demo-instruction">Sanctions allow wins at a host club's show to count toward ${esc(c.abbr)} sweepstakes. Email: <a href="mailto:${esc(c.secretary.email)}">${esc(c.secretary.email)}</a>.</p>
 <p class="demo-instruction">After you submit a request, ${esc(c.abbr)} reviews it. Open sanctions are $${c.fees.open}; Youth are $${c.fees.youth}, or free with an Open.</p>
 ${db().breedClubs?.length > 1 ? `<label for="rq-breed">Breed club<select id="rq-breed" onchange="App.actions.chooseRequestClub(this.value)">${db().breedClubs.map((b) => `<option value="${esc(b.id)}" ${b.id === c.id ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></label>` : ""}
@@ -842,7 +842,8 @@ ${App.stepOpen(lastStep, "Dues & payment", amount === undefined ? "" : App.money
  <p class="sub eligibility">${j.region} · USD · ${esc(j.plan)}</p>
  ${select("payment", "How will you pay?", B.payOptions(payClub).map((m) => [m, m === "Card (demo)" ? "Credit card" : m]))}
  ${App.payInstructions(j.payment, "Include who the membership is for.", payClub)}
-  ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p><label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
+  ${breed ? `<p class="demo-instruction">Membership year: July 1-June 30. A 30-day renewal grace period applies; late renewals use new-member rates.</p>` : ""}
+  ${breed && B.isRrca(db().club) ? `<label class="consent"><input type="checkbox" ${j.consent ? "checked" : ""} required onchange="App.ui.join.consent=this.checked">I agree to the <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA rules</a> and <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">Code of Conduct</a> (prepared February 20, 2026; effective July 1, 2026).</label>` : ""}
  <div class="join-actions"><button class="btn" type="submit" ${feeError ? "disabled" : ""}>Submit application</button><button class="btn pay-btn" type="button" data-act="submitJoinAndPay" ${feeError ? "disabled" : ""}>${({ "Card (demo)": "Submit and pay by credit card", Check: "Submit and pay by check", PayPal: "Submit and pay with PayPal →", Venmo: "Submit and pay with Venmo →", Zelle: "Submit and pay with Zelle" })[j.payment] || "Submit and pay"}</button></div>
  </div>${App.stepClose(true)}
 </div></form>`, "Join / Renew", () => App.promptJoin(key));

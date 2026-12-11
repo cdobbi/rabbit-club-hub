@@ -74,6 +74,18 @@ test("RRCA uses July-June terms, new-member rates after grace and explicit condu
   assert.equal(db.households[0].people[0].id, "H1-1");
 });
 
+test("other breed clubs do not require or display RRCA consent", () => {
+  const db = samples.buildSampleSeed();
+  db.club.name = "Example Breed Club";
+  assert.equal(B.submitMembership(db, { ...application(db), consent: false }, B.TODAY).consent, false);
+
+  const App = browser();
+  assert.match(App.views.join("breed").html, /RRCA rules/);
+  App.db.club.name = "Example Breed Club";
+  assert.doesNotMatch(App.views.join("breed").html, /RRCA rules|Code of Conduct/);
+  assert.match(App.views.host().html, /Request a sanction · Example Breed Club/);
+});
+
 test("approval retains linked exhibitors, and decline changes no memberships or payments", () => {
   const db = samples.buildSampleSeed();
   const a = B.submitMembership(db, { ...application(db), action: "renew", plan: "Individual", people: [db.households[0].people[0]] }, B.TODAY);

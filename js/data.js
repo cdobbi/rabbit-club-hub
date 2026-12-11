@@ -56,6 +56,7 @@
     beehiveMembership: "https://beehivestaterabbits.com/become-a-member",
     categories: "https://rrca.breedclubservices.com/",
   };
+  const isRrca = (club) => typeof club?.name === "string" && club.name.trim().replace(/\s+/g, " ").toLowerCase() === "rhinelander rabbit club of america";
   function ageOn(dob, date) {
     officeDate(dob);
     officeDate(date);
@@ -155,7 +156,7 @@
     if (err) throw new Error(err);
     const ageError = extension ? "" : ageEligibilityError(people, date);
     if (ageError) throw new Error(ageError);
-    if (input.clubKey === "breed" && input.consent !== true) throw new Error("Acknowledge the RRCA rules and Code of Conduct before applying.");
+    if (input.clubKey === "breed" && isRrca(db.club) && input.consent !== true) throw new Error("Acknowledge the RRCA rules and Code of Conduct before applying.");
     if (!forOther && clubApplications(db, input.clubKey, input.householdId).some((a) => a.status === "Pending review")) throw new Error("You already have an application waiting for this club. View it under Memberships.");
     const email = contactEmail(input.email);
     if (!PAYMENT_METHODS.includes(input.payment)) throw new Error("Select a payment preference.");
@@ -914,7 +915,7 @@
     });
   }
 
-  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, updateRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, isRrca, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, updateRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
   Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });
