@@ -353,7 +353,7 @@ ${passwordField("signin-password", "Password", "current-password")}
     return { workspace: v.workspace, signin: true, title: "Check your email", html: `<div class="login card">
 <h1>Verify your email</h1><p class="sub">One more step</p>
 <p>${v.failed ? "Your account is created, but the verification email could not be sent." : "We sent a verification link to"} <b>${esc(v.email)}</b>.</p>
-<p>${v.failed ? "Use the button below to send the link again." : "Open the email and select the verification link. It takes you straight into your hub and expires after 24 hours."}</p>
+<p>${v.failed ? "Use the button below to send the link again." : v.workspace === "member" ? "Open the email and select the verification link. It takes you straight into your hub and expires after 24 hours." : "Open the email and select the verification link. Club access requires approval. The link expires after 24 hours."}</p>
 <p id="resend-note" class="access-help" hidden></p>
 <button class="btn block" type="button" data-act="resendVerification">${v.failed ? "Try sending the email again" : "Resend verification email"}</button>
 <p style="font-size:13px"><a href="#signin/${esc(v.workspace)}" data-go="signin/${esc(v.workspace)}">Back to sign in</a></p></div>` };
@@ -371,7 +371,7 @@ ${passwordField("signin-password", "Password", "current-password")}
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
     return { workspace, signin: true, title: "Create an account", html: `<form id="create-account" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.createAccount()">
 <h1>Create an account</h1><p class="sub">${names[workspace]}</p>
-${workspace === "breed" && App.breedSignupField ? App.breedSignupField() : workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : '<label for="account-member-name">Your name</label><input id="account-member-name" maxlength="200" required>'}
+${workspace === "breed" && App.breedSignupField ? App.breedSignupField() : workspace === "show" && App.hostSignupField ? App.hostSignupField() : workspace !== "member" ? '<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required>' : '<label for="account-member-name">Your name</label><input id="account-member-name" maxlength="200" required>'}
 <label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required value="${esc(App.ui.signupDraft?.email || "")}">
 ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
@@ -407,6 +407,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     const form = App.$("#create-account");
     if (!form.reportValidity()) return;
     if (form.dataset.workspace === "breed" && !App.ui.signupClub) return App.toast("Choose your breed club.");
+    if (form.dataset.workspace === "show" && !App.ui.signupHostClub) return App.toast("Choose your host club.");
     if (App.$("#account-password").value !== App.$("#account-confirm-password").value) return App.toast("Passwords do not match.");
     const errorRow = App.$("#create-account-error");
     if (errorRow) errorRow.hidden = true;
@@ -422,11 +423,13 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         password: App.$("#account-password").value,
         confirmPassword: App.$("#account-confirm-password").value,
         workspace: form.dataset.workspace,
-        ...(form.dataset.workspace === "show" || (form.dataset.workspace === "breed" && !App.ui.signupClub.nationalId) ? { clubName: App.$("#account-club-name").value } : {}),
+        ...((form.dataset.workspace === "show" && !App.ui.signupHostClub.hostId) || (form.dataset.workspace === "breed" && !App.ui.signupClub.nationalId && !App.ui.signupClub.breedClubId) ? { clubName: App.$("#account-club-name").value } : {}),
+        ...(form.dataset.workspace === "show" && App.ui.signupHostClub.hostId ? { hostClubId: App.ui.signupHostClub.hostId } : {}),
         ...(form.dataset.workspace === "breed" && App.ui.signupClub.nationalId ? { nationalClubId: App.ui.signupClub.nationalId } : {}),
+        ...(form.dataset.workspace === "breed" && App.ui.signupClub.breedClubId ? { breedClubId: App.ui.signupClub.breedClubId } : {}),
         ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
       });
-      App.ui.signupClub = App.ui.signupDraft = null;
+      App.ui.signupClub = App.ui.signupHostClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (verification === "sent" || verification === "failed") {
         App.ui.verifyEmail = { email: signupEmail, workspace: account.workspace, failed: verification === "failed" };
@@ -493,12 +496,20 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         workspace: form.dataset.workspace,
       });
       if (!account) throw new Error("The account session could not be opened.");
+      App.db = B.buildSeed();
+      App.demoSessions = {};
+      delete App.ui.clubAccess;
+      delete App.ui.clubAccessError;
+      delete App.ui.adminAccounts;
+      delete App.ui.adminClubAccess;
+      delete App.ui.adminActivity;
       App.auth.session = account;
       App.startAccountActivityTracking();
       if (account.is_admin && form.dataset.workspace === "show") {
         location.hash = "showadmin";
         location.reload();
       } else if (account.is_admin) App.go("accountapprovals");
+      else if (["show", "breed"].includes(account.workspace) && !account.club_id) App.go("clubaccess");
       else {
         await App.openAccountPages(account);
         const routes = { show: "showadmin", breed: "admin", member: "me" };
@@ -532,6 +543,11 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       delete App.ui.adminTab;
       delete App.ui.adminActivity;
       delete App.ui.adminActivityError;
+      delete App.ui.clubAccess;
+      delete App.ui.clubAccessError;
+      delete App.ui.adminClubAccess;
+      delete App.ui.adminClubAccessError;
+      delete App.ui.clubSelectionPurpose;
       clearTimeout(adminActivityRefreshTimer);
       App.go("welcome");
     } catch (error) {
@@ -539,6 +555,115 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       App.toast(error.message);
     }
   };
+  App.actions.loadClubAccess = async () => {
+    if (App.ui.clubAccessLoading) return;
+    App.ui.clubAccessLoading = true;
+    try {
+      const session = await App.accountRequest("session");
+      App.auth.session = session.account;
+      App.ui.clubAccess = await App.accountRequest("club-access");
+      delete App.ui.clubAccessError;
+    } catch (error) {
+      App.ui.clubAccessError = error.message;
+      App.reportError(error);
+    } finally {
+      App.ui.clubAccessLoading = false;
+      if (location.hash === "#clubaccess") App.render();
+    }
+  };
+  App.actions.selectAccessClub = async (button) => {
+    button.disabled = true;
+    try {
+      const { account } = await App.accountRequest("club-access/select", { clubId: button.dataset.club });
+      App.auth.session = account;
+      await App.openAccountPages(account);
+      delete App.ui.clubAccess;
+      App.go(account.workspace === "show" ? "showadmin" : "admin");
+    } catch (error) { App.reportError(error); App.toast(error.message); button.disabled = false; }
+  };
+  App.actions.requestAccessClub = async () => {
+    const clubId = App.$("#access-club").value;
+    if (!clubId) return App.toast("Choose a club.");
+    try {
+      await App.accountRequest("club-access/request", { clubId });
+      App.toast("Access requested.");
+      await App.actions.loadClubAccess();
+    } catch (error) { App.reportError(error); App.toast(error.message); }
+  };
+  App.requestSelectedClub = async (choice) => {
+    try {
+      await App.accountRequest("club-access/request", choice);
+      delete App.ui.clubSelectionPurpose;
+      delete App.ui.clubAccess;
+      App.toast("Access requested.");
+      App.go("clubaccess");
+    } catch (error) { App.reportError(error); App.toast(error.message); }
+  };
+  App.actions.requestOtherClub = () => {
+    App.ui.clubSelectionPurpose = "request";
+    App.go(App.auth.session.workspace === "show" ? "choosehostclub" : "chooseclub");
+  };
+  App.actions.requestUnlistedClub = () => {
+    const form = App.$("#request-unlisted-club");
+    if (form.reportValidity()) return App.requestSelectedClub({ clubName: App.$("#request-club-name").value });
+  };
+  V.requestunlistedclub = () => ({
+    workspace: "entry", signin: true, title: "Request club access",
+    html: `<form id="request-unlisted-club" class="login card" onsubmit="event.preventDefault();App.actions.requestUnlistedClub()"><h1>Request club access</h1><label for="request-club-name">Club name</label><input id="request-club-name" maxlength="200" required><button class="btn" type="submit">Request access</button><p><a href="#clubaccess" data-go="clubaccess">Back</a></p></form>`,
+  });
+  App.actions.manageClubAccess = async (button) => {
+    const action = button.dataset.action;
+    if (action === "remove" && !window.confirm("Remove this person's access to the club?")) return;
+    button.disabled = true;
+    try {
+      await App.accountRequest("club-access/manage", {
+        clubId: button.dataset.club, accountId: button.dataset.id, action, position: button.dataset.position,
+      });
+      App.toast("Club access updated.");
+      if (App.auth.session?.is_admin) await App.actions.loadAdminClubAccess();
+      else await App.actions.loadClubAccess();
+    } catch (error) { App.reportError(error); App.toast(error.message); button.disabled = false; }
+  };
+  const accessButton = (clubId, accountId, action, label, position = "") =>
+    `<button type="button" class="btn sm ghost" data-act="manageClubAccess" data-club="${esc(clubId)}" data-id="${esc(accountId)}" data-action="${action}" data-position="${position}">${label}</button>`;
+  V.clubaccess = () => {
+    const account = App.auth?.session, access = App.ui.clubAccess;
+    const allowed = account && !account.is_admin && ["show", "breed"].includes(account.workspace);
+    let content = "";
+    if (App.ui.clubAccessError) content = `<p class="err">${esc(App.ui.clubAccessError)}</p><button class="btn" data-act="loadClubAccess">Retry</button>`;
+    else if (!access) content = "<p>Loading club access…</p>";
+    else {
+      const clubs = access.clubs.map((club) => `<li>${esc(club.name)} — ${club.status === "approved" ? `Approved ${club.id === account.club_id ? "(current)" : ""} <button class="btn sm" data-act="selectAccessClub" data-club="${esc(club.id)}">Open</button>` : "Awaiting approval"}</li>`).join("");
+      const choices = access.available.map((club) => `<option value="${esc(club.id)}">${esc(club.name)}</option>`).join("");
+      const members = access.members.map((member) => `<tr><td>${esc(member.email)}</td><td>${esc(member.status)}${member.is_secretary ? " · Secretary" : ""}${member.is_president ? " · President" : ""}${!member.email_verified ? " · Email unverified" : ""}</td><td>${member.status === "pending" && member.email_verified ? accessButton(account.club_id, member.id, "approve", "Approve") : ""}${member.status === "approved" ? accessButton(account.club_id, member.id, "designate", "Make secretary", "secretary") + accessButton(account.club_id, member.id, "designate", "Make president", "president") : ""}${accessButton(account.club_id, member.id, "remove", "Remove")}</td></tr>`).join("");
+      content = `<h2>Your clubs</h2><ul>${clubs || "<li>No club access yet.</li>"}</ul>
+${choices ? `<label for="access-club">Request access to another club</label><select id="access-club"><option value="">Choose a club</option>${choices}</select><button class="btn sm" data-act="requestAccessClub">Request access</button>` : ""}
+<p><button class="btn sm ghost" data-act="requestOtherClub">Choose another club</button></p>
+${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class="card scroll sheet"><table><thead><tr><th>Email</th><th>Access</th><th>Actions</th></tr></thead><tbody>${members || '<tr><td colspan="3">No accounts.</td></tr>'}</tbody></table></div>` : ""}
+<p><button class="btn sm ghost" data-act="loadClubAccess">Refresh</button></p>`;
+    }
+    return { workspace: "entry", signin: true, title: "Club access", html: allowed
+      ? `<h1>Club access</h1>${content}<button class="btn ghost" data-act="signOutAccount">Sign out</button>`
+      : '<div class="card"><h1>Club access</h1><p>Sign in to a club account.</p></div>',
+      after: allowed && !access && !App.ui.clubAccessError ? App.actions.loadClubAccess : null };
+  };
+  App.actions.loadAdminClubAccess = async () => {
+    if (App.ui.adminClubAccessLoading) return;
+    App.ui.adminClubAccessLoading = true;
+    try {
+      App.ui.adminClubAccess = (await App.accountRequest("admin/club-access")).requests;
+      delete App.ui.adminClubAccessError;
+    } catch (error) {
+      App.ui.adminClubAccessError = error.message;
+      App.reportError(error);
+    } finally {
+      App.ui.adminClubAccessLoading = false;
+      if (location.hash === "#accountapprovals") App.render();
+    }
+  };
+  const adminClubAccessView = (rows) => `<p><button class="btn sm ghost" data-act="loadAdminClubAccess">Refresh</button></p>
+<div class="card scroll sheet"><table><thead><tr><th>Club</th><th>Account</th><th>Access</th><th>Actions</th></tr></thead><tbody>${rows.map((row) =>
+    `<tr><td>${esc(row.name)} (${row.workspace === "show" ? "Host" : "Breed"})</td><td>${esc(row.email)}</td><td>${esc(row.status)}${row.is_secretary ? " · Secretary" : ""}${row.is_president ? " · President" : ""}${!row.email_verified ? " · Email unverified" : ""}</td><td>${row.status === "pending" && !row.has_approved && row.email_verified ? accessButton(row.club_id, row.account_id, "approve", "Approve first account") : ""}${row.status === "approved" && !row.has_secretary ? accessButton(row.club_id, row.account_id, "designate", "Make secretary", "secretary") : ""}${row.status === "approved" && !row.has_president ? accessButton(row.club_id, row.account_id, "designate", "Make president", "president") : ""}</td></tr>`).join("") || '<tr><td colspan="4">No club accounts.</td></tr>'}</tbody></table></div>`;
   App.actions.loadAdminAccounts = async () => {
     if (App.ui.adminAccountsLoading) return;
     App.ui.adminAccountsLoading = true;
@@ -663,7 +788,11 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     const locked = rows?.filter((row) => !!row.locked_at && !row.archived_at).length || 0;
     const archived = rows?.filter((row) => !!row.archived_at).length || 0;
     const tab = App.ui.adminTab || "overview";
-    const contents = tab === "activity"
+    const contents = tab === "clubs"
+      ? App.ui.adminClubAccessError
+        ? `<p class="err">${esc(App.ui.adminClubAccessError)}</p><button class="btn" data-act="loadAdminClubAccess">Retry</button>`
+        : !App.ui.adminClubAccess ? "<p>Loading club access…</p>" : adminClubAccessView(App.ui.adminClubAccess)
+      : tab === "activity"
       ? App.ui.adminActivityError
         ? `<p class="err">${esc(App.ui.adminActivityError)}</p><button class="btn" data-act="loadAdminActivity">Retry</button>`
         : !App.ui.adminActivity ? "<p>Loading activity…</p>" : adminActivityView(App.ui.adminActivity)
@@ -688,9 +817,10 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       ? `<div class="admin-console"><div class="login card"><h1>Administration</h1><p>Administrator access is required.</p></div></div>`
       : `<section class="admin-console">
 <div class="row" style="flex-wrap:wrap"><div><h1>Administration</h1><p class="sub">Private app administration · ${esc(ADMIN_EMAIL)}</p></div><div class="quick-actions"><a class="btn ghost" href="#changepassword" data-go="changepassword">Change password</a><button class="btn ghost" data-act="signOutAccount">Sign out</button></div></div>
-<div class="tabs"><a class="${tab === "overview" ? "on" : ""}" onclick="App.ui.adminTab='overview';App.render()">Overview</a><a class="${tab === "accounts" ? "on" : ""}" onclick="App.ui.adminTab='accounts';App.render()">Accounts (${rows?.length ?? "…"})</a><a class="${tab === "activity" ? "on" : ""}" onclick="App.ui.adminTab='activity';App.actions.loadAdminActivity()">Activity</a></div>${contents}
+<div class="tabs"><a class="${tab === "overview" ? "on" : ""}" onclick="App.ui.adminTab='overview';App.render()">Overview</a><a class="${tab === "accounts" ? "on" : ""}" onclick="App.ui.adminTab='accounts';App.render()">Accounts (${rows?.length ?? "…"})</a><a class="${tab === "clubs" ? "on" : ""}" onclick="App.ui.adminTab='clubs';App.actions.loadAdminClubAccess()">Club access</a><a class="${tab === "activity" ? "on" : ""}" onclick="App.ui.adminTab='activity';App.actions.loadAdminActivity()">Activity</a></div>${contents}
 </section>`,
-      after: allowed && !rows && !App.ui.adminAccountsError ? App.actions.loadAdminAccounts
+      after: allowed && tab === "clubs" && !App.ui.adminClubAccess && !App.ui.adminClubAccessError && !App.ui.adminClubAccessLoading ? App.actions.loadAdminClubAccess
+        : allowed && !rows && !App.ui.adminAccountsError ? App.actions.loadAdminAccounts
         : allowed && tab === "activity" && !App.ui.adminActivity && !App.ui.adminActivityError && !App.ui.adminActivityLoading ? App.actions.loadAdminActivity : null };
   };
   V.resetpassword = (token = "") => ({
@@ -784,6 +914,7 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
       App.ui.hostContact = null;
       delete App.ui.steps["publish-steps"];
     }
+    App.demoSessions = {};
     if (workspace === "member") App.demoSessions.memberId = memberId;
     delete App.ui.signinVerification;
     App.demoSessions[workspace] = true;

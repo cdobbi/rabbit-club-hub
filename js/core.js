@@ -324,6 +324,12 @@ ${navigation(nav, on)}
       return;
     }
     const adminHostView = App.auth?.session?.is_admin && HOST_VIEWS.has(name);
+    if (App.auth?.enabled && !App.auth.session?.is_admin &&
+        ["show", "breed"].includes(App.auth.session?.workspace) && !App.auth.session.club_id &&
+        !["clubaccess", "chooseclub", "choosehostclub", "requestunlistedclub", "welcome", "signin", "checkemail"].includes(name)) {
+      App.go("clubaccess");
+      return;
+    }
     if (adminHostView && name !== "showadmin" && !App.db.showClubs.length) {
       App.toast("No host clubs on file.");
       App.go("showadmin");
@@ -343,7 +349,7 @@ ${navigation(nav, on)}
     const workspaceSignedIn = App.auth?.enabled
       ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
       : App.demoSessions[workspace];
-    if (!["signin", "createaccount", "chooseclub", "checkemail"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
+    if (!["signin", "createaccount", "chooseclub", "choosehostclub", "checkemail"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;
@@ -361,6 +367,9 @@ ${navigation(nav, on)}
     App.$("#hdr").classList.remove("nav-open");
     App.$("#app").className = ["admin", "accountapprovals", "resetpassword", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
+    if (App.auth?.enabled && !App.auth.session?.is_admin && ["show", "breed"].includes(App.auth.session?.workspace)) {
+      App.$("#hdr").insertAdjacentHTML("beforeend", '<a href="#clubaccess" data-go="clubaccess">Club access</a>');
+    }
     App.$("#hdr").insertAdjacentHTML("beforeend", '<a class="admin-link" href="#adminsignin" data-go="adminsignin">Administration</a>');
     App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);

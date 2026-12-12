@@ -249,6 +249,40 @@ function browser() {
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
 
+test("club signup offers searchable host cards and already-listed breed clubs", async () => {
+  const App = browser();
+  App.auth = { enabled: true };
+  App.ui.signupHostClubs = [{ id: "host-1", name: "Test Host Club", city: "Ogden", state: "UT" }];
+  App.ui.nationalClubs = [{ id: "breed-1", name: "Test Breed Club", taken: true }];
+  App.ui.unlistedBreedClubs = [{ id: "breed-2", name: "Unlisted Breed Club" }];
+  let route;
+  App.go = (value) => { route = value; };
+  assert.match(App.views.choosehostclub().html, /Search host clubs/);
+  assert.match(App.views.choosehostclub().html, /Test Host Club/);
+  assert.match(App.views.choosehostclub().html, /My club isn't listed/);
+  await App.actions.pickSignupHostClub({ dataset: { id: "host-1" } });
+  assert.equal(route, "createaccount/show");
+  assert.match(App.views.createaccount("show").html, /Test Host Club/);
+  assert.match(App.views.chooseclub().html, /Test Breed Club/);
+  assert.match(App.views.chooseclub().html, /Unlisted Breed Club/);
+  await App.actions.pickSignupClub({ dataset: { id: "breed-2" } });
+  assert.equal(route, "createaccount/breed");
+  assert.match(App.views.createaccount("breed").html, /Unlisted Breed Club/);
+  App.ui.verifyEmail = { email: "test@example.com", workspace: "show" };
+  assert.match(App.views.checkemail().html, /Club access requires approval/);
+});
+
+test("the sample tour signs out the previous hub when another hub opens", () => {
+  const App = browser();
+  App.demoSessions = { breed: true };
+  App.ui.signinVerification = { workspace: "member", memberId: "H1" };
+  App.go = () => {};
+  App.actions.completeDemoSignIn();
+  assert.equal(App.demoSessions.member, true);
+  assert.equal(App.demoSessions.breed, undefined);
+  assert.equal(App.demoSessions.show, undefined);
+});
+
 test("Stripe sandbox checkout is shown only for test members and test breed clubs", () => {
   const App = browser();
   App.auth = { enabled: true, session: { workspace: "member", is_test: true, member_id: "H1" } };

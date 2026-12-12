@@ -51,18 +51,20 @@ function sessionHash(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function createAccounts(databaseUrl) {
+function createAccounts(databaseUrl, options = {}) {
   if (typeof databaseUrl !== "string" || !databaseUrl) throw new Error("DATABASE_URL is required.");
   const pool = new Pool({ connectionString: databaseUrl });
-  const mailer = createMailer();
+  const mailer = options.mailer || createMailer();
 
   async function createSession(connection, accountId) {
     const token = crypto.randomBytes(32).toString("hex");
     const hash = sessionHash(token);
     await connection.query(
       `WITH created AS (
-         INSERT INTO rch_sessions (token_hash, account_id, expires_at)
-         VALUES ($1, $2, now() + interval '12 hours')
+         INSERT INTO rch_sessions (token_hash, account_id, expires_at, active_club_id)
+         VALUES ($1, $2, now() + interval '12 hours',
+           (SELECT club_id FROM rch_club_access WHERE account_id = $2 AND status = 'approved'
+            ORDER BY requested_at, club_id LIMIT 1))
          RETURNING token_hash, account_id
        )
        INSERT INTO rch_activity_sessions (id, token_hash, account_id)
@@ -184,6 +186,34 @@ function createAccounts(databaseUrl) {
       );
       await migrateSharedRecords(client);
       await migrateWorkflow(client);
+      await client.query(`
+        ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS national_directory_id uuid REFERENCES rch_national_clubs(id);
+        UPDATE rch_clubs c SET national_directory_id = a.national_club_id
+          FROM rch_accounts a
+          WHERE a.club_id = c.id AND a.national_club_id IS NOT NULL AND c.national_directory_id IS NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS rch_clubs_national_directory_idx
+          ON rch_clubs(national_directory_id, is_test) WHERE national_directory_id IS NOT NULL;
+        ALTER TABLE rch_clubs ADD COLUMN IF NOT EXISTS host_directory_id uuid REFERENCES rch_national_host_clubs(id);
+        CREATE UNIQUE INDEX IF NOT EXISTS rch_clubs_host_directory_idx
+          ON rch_clubs(host_directory_id, is_test) WHERE host_directory_id IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS rch_club_access (
+          account_id uuid NOT NULL REFERENCES rch_accounts(id),
+          club_id uuid NOT NULL REFERENCES rch_clubs(id),
+          status text NOT NULL CHECK (status IN ('pending', 'approved', 'revoked')),
+          is_secretary boolean NOT NULL DEFAULT false,
+          is_president boolean NOT NULL DEFAULT false,
+          requested_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (account_id, club_id)
+        );
+        ALTER TABLE rch_sessions ADD COLUMN IF NOT EXISTS active_club_id uuid REFERENCES rch_clubs(id);
+        INSERT INTO rch_club_access (account_id, club_id, status)
+          SELECT id, club_id, 'approved' FROM rch_accounts
+          WHERE workspace IN ('show', 'breed') AND club_id IS NOT NULL
+          ON CONFLICT (account_id, club_id) DO NOTHING;
+        UPDATE rch_sessions s SET active_club_id = a.club_id
+          FROM rch_accounts a JOIN rch_club_access ca ON ca.account_id = a.id AND ca.club_id = a.club_id
+          WHERE s.account_id = a.id AND s.active_club_id IS NULL AND ca.status = 'approved';
+      `);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -242,7 +272,70 @@ function createAccounts(databaseUrl) {
     }
   }
 
-  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId }, origin = "") {
+  function validateClubChoice(workspace, { clubName, nationalClubId, hostClubId, breedClubId }) {
+    if (nationalClubId !== undefined && (workspace !== "breed" || typeof nationalClubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(nationalClubId))) {
+      throw new AccountError("Choose a breed club from the list.");
+    }
+    if (hostClubId !== undefined && (workspace !== "show" || typeof hostClubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(hostClubId))) {
+      throw new AccountError("Choose a host club from the list.");
+    }
+    if (breedClubId !== undefined && (workspace !== "breed" || typeof breedClubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(breedClubId))) {
+      throw new AccountError("Choose a breed club from the list.");
+    }
+    if (workspace !== "member" && !nationalClubId && !hostClubId && !breedClubId) {
+      if (typeof clubName !== "string" || !clubName.trim() || clubName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(clubName)) {
+        throw new AccountError("Enter a club name of at most 200 characters.");
+      }
+    }
+  }
+
+  async function resolveClub(client, workspace, { clubName, nationalClubId, hostClubId, breedClubId }, isTest = false) {
+    validateClubChoice(workspace, { clubName, nationalClubId, hostClubId, breedClubId });
+    let clubId = null, hostDirectoryId = null;
+    if (breedClubId) {
+      const { rows: [existing] } = await client.query("SELECT id, name FROM rch_clubs WHERE id = $1 AND workspace = 'breed' AND is_test = $2", [breedClubId, isTest]);
+      if (!existing) throw new AccountError("Choose a breed club from the list.");
+      clubId = existing.id;
+      clubName = existing.name;
+    }
+    if (nationalClubId) {
+      const { rows: [national] } = await client.query("SELECT id, name FROM rch_national_clubs WHERE id = $1 AND (is_test = $2 OR ($2 AND NOT is_test)) FOR UPDATE", [nationalClubId, isTest]);
+      if (!national) throw new AccountError("Choose a breed club from the list.");
+      const { rows: [existing] } = await client.query("SELECT id FROM rch_clubs WHERE national_directory_id = $1 AND is_test = $2", [national.id, isTest]);
+      clubId = existing?.id || null;
+      clubName = national.name;
+    }
+    if (hostClubId) {
+      const { rows: [host] } = await client.query("SELECT id, name FROM rch_national_host_clubs WHERE id = $1 AND section = 'host' FOR UPDATE", [hostClubId]);
+      if (host) {
+        hostDirectoryId = host.id;
+        clubName = host.name;
+        const { rows: [existing] } = await client.query("SELECT id FROM rch_clubs WHERE host_directory_id = $1 AND is_test = $2", [host.id, isTest]);
+        clubId = existing?.id || null;
+        if (!clubId) {
+          const { rows: matching } = await client.query("SELECT id FROM rch_clubs WHERE workspace = 'show' AND is_test = $2 AND host_directory_id IS NULL AND lower(trim(name)) = lower(trim($1))", [host.name, isTest]);
+          const { rows: [directory] } = await client.query("SELECT count(*)::integer AS count FROM rch_national_host_clubs WHERE section = 'host' AND lower(trim(name)) = lower(trim($1))", [host.name]);
+          if (matching.length === 1 && directory.count === 1) clubId = matching[0].id;
+          else if (matching.length) throw new AccountError("This host club may already have a workspace. Contact the administrator before creating another.");
+        }
+      } else {
+        const { rows: [existing] } = await client.query("SELECT id, name FROM rch_clubs WHERE id = $1 AND workspace = 'show' AND is_test = $2", [hostClubId, isTest]);
+        if (!existing) throw new AccountError("Choose a host club from the list.");
+        clubId = existing.id;
+        clubName = existing.name;
+      }
+    }
+    if (!clubId) {
+      clubId = crypto.randomUUID();
+      await client.query(
+        "INSERT INTO rch_clubs (id, name, workspace, is_test, national_directory_id, host_directory_id) VALUES ($1, $2, $3, $4, $5, $6)",
+        [clubId, clubName.trim(), workspace, isTest, nationalClubId || null, hostDirectoryId],
+      );
+    }
+    return { clubId, clubName: clubName.trim() };
+  }
+
+  async function createAccount({ email, password, confirmPassword, workspace, clubName, memberName, nationalClubId, hostClubId, breedClubId }, origin = "") {
     email = normalizeEmail(email);
     if (!WORKSPACES.has(workspace)) throw new AccountError("Choose a valid workspace.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
@@ -251,16 +344,7 @@ function createAccounts(databaseUrl) {
         throw new AccountError("Enter your name, up to 200 characters.");
       }
       memberName = memberName.trim();
-    }
-    if (nationalClubId !== undefined && (workspace !== "breed" || typeof nationalClubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(nationalClubId))) {
-      throw new AccountError("Choose a breed club from the list.");
-    }
-    if (workspace !== "member" && !nationalClubId) {
-      if (typeof clubName !== "string" || !clubName.trim() || clubName.trim().length > 200 || /[\u0000-\u001f\u007f]/.test(clubName)) {
-        throw new AccountError("Enter a club name of at most 200 characters.");
-      }
-      clubName = clubName.trim();
-    }
+    } else validateClubChoice(workspace, { clubName, nationalClubId, hostClubId, breedClubId });
     if (!mailer.configured || !origin) {
       throw new AccountError("Email verification is unavailable. Configure email delivery before creating an account.");
     }
@@ -268,25 +352,15 @@ function createAccounts(databaseUrl) {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      let national = null;
-      if (nationalClubId) {
-        ({ rows: [national] } = await client.query("SELECT id, name, email, requests_to, reports_to FROM rch_national_clubs WHERE id = $1 AND is_test = false FOR UPDATE", [nationalClubId]));
-        if (!national) throw new AccountError("Choose a breed club from the list.");
-        const { rows: taken } = await client.query("SELECT 1 FROM rch_accounts WHERE national_club_id = $1 AND status = 'approved'", [national.id]);
-        if (taken.length) throw new AccountError("That breed club already has an account.");
-        clubName = national.name;
-      }
-      const clubId = workspace === "member" ? null : crypto.randomUUID();
-      if (clubId) {
-        await client.query("INSERT INTO rch_clubs (id, name, workspace) VALUES ($1, $2, $3)", [clubId, clubName, workspace]);
-      }
+      let clubId = null;
+      if (workspace !== "member") ({ clubId, clubName } = await resolveClub(client, workspace, { clubName, nationalClubId, hostClubId, breedClubId }));
       const { rows } = await client.query(
-        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id, national_club_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, email, workspace, status, is_admin`,
-        [crypto.randomUUID(), email, workspace, passwordHash, "approved", clubId, national?.id || null],
+        `INSERT INTO rch_accounts (id, email, workspace, password_hash, status, club_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, email, workspace, status, is_admin`,
+        [crypto.randomUUID(), email, workspace, passwordHash, "approved", clubId],
       );
       const account = rows[0];
-      if (national) await claimNationalClub(client, clubId, national.id);
+      if (clubId) await client.query("INSERT INTO rch_club_access (account_id, club_id, status) VALUES ($1, $2, 'pending')", [account.id, clubId]);
       if (workspace === "member") {
         await client.query("INSERT INTO rch_members (id, name, email, account_id) VALUES ($1, $2, $3, $4)", [crypto.randomUUID(), memberName, email, account.id]);
       }
@@ -339,14 +413,168 @@ function createAccounts(databaseUrl) {
     const { rows } = await pool.query(
       `SELECT a.id, a.email, a.workspace,
               (a.is_admin AND lower(trim(a.email)) = $2) AS is_admin,
-              a.is_test, a.club_id, m.id AS member_id
+              a.is_test, ca.club_id, m.id AS member_id,
+              COALESCE(ca.is_secretary, false) AS is_secretary,
+              COALESCE(ca.is_president, false) AS is_president
        FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
+       LEFT JOIN rch_club_access ca ON ca.account_id = a.id AND ca.club_id = s.active_club_id AND ca.status = 'approved'
        LEFT JOIN rch_members m ON m.account_id = a.id
        WHERE s.token_hash = $1 AND s.expires_at > now()
          AND a.locked_at IS NULL AND a.archived_at IS NULL`,
       [hash, ADMIN_EMAIL],
     );
     return rows[0] || null;
+  }
+
+  async function listClubAccess(token) {
+    const account = await getSession(token);
+    if (!account || !["breed", "show"].includes(account.workspace) || account.is_admin) {
+      throw new AccountError("Sign in to a club account.");
+    }
+    const { rows: clubs } = await pool.query(
+      `SELECT c.id, c.name, ca.status, ca.is_secretary, ca.is_president
+       FROM rch_club_access ca JOIN rch_clubs c ON c.id = ca.club_id
+       WHERE ca.account_id = $1 AND ca.status <> 'revoked' ORDER BY c.name, c.id`,
+      [account.id],
+    );
+    const { rows: available } = await pool.query(
+      `SELECT c.id, c.name FROM rch_clubs c
+       WHERE c.workspace = $1 AND c.is_test = $2
+         AND NOT EXISTS (SELECT 1 FROM rch_club_access ca WHERE ca.club_id = c.id AND ca.account_id = $3 AND ca.status <> 'revoked')
+       ORDER BY c.name, c.id`,
+      [account.workspace, account.is_test, account.id],
+    );
+    let members = [];
+    if (account.club_id && (account.is_secretary || account.is_president)) {
+      ({ rows: members } = await pool.query(
+        `SELECT a.id, a.email, a.email_verified, ca.status, ca.is_secretary, ca.is_president
+         FROM rch_club_access ca JOIN rch_accounts a ON a.id = ca.account_id
+         WHERE ca.club_id = $1 AND ca.status <> 'revoked' ORDER BY a.email`,
+        [account.club_id],
+      ));
+    }
+    return { clubs, available, members };
+  }
+
+  async function requestClubAccess(token, choice) {
+    const account = await getSession(token);
+    if (!account || !["breed", "show"].includes(account.workspace) || account.is_admin) throw new AccountError("Sign in to a club account.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      let clubId = choice.clubId;
+      if (clubId) {
+        if (typeof clubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clubId)) throw new AccountError("Choose a valid club.");
+        const { rows: [club] } = await client.query("SELECT id FROM rch_clubs WHERE id = $1 AND workspace = $2 AND is_test = $3", [clubId, account.workspace, account.is_test]);
+        if (!club) throw new AccountError("Choose a valid club.");
+      } else {
+        ({ clubId } = await resolveClub(client, account.workspace, choice, account.is_test));
+      }
+      const result = await client.query(
+        `INSERT INTO rch_club_access (account_id, club_id, status) VALUES ($1, $2, 'pending')
+         ON CONFLICT (account_id, club_id) DO UPDATE SET status = 'pending', requested_at = now()
+         WHERE rch_club_access.status = 'revoked'
+         RETURNING status`,
+        [account.id, clubId],
+      );
+      if (!result.rows.length) throw new AccountError("You already have access or a pending request for this club.");
+      await client.query("COMMIT");
+      return { requested: true };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function selectClub(token, clubId) {
+    const hash = sessionHash(token);
+    if (!hash || typeof clubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clubId)) throw new AccountError("Choose a valid club.");
+    const { rows } = await pool.query(
+      `UPDATE rch_sessions s SET active_club_id = ca.club_id
+       FROM rch_club_access ca JOIN rch_accounts a ON a.id = ca.account_id JOIN rch_clubs c ON c.id = ca.club_id
+       WHERE s.token_hash = $1 AND s.expires_at > now() AND s.account_id = a.id
+         AND ca.club_id = $2 AND ca.status = 'approved' AND c.workspace = a.workspace
+         AND a.locked_at IS NULL AND a.archived_at IS NULL RETURNING s.account_id`,
+      [hash, clubId],
+    );
+    if (!rows.length) throw new AccountError("You do not have access to that club.");
+    return { account: await getSession(token) };
+  }
+
+  async function listClubRequests(token) {
+    if (!await administratorForToken(pool, token)) throw new AccountError("Administrator access is required.");
+    const { rows } = await pool.query(
+      `SELECT c.id AS club_id, c.name, c.workspace, a.id AS account_id, a.email, a.email_verified,
+              ca.status, ca.is_secretary, ca.is_president,
+              EXISTS (SELECT 1 FROM rch_club_access x WHERE x.club_id = c.id AND x.status = 'approved') AS has_approved,
+              EXISTS (SELECT 1 FROM rch_club_access x WHERE x.club_id = c.id AND x.status = 'approved' AND x.is_secretary) AS has_secretary,
+              EXISTS (SELECT 1 FROM rch_club_access x WHERE x.club_id = c.id AND x.status = 'approved' AND x.is_president) AS has_president
+       FROM rch_club_access ca JOIN rch_clubs c ON c.id = ca.club_id
+       JOIN rch_accounts a ON a.id = ca.account_id
+       WHERE ca.status <> 'revoked' ORDER BY c.name, a.email`,
+    );
+    return { requests: rows };
+  }
+
+  async function manageClubAccess(token, { clubId, accountId, action, position }) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuid.test(clubId || "") || !uuid.test(accountId || "") || !["approve", "remove", "designate"].includes(action)) throw new AccountError("Choose a valid club and account.");
+    if (action === "designate" && !["secretary", "president"].includes(position)) throw new AccountError("Choose a valid position.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows: [club] } = await client.query("SELECT id FROM rch_clubs WHERE id = $1 FOR UPDATE", [clubId]);
+      if (!club) throw new AccountError("Club not found.");
+      const administrator = await administratorForToken(client, token, true);
+      const hash = sessionHash(token);
+      const { rows: [officer] } = await client.query(
+        `SELECT ca.account_id FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
+         JOIN rch_club_access ca ON ca.account_id = a.id AND ca.club_id = s.active_club_id
+         WHERE s.token_hash = $1 AND s.expires_at > now() AND ca.club_id = $2 AND ca.status = 'approved'
+           AND (ca.is_secretary OR ca.is_president) AND a.locked_at IS NULL AND a.archived_at IS NULL`,
+        [hash, clubId],
+      );
+      const { rows: [target] } = await client.query(
+        `SELECT ca.status, a.email_verified, a.locked_at, a.archived_at
+         FROM rch_club_access ca JOIN rch_accounts a ON a.id = ca.account_id
+         WHERE ca.club_id = $1 AND ca.account_id = $2 FOR UPDATE OF ca`,
+        [clubId, accountId],
+      );
+      if (!target || target.status === "revoked") throw new AccountError("Club access request not found.");
+      if (action === "approve") {
+        if (target.status !== "pending" || !target.email_verified || target.locked_at || target.archived_at) throw new AccountError("This account must verify its email before approval.");
+        if (!officer) {
+          if (!administrator) throw new AccountError("Only the secretary or president can approve access.");
+          const { rows: [existing] } = await client.query("SELECT 1 FROM rch_club_access WHERE club_id = $1 AND status = 'approved' LIMIT 1", [clubId]);
+          if (existing) throw new AccountError("Only the secretary or president can approve additional access.");
+        }
+        await client.query("UPDATE rch_club_access SET status = 'approved' WHERE club_id = $1 AND account_id = $2", [clubId, accountId]);
+        const { rows: [national] } = await client.query("SELECT national_directory_id FROM rch_clubs WHERE id = $1", [clubId]);
+        if (national?.national_directory_id) await claimNationalClub(client, clubId, national.national_directory_id);
+      } else if (action === "remove") {
+        if (!officer) throw new AccountError("Only the secretary or president can remove access.");
+        await client.query("UPDATE rch_club_access SET status = 'revoked', is_secretary = false, is_president = false WHERE club_id = $1 AND account_id = $2", [clubId, accountId]);
+      } else {
+        if (target.status !== "approved" || !target.email_verified || target.locked_at || target.archived_at) throw new AccountError("Approve this verified account before assigning a position.");
+        const column = position === "secretary" ? "is_secretary" : "is_president";
+        if (!officer) {
+          if (!administrator) throw new AccountError("Only the secretary or president can update positions.");
+          const { rows: [assigned] } = await client.query(`SELECT 1 FROM rch_club_access WHERE club_id = $1 AND status = 'approved' AND ${column} LIMIT 1`, [clubId]);
+          if (assigned) throw new AccountError("Only the secretary or president can change an assigned position.");
+        }
+        await client.query(`UPDATE rch_club_access SET ${column} = false WHERE club_id = $1 AND ${column}`, [clubId]);
+        await client.query(`UPDATE rch_club_access SET ${column} = true WHERE club_id = $1 AND account_id = $2`, [clubId, accountId]);
+      }
+      await client.query("COMMIT");
+      return { updated: true };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async function administratorForToken(connection, token, lock = false) {
@@ -694,6 +922,11 @@ function createAccounts(databaseUrl) {
     try { return await nationalClubs(client, false); } finally { client.release(); }
   }
 
+  async function listUnlistedBreedClubs() {
+    const { rows } = await pool.query("SELECT id, name FROM rch_clubs WHERE workspace = 'breed' AND NOT is_test AND national_directory_id IS NULL ORDER BY name, id");
+    return rows;
+  }
+
   async function listHostClubs() {
     const client = await pool.connect();
     try { return { clubs: await hostClubList(client, false), specialty: await specialtyClubList(client) }; } finally { client.release(); }
@@ -730,8 +963,9 @@ function createAccounts(databaseUrl) {
   }
 
   return {
-    migrate, listNationalClubs, listHostClubs, importNational, importHosts, createAccount, resendVerification,
+    migrate, listNationalClubs, listUnlistedBreedClubs, listHostClubs, importNational, importHosts, createAccount, resendVerification,
     verifyEmail, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records,
+    listClubAccess, requestClubAccess, selectClub, listClubRequests, manageClubAccess,
     operate, reportFile, stripeOnboard, stripeCheckout, verifyStripeEvent: stripePayments.verifyEvent,
     handleStripeEvent: stripePayments.handleEvent, signOut, recordActivity, adminActivity, changePassword, listAccounts, setAccountLocked,
     setAccountArchived, createPasswordResetLink, resetPassword, setFirstAdministrator, close: () => pool.end(),

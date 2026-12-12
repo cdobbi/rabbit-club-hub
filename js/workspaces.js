@@ -11,12 +11,13 @@
     return { workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="demo-instruction">Standings, entries, sanctions and payments. Enter it once.</p>
+<p><a class="btn" href="?sample=1#welcome">Tour all three hubs with sample data</a></p>
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><b>Sign in →</b></a>
  <a class="card workspace-card member" href="#signin/member" data-go="signin/member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><b>Sign in →</b></a>
 </div>
-<div class="welcome-tools"><a href="presentation/index.html?workspace=show">HostClubHub slideshow</a><a href="presentation/index.html?workspace=breed">BreedClubHub slideshow</a><a href="presentation/index.html?workspace=member">MemberClubHub slideshow</a><a href="?sample=1#welcome">Open populated records</a></div>` };
+<div class="welcome-tools"><a href="presentation/index.html?workspace=show">HostClubHub slideshow</a><a href="presentation/index.html?workspace=breed">BreedClubHub slideshow</a><a href="presentation/index.html?workspace=member">MemberClubHub slideshow</a></div>` };
   };
 
   V.pricing = () => {

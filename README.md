@@ -7,7 +7,7 @@ Rabbit Club Hub connects host clubs, breed clubs, and their members and exhibito
 ## Hubs and shared workflow
 
 - **HostClubHub** is for the host club's secretary and other authorized club managers. They manage their own club's members and contacts, publish shows and ARBA numbers, review entries, enter show results, and send reports to breed clubs and exhibitors.
-- **BreedClubHub** is for a breed club's board and secretaries managing their own club. They manage its members, dues, sanctions, reports, and points. Its **Host clubs** cards help them choose an area club when entering a sanction. The breed club is not looking for membership in another breed club; its relationship with ARBA is a charter. The current account system uses a club workspace and does not assign separate board-member and secretary permissions.
+- **BreedClubHub** is for a breed club's board and secretaries managing their own club. They manage its members, dues, sanctions, reports, and points. Its **Host clubs** cards help them choose an area club when entering a sanction. The breed club is not looking for membership in another breed club; its relationship with ARBA is a charter.
 - **MemberClubHub** is for members and exhibitors. They manage their account and rabbits, find clubs and shows, apply or renew, enter shows, request breed sanctions, and see their results and points.
 - **Administration** is separate from the breed-club workspace and manages accounts and activity.
 
@@ -20,7 +20,7 @@ The descriptions below include historical local and sample-mode behavior. Those 
 ## PostgreSQL accounts
 
 Set `DATABASE_URL` to use the PostgreSQL account service with the local server. Startup creates the account tables; they can also be created with `npm run db:migrate`. Keep the connection URL private. The sign-in and account-creation forms use PostgreSQL in this mode; the administrator can view and manage accounts and generate one-time password-reset links.
-Every new account must verify its email before signing in. Host and breed club signups do not require an access code during the pre-launch touring period; a breed club can be selected from the national list or entered if not listed. Manual account approval is not used. Configure email delivery before enabling account creation.
+Every new account must verify its email before signing in. The same email can have separate accounts in the three hubs; only one hub is signed in at a time in a browser. Exhibitors use MemberClubHub without joining the host club. Host and breed club signups do not require an access code; select a club from the searchable list or enter an unlisted club. The site administrator approves a new club's first verified account and designates its first secretary and president. Either officer can approve or remove other users and update these positions. All approved users share the same club workspace. Existing club accounts retain their access, and the administrator can designate their first officers. A user can request access to and switch between multiple clubs in the same hub from **Club access**. Configure email delivery before enabling account creation.
 
 ### Verification email configuration
 
@@ -92,7 +92,7 @@ Presentation rule: pages should look like a finished product, without demo wordi
 
 The **Recent pages** menu near the top links to the five most recently visited other app pages. Its history stays in the current browser tab's session storage and is cleared when that tab closes; normal workspace sign-in still applies.
 
-Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Open populated records** on the compact welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
+Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Tour all three hubs with sample data** on the welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
 
 The Great Lakes and Golden Bear host demo accounts each have two fictional published events with Open and Youth or additional Open shows. Existing sample-mode data receives these examples once; existing working JSON files are not changed. Fresh working databases also include them.
 

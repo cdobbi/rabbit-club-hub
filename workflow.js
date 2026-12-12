@@ -219,9 +219,9 @@ async function migrateWorkflow(client) {
   `);
 }
 
-const NATIONAL_SQL = `
+const nationalSql = (testParameter) => `
   SELECT n.id, n.name, n.secretary, n.email, n.phone, n.membership, n.sanction_fees, n.open_fee, n.youth_fee, n.requests_to, n.reports_to, n.website, n.logo_url, n.address,
-       (SELECT a.club_id FROM rch_accounts a WHERE a.national_club_id = n.id AND a.status = 'approved') AS claimed_club_id
+       (SELECT c.id FROM rch_clubs c WHERE c.national_directory_id = n.id AND c.is_test = ${testParameter}) AS claimed_club_id
   FROM rch_national_clubs n`;
 
 const NATIONAL_LOGO_FALLBACKS = new Map([
@@ -233,7 +233,7 @@ const NATIONAL_LOGO_FALLBACKS = new Map([
 // Test clubs are listed only to test accounts, and test accounts see only test clubs.
 async function nationalClubs(client, detailed, test = false, withReal = false, contact = false) {
   // Test accounts browsing the club cards also get the real clubs, so their logos show; real accounts never get test clubs.
-  const { rows } = await client.query(NATIONAL_SQL + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
+  const { rows } = await client.query(nationalSql("$1") + " WHERE n.is_test = $1 OR ($2 AND NOT n.is_test) ORDER BY n.name", [!!test, !!(test && withReal)]);
   return rows.map((n) => ({
   id: n.id, name: n.name, logo: n.logo_url || NATIONAL_LOGO_FALLBACKS.get(n.name) || null, claimedClubId: detailed ? n.claimed_club_id : undefined, taken: !!n.claimed_club_id, website: n.website || "",
   ...(contact && !detailed ? { secretary: n.secretary, email: n.email, phone: n.phone, address: n.address || "" } : {}),
@@ -248,7 +248,11 @@ async function nationalClubs(client, detailed, test = false, withReal = false, c
 // An account that took a national club also takes the results hosts saved for it before it joined.
 async function claimNationalClub(client, clubId, nationalId) {
   const { rows } = await client.query(
-  "UPDATE rch_unlisted_breed_clubs SET linked_club_id = $1 WHERE national_id = $2 AND linked_club_id IS NULL RETURNING id", [clubId, nationalId],
+  `UPDATE rch_unlisted_breed_clubs u SET linked_club_id = $1
+   FROM rch_clubs host, rch_clubs breed
+   WHERE u.national_id = $2 AND u.linked_club_id IS NULL
+     AND host.id = u.host_club_id AND breed.id = $1 AND host.is_test = breed.is_test
+   RETURNING u.id`, [clubId, nationalId],
   );
   if (rows.length) {
   await client.query("UPDATE rch_show_results SET breed_club_id = $1 WHERE unlisted_id = ANY($2::uuid[]) AND breed_club_id IS NULL", [clubId, rows.map((r) => r.id)]);
@@ -331,7 +335,7 @@ const RESULT_SQL = `
   JOIN rch_clubs h ON h.id = x.host_club_id
   LEFT JOIN rch_clubs b ON b.id = x.breed_club_id
   LEFT JOIN rch_unlisted_breed_clubs u ON u.id = x.unlisted_id
-  LEFT JOIN rch_national_clubs n ON n.id = COALESCE(u.national_id, (SELECT a.national_club_id FROM rch_accounts a WHERE a.club_id = x.breed_club_id AND a.status = 'approved' LIMIT 1))
+  LEFT JOIN rch_national_clubs n ON n.id = COALESCE(u.national_id, (SELECT c.national_directory_id FROM rch_clubs c WHERE c.id = x.breed_club_id))
   LEFT JOIN rch_sanction_requests r ON r.id = x.request_id
   JOIN rch_shows s ON s.id = COALESCE(r.show_id, x.show_id)`;
 
@@ -1055,7 +1059,7 @@ function createWorkflow(pool, ErrorClass) {
 
     async chooseNationalClub(client, account, body) {
       role(account, "show");
-      const { rows: [club] } = await client.query(NATIONAL_SQL + " WHERE n.id = $1 AND n.is_test = $2", [UUID.test(body.nationalId || "") ? body.nationalId : null, !!account.is_test]);
+      const { rows: [club] } = await client.query(nationalSql("$2") + " WHERE n.id = $1 AND n.is_test = $2", [UUID.test(body.nationalId || "") ? body.nationalId : null, !!account.is_test]);
       if (!club) fail("Breed club not found.");
       const { rows: [have] } = await client.query("SELECT id FROM rch_unlisted_breed_clubs WHERE host_club_id = $1 AND national_id = $2", [account.club_id, club.id]);
       if (have) return { id: have.id };

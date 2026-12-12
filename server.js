@@ -98,6 +98,15 @@ async function createLocalServer(options = {}) {
     const url = new URL(req.url, origin);
     const sessionToken = (req.headers.cookie || "").split(";").map((part) => part.trim())
       .find((part) => part.startsWith("rch_session="))?.slice("rch_session=".length);
+    const replaceBrowserSession = async (newToken) => {
+      if (!sessionToken || sessionToken === newToken) return;
+      try {
+        await accounts.signOut(sessionToken);
+      } catch (error) {
+        await accounts.signOut(newToken);
+        throw error;
+      }
+    };
     try {
       if (url.pathname === "/api/stripe/webhook" && req.method === "POST") {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
@@ -128,6 +137,16 @@ async function createLocalServer(options = {}) {
       if (url.pathname.startsWith("/api/accounts/")) {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
         try {
+          const contextChanged = async () => {
+            const current = await accounts.getSession(sessionToken);
+            return current && (req.headers["x-rch-account"] !== current.id || (req.headers["x-rch-club"] || "") !== (current.club_id || ""));
+          };
+          if (req.method === "GET" &&
+              ["/api/accounts/records", "/api/accounts/shared-records", "/api/accounts/club-access",
+                "/api/accounts/admin/club-access", "/api/accounts/admin/activity", "/api/accounts/list"].includes(url.pathname) &&
+              await contextChanged()) {
+            return reply(409, { error: "Your session changed in another tab. Reload this page before continuing." });
+          }
           if (url.pathname === "/api/accounts/session" && req.method === "GET") {
             const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
             const bootstrapAuthorized = String(bootstrapEmail || "").trim().toLowerCase() === ADMIN_EMAIL;
@@ -137,8 +156,11 @@ async function createLocalServer(options = {}) {
             const result = await accounts.verifyEmail(url.searchParams.get("token"));
             const home = { member: "me", show: "showadmin", breed: "admin" };
             const headers = { "Cache-Control": "no-store", ...securityHeaders };
+            if (result?.token) await replaceBrowserSession(result.token);
             if (result?.token) headers["Set-Cookie"] = sessionCookie(result.token, 43200);
-            headers.Location = !result ? "/?verify=expired#signin/member" : `/?verify=ok#${home[result.workspace] || "me"}`;
+            const account = result?.token ? await accounts.getSession(result.token) : null;
+            const destination = account && ["show", "breed"].includes(account.workspace) && !account.club_id ? "clubaccess" : home[result?.workspace] || "me";
+            headers.Location = !result ? "/?verify=expired#signin/member" : `/?verify=ok#${destination}`;
             res.writeHead(302, headers);
             return res.end();
           }
@@ -148,8 +170,14 @@ async function createLocalServer(options = {}) {
           if (url.pathname === "/api/accounts/admin/activity" && req.method === "GET") {
             return reply(200, await accounts.adminActivity(sessionToken));
           }
+          if (url.pathname === "/api/accounts/club-access" && req.method === "GET") {
+            return reply(200, await accounts.listClubAccess(sessionToken));
+          }
+          if (url.pathname === "/api/accounts/admin/club-access" && req.method === "GET") {
+            return reply(200, await accounts.listClubRequests(sessionToken));
+          }
           if (url.pathname === "/api/accounts/national-clubs" && req.method === "GET") {
-            return reply(200, { clubs: await accounts.listNationalClubs() });
+            return reply(200, { clubs: await accounts.listNationalClubs(), unlistedClubs: await accounts.listUnlistedBreedClubs() });
           }
           if (url.pathname === "/api/accounts/host-clubs" && req.method === "GET") {
             return reply(200, await accounts.listHostClubs());
@@ -183,6 +211,13 @@ async function createLocalServer(options = {}) {
           } catch {
             return reply(400, { error: "Invalid account request." });
           }
+          const protectedAction = url.pathname.startsWith("/api/accounts/action/") ||
+            url.pathname.startsWith("/api/accounts/stripe/") ||
+            url.pathname.startsWith("/api/accounts/club-access/") ||
+            ["/api/accounts/activity", "/api/accounts/signout", "/api/accounts/change-password"].includes(url.pathname);
+          if (protectedAction && await contextChanged()) {
+            return reply(409, { error: "Your session changed in another tab. Reload this page before continuing." });
+          }
           if (url.pathname.startsWith("/api/accounts/action/")) {
             return reply(200, await accounts.operate(sessionToken, url.pathname.slice("/api/accounts/action/".length), body));
           }
@@ -194,6 +229,15 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname === "/api/accounts/activity") {
             return reply(200, await accounts.recordActivity(sessionToken, body.active));
+          }
+          if (url.pathname === "/api/accounts/club-access/request") {
+            return reply(200, await accounts.requestClubAccess(sessionToken, body));
+          }
+          if (url.pathname === "/api/accounts/club-access/select") {
+            return reply(200, await accounts.selectClub(sessionToken, body.clubId));
+          }
+          if (url.pathname === "/api/accounts/club-access/manage") {
+            return reply(200, await accounts.manageClubAccess(sessionToken, body));
           }
           if (url.pathname === "/api/accounts/create") {
             const result = await accounts.createAccount(body, origin);
@@ -213,6 +257,7 @@ async function createLocalServer(options = {}) {
               return reply(403, { error: "Administrator setup is not available." });
             }
             const result = await accounts.createFirstAdministrator(body, bootstrapEmail);
+            await replaceBrowserSession(result.token);
             res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(201, { account: result.account, signedIn: true });
           }
@@ -230,6 +275,7 @@ async function createLocalServer(options = {}) {
             }
             failedSignins.delete(key);
             const account = await accounts.getSession(result.token);
+            await replaceBrowserSession(result.token);
             res.setHeader("Set-Cookie", sessionCookie(result.token, 43200));
             return reply(200, { account });
           }

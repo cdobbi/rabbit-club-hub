@@ -570,37 +570,97 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
   const loadNationalClubs = async () => {
     if (App.ui.nationalClubs || App.ui.nationalLoading) return;
     App.ui.nationalLoading = true;
-    try { App.ui.nationalClubs = (await App.accountRequest("national-clubs")).clubs; }
+    try {
+      const result = await App.accountRequest("national-clubs");
+      App.ui.nationalClubs = result.clubs;
+      App.ui.unlistedBreedClubs = result.unlistedClubs;
+    }
     catch (error) { App.toast(error.message); }
     App.ui.nationalLoading = false;
     if (App.ui.nationalClubs) App.render();
   };
   App.breedSignupField = () => {
     const chosen = App.ui.signupClub;
-    if (chosen?.nationalId) return `<label>Breed club</label><div class="club-cards" style="grid-template-columns:124px">${cardHtml("chooseSignupClub", chosen.nationalId, chosen.name, chosen.logo, "")}</div>`;
+    if (chosen?.nationalId || chosen?.breedClubId) return `<label>Breed club</label><div class="club-cards" style="grid-template-columns:124px">${cardHtml("chooseSignupClub", chosen.nationalId || chosen.breedClubId, chosen.name, chosen.logo, "")}</div>`;
     if (chosen) return `<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required value="${esc(chosen.name || "")}"><p style="font-size:13px"><a data-act="chooseSignupClub">Choose from the list</a></p>`;
     return `<label>Breed club</label><p><button type="button" class="btn sm" data-act="chooseSignupClub">Choose your breed club</button></p>`;
   };
   App.actions.chooseSignupClub = () => {
+    delete App.ui.clubSelectionPurpose;
     const email = App.$("#account-email")?.value;
     App.ui.signupDraft = { email: email || App.ui.signupDraft?.email || "" };
     App.go("chooseclub");
   };
   V.chooseclub = () => {
     loadNationalClubs();
-    const clubs = (App.ui.nationalClubs || []).filter((n) => !n.taken);
+    const clubs = [...(App.ui.nationalClubs || []), ...(App.ui.unlistedBreedClubs || [])];
     return { workspace: "breed", signin: true, title: "Choose your breed club", html: `<div class="club-chooser" data-club-list><h1>Choose your breed club</h1>
 <div class="toolbar">${searchBox}<button type="button" class="btn sm" data-act="signupClubNotListed">My club isn't listed</button></div>
 ${App.ui.nationalClubs ? `<div class="club-cards">${clubs.map((n) => cardHtml("pickSignupClub", n.id, n.name, n.logo, "")).join("")}</div>` : '<p class="sub">Loading…</p>'}
-<p><a href="#createaccount/breed" data-go="createaccount/breed">Back</a></p></div>` };
+<p><a href="#${App.ui.clubSelectionPurpose === "request" ? "clubaccess" : "createaccount/breed"}" data-go="${App.ui.clubSelectionPurpose === "request" ? "clubaccess" : "createaccount/breed"}">Back</a></p></div>` };
   };
-  App.actions.pickSignupClub = (el) => {
+  App.actions.pickSignupClub = async (el) => {
     const club = (App.ui.nationalClubs || []).find((n) => n.id === el.dataset.id);
+    const unlisted = (App.ui.unlistedBreedClubs || []).find((n) => n.id === el.dataset.id);
+    if (unlisted) {
+      if (App.ui.clubSelectionPurpose === "request") return App.requestSelectedClub({ clubId: unlisted.id });
+      App.ui.signupClub = { breedClubId: unlisted.id, name: unlisted.name };
+      return App.go("createaccount/breed");
+    }
     if (!club) return;
+    if (App.ui.clubSelectionPurpose === "request") return App.requestSelectedClub({ nationalClubId: club.id });
     App.ui.signupClub = { nationalId: club.id, name: club.name, logo: club.logo };
     App.go("createaccount/breed");
   };
-  App.actions.signupClubNotListed = () => { App.ui.signupClub = { name: "" }; App.go("createaccount/breed"); };
+  App.actions.signupClubNotListed = () => {
+    if (App.ui.clubSelectionPurpose === "request") return App.go("requestunlistedclub");
+    App.ui.signupClub = { name: "" };
+    App.go("createaccount/breed");
+  };
+
+  const loadSignupHostClubs = async () => {
+    if (App.ui.signupHostClubs || App.ui.signupHostLoading || App.ui.signupHostError) return;
+    App.ui.signupHostLoading = true;
+    try { App.ui.signupHostClubs = (await App.accountRequest("host-clubs")).clubs; }
+    catch (error) { App.ui.signupHostError = error.message; App.reportError(error); }
+    finally {
+      App.ui.signupHostLoading = false;
+      if (location.hash === "#choosehostclub") App.render();
+    }
+  };
+  App.hostSignupField = () => {
+    const chosen = App.ui.signupHostClub;
+    if (chosen?.hostId) return `<label>Host club</label><div class="club-cards" style="grid-template-columns:124px">${cardHtml("chooseSignupHostClub", chosen.hostId, chosen.name, "", chosen.note)}</div>`;
+    if (chosen) return `<label for="account-club-name">Club name</label><input id="account-club-name" maxlength="200" required value="${esc(chosen.name || "")}"><p style="font-size:13px"><a data-act="chooseSignupHostClub">Choose from the list</a></p>`;
+    return `<label>Club name</label><p><button type="button" class="btn sm" data-act="chooseSignupHostClub">Choose your host club</button></p>`;
+  };
+  App.actions.chooseSignupHostClub = () => {
+    delete App.ui.clubSelectionPurpose;
+    const email = App.$("#account-email")?.value;
+    App.ui.signupDraft = { email: email || App.ui.signupDraft?.email || "" };
+    App.go("choosehostclub");
+  };
+  V.choosehostclub = () => {
+    loadSignupHostClubs();
+    const clubs = App.ui.signupHostClubs || [];
+    return { workspace: "show", signin: true, title: "Choose your host club", html: `<div class="club-chooser" data-club-list><h1>Choose your host club</h1>
+<div class="toolbar"><input type="search" class="club-search" placeholder="Search clubs" aria-label="Search host clubs" oninput="App.filterClubCards(this)"><button type="button" class="btn sm" data-act="signupHostNotListed">My club isn't listed</button></div>
+${App.ui.signupHostError ? `<p class="err">${esc(App.ui.signupHostError)}</p><button type="button" class="btn sm" data-act="retrySignupHostClubs">Retry</button>` : App.ui.signupHostClubs ? `<div class="club-cards">${clubs.map((c) => cardHtml("pickSignupHostClub", c.id, c.name, "", hostNote(c))).join("")}</div>` : '<p class="sub">Loading…</p>'}
+<p><a href="#${App.ui.clubSelectionPurpose === "request" ? "clubaccess" : "createaccount/show"}" data-go="${App.ui.clubSelectionPurpose === "request" ? "clubaccess" : "createaccount/show"}">Back</a></p></div>` };
+  };
+  App.actions.retrySignupHostClubs = () => { delete App.ui.signupHostError; loadSignupHostClubs(); };
+  App.actions.pickSignupHostClub = async (el) => {
+    const club = (App.ui.signupHostClubs || []).find((c) => c.id === el.dataset.id);
+    if (!club) return;
+    if (App.ui.clubSelectionPurpose === "request") return App.requestSelectedClub({ hostClubId: club.id });
+    App.ui.signupHostClub = { hostId: club.id, name: club.name, note: hostNote(club) };
+    App.go("createaccount/show");
+  };
+  App.actions.signupHostNotListed = () => {
+    if (App.ui.clubSelectionPurpose === "request") return App.go("requestunlistedclub");
+    App.ui.signupHostClub = { name: "" };
+    App.go("createaccount/show");
+  };
 
   /* ---------- Breed club: received show reports ---------- */
   const exampleReport = `<p class="pts-note">Show reports from host clubs appear here as they are received.</p><div class="card"><h2>Front Range Rabbit Fanciers · Nov 14, 2026</h2><p class="sub">Denver, CO · received Nov 16, 2026</p>

@@ -72,7 +72,10 @@
   App.accountRequest = async (path, body) => {
     const response = await fetch("/api/accounts/" + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? {} : { "Content-Type": "application/json", "X-Club-Hub-Token": token },
+      headers: {
+        ...(App.auth?.session ? { "X-RCH-Account": App.auth.session.id, "X-RCH-Club": App.auth.session.club_id || "" } : {}),
+        ...(body === undefined ? {} : { "Content-Type": "application/json", "X-Club-Hub-Token": token }),
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: "no-store",
     });
@@ -216,7 +219,7 @@
       if (result.accountsEnabled) {
         const session = await App.accountRequest("session");
         App.auth = { enabled: true, session: session.account, bootstrapAvailable: session.bootstrapAvailable };
-        if (session.account) await App.openAccountPages(session.account);
+        if (session.account && (session.account.is_admin || session.account.workspace === "member" || session.account.club_id)) await App.openAccountPages(session.account);
         if (session.account) App.startAccountActivityTracking();
       }
       const verified = new URLSearchParams(location.search).get("verify");
