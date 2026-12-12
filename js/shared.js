@@ -3,7 +3,7 @@
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
   const db = () => App.db;
-  const live = () => !!(App.auth?.enabled && App.auth.session && !App.auth.session.is_admin);
+  const live = () => !!(App.auth?.enabled && App.auth.session && (!App.auth.session.is_admin || App.auth.session.club_id));
   const link = (route, label) => `<a href="#${esc(route)}" data-go="${esc(route)}">${label}</a>`;
   const sheet = (headings, rows, empty) => `<div class="card scroll sheet" tabindex="0" aria-label="Data table"><table><thead><tr>${headings.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="${headings.length}">${empty}</td></tr>`}</tbody></table></div>`;
   const clubFor = (e) => db().breedClubs?.find((c) => c.id === e.breedClubId) || db().club;

@@ -175,9 +175,9 @@
     return true;
   };
   App.openAccountPages = async (account) => {
-    if (account.is_admin) return;
+    if (account.is_admin && !account.club_id) return;
     App.save = () => {};
-    await App.loadRecords();
+    return App.loadRecords();
   };
   App.workflow = async (name, body) => {
     let actionCompleted = false;

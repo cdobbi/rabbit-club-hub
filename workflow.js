@@ -480,7 +480,7 @@ function createWorkflow(pool, ErrorClass) {
   };
   const nextId = async (client, prefix) => prefix + (await client.query("SELECT nextval('rch_record_seq') AS n")).rows[0].n;
   const role = (account, workspace) => {
-    if (account.workspace !== workspace || account.is_admin) fail("This account cannot do that.");
+    if (account.workspace !== workspace || (account.is_admin && (workspace === "member" || !account.club_id))) fail("This account cannot do that.");
     if (workspace === "member" ? !account.member_id : !account.club_id) fail("This account is not linked to a club or member record.");
   };
   const clubRow = async (client, id, workspace) => {
@@ -593,7 +593,7 @@ function createWorkflow(pool, ErrorClass) {
 
   async function records(account) {
     if (!account) fail("Sign in to view club records.");
-    if (account.is_admin) fail("Administrators work from the local data file.");
+    if (account.is_admin && !account.club_id) fail("Choose a club first.");
     const client = await pool.connect();
     try {
       const data = { orphanReports: [], exhibitors: [], standings: { Open: [], Youth: [] }, audit: [], demoBreedClubs: [] };
@@ -1518,7 +1518,7 @@ function createWorkflow(pool, ErrorClass) {
 
   async function operate(account, name, body) {
     if (!account) fail("Sign in first.");
-    if (account.is_admin) fail("Administrators work from the local data file.");
+    if (account.is_admin && !account.club_id) fail("Choose a club first.");
     const handler = Object.hasOwn(OPS, name) ? OPS[name] : null;
     if (!handler) fail("Unknown action.");
     const client = await pool.connect();
@@ -1537,7 +1537,7 @@ function createWorkflow(pool, ErrorClass) {
   }
 
   async function readReportFile(account, id) {
-    if (!account || account.is_admin) fail("Sign in to download reports.");
+    if (!account || (account.is_admin && !account.club_id)) fail("Sign in to download reports.");
     const { rows: [file] } = await pool.query(
       `SELECT f.filename, f.content_type, f.data, r.host_club_id, r.breed_club_id FROM rch_report_files f
        JOIN rch_sanction_requests r ON r.id = f.request_id WHERE f.id = $1`, [id],

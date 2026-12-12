@@ -83,6 +83,87 @@ test("migration restores activity history for existing sessions", { skip: !proce
   }
 });
 
+test("administrator opens and edits one club at a time", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const schema = `rch_admin_clubs_${randomUUID().replace(/-/g, "")}`;
+  const root = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  let accounts, pool, server, dataDir, created = false;
+  try {
+    await root.query(`CREATE SCHEMA ${schema}`);
+    created = true;
+    const url = new URL(process.env.TEST_DATABASE_URL);
+    url.searchParams.set("options", `-c search_path=${schema}`);
+    pool = new Pool({ connectionString: url.toString() });
+    accounts = createAccounts(url.toString());
+    await accounts.migrate();
+    const admin = await accounts.createFirstAdministrator({ email: ADMIN_EMAIL, password: "admin test password", confirmPassword: "admin test password" }, ADMIN_EMAIL);
+    const breed = randomUUID(), otherBreed = randomUUID(), host = randomUUID(), ordinaryId = randomUUID();
+    await pool.query(
+      `INSERT INTO rch_clubs (id, name, workspace, is_test) VALUES
+        ($1, 'First breed', 'breed', false), ($2, 'Other breed', 'breed', false), ($3, 'Test host', 'show', true)`,
+      [breed, otherBreed, host],
+    );
+    await pool.query(
+      "INSERT INTO rch_accounts (id, email, workspace, password_hash, status) VALUES ($1, 'ordinary@example.com', 'breed', $2, 'approved')",
+      [ordinaryId, await hashPassword("testing password")],
+    );
+    const ordinary = await accounts.authenticate({ email: "ordinary@example.com", workspace: "breed", password: "testing password" });
+    await assert.rejects(() => accounts.listAdminClubs(ordinary.token), /administrator/i);
+    await assert.rejects(() => accounts.selectAdminClub(ordinary.token, breed), /administrator/i);
+    await assert.rejects(() => accounts.records(admin.token), /choose a club/i);
+    assert.equal((await accounts.listAdminClubs(admin.token)).clubs.length, 3);
+
+    let session = (await accounts.selectAdminClub(admin.token, breed)).account;
+    assert.equal(session.workspace, "breed");
+    assert.equal(session.club_id, breed);
+    assert.equal(session.is_admin, true);
+    assert.equal((await accounts.records(admin.token)).club.name, "First breed");
+    await accounts.operate(admin.token, "saveSettings", { prefix: "ABC", open: 10, youth: 5 });
+    assert.equal((await pool.query("SELECT settings->>'prefix' AS prefix FROM rch_clubs WHERE id = $1", [breed])).rows[0].prefix, "ABC");
+    assert.equal((await pool.query("SELECT settings FROM rch_clubs WHERE id = $1", [otherBreed])).rows[0].settings, null);
+
+    const alert = (await pool.query("INSERT INTO rch_alerts (club_id, kind, message) VALUES ($1, 'test', 'Test alert') RETURNING id", [host])).rows[0];
+    session = (await accounts.selectAdminClub(admin.token, host)).account;
+    assert.equal(session.workspace, "show");
+    assert.equal(session.is_test, true);
+    assert.equal((await accounts.records(admin.token)).showClubs[0].name, "Test host");
+    await accounts.operate(admin.token, "dismissAlert", { id: alert.id });
+    assert.ok((await pool.query("SELECT read_at FROM rch_alerts WHERE id = $1", [alert.id])).rows[0].read_at);
+    await assert.rejects(() => accounts.operate(admin.token, "saveSettings", { prefix: "BAD" }), /cannot do that/i);
+
+    dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "rch-admin-clubs-"));
+    ({ server } = await createLocalServer({ dataDir, accounts }));
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const cookie = `rch_session=${admin.token}`;
+    const csrf = (await (await fetch(base + "/api/data", { headers: { Cookie: cookie } })).json()).token;
+    const response = await fetch(base + "/api/accounts/admin/select-club", {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/json", "X-Club-Hub-Token": csrf, "X-RCH-Account": session.id, "X-RCH-Club": host },
+      body: JSON.stringify({ clubId: breed }),
+    });
+    assert.equal(response.status, 200);
+    const stale = await fetch(base + "/api/accounts/records", { headers: { Cookie: cookie, "X-RCH-Account": session.id, "X-RCH-Club": host } });
+    assert.equal(stale.status, 409);
+    const staleWrite = await fetch(base + "/api/accounts/action/dismissAlert", {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "application/json", "X-Club-Hub-Token": csrf, "X-RCH-Account": session.id, "X-RCH-Club": host },
+      body: JSON.stringify({ id: alert.id }),
+    });
+    assert.equal(staleWrite.status, 409);
+    const current = await fetch(base + "/api/accounts/records", { headers: { Cookie: cookie, "X-RCH-Account": session.id, "X-RCH-Club": breed } });
+    assert.equal((await current.json()).club.name, "First breed");
+    await accounts.selectAdminClub(admin.token, null);
+    await assert.rejects(() => accounts.records(admin.token), /choose a club/i);
+  } finally {
+    if (server?.listening) await new Promise((resolve) => server.close(resolve));
+    if (dataDir) await fs.rm(dataDir, { recursive: true });
+    if (accounts) await accounts.close();
+    if (pool) await pool.end();
+    if (created) await root.query(`DROP SCHEMA ${schema} CASCADE`);
+    await root.end();
+  }
+});
+
 test("club access requires verification and approval, supports switching, and preserves revocation", { skip: !process.env.TEST_DATABASE_URL }, async () => {
   const schema = `rch_access_${randomUUID().replace(/-/g, "")}`;
   const root = new Pool({ connectionString: process.env.TEST_DATABASE_URL });

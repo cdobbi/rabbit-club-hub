@@ -205,6 +205,7 @@ function createAccounts(databaseUrl, options = {}) {
           PRIMARY KEY (account_id, club_id)
         );
         ALTER TABLE rch_sessions ADD COLUMN IF NOT EXISTS active_club_id uuid REFERENCES rch_clubs(id);
+        ALTER TABLE rch_sessions ADD COLUMN IF NOT EXISTS admin_club_id uuid REFERENCES rch_clubs(id);
         INSERT INTO rch_club_access (account_id, club_id, status)
           SELECT id, club_id, 'approved' FROM rch_accounts
           WHERE workspace IN ('show', 'breed') AND club_id IS NOT NULL
@@ -410,13 +411,19 @@ function createAccounts(databaseUrl, options = {}) {
     const hash = sessionHash(token);
     if (!hash) return null;
     const { rows } = await pool.query(
-      `SELECT a.id, a.email, a.workspace,
+      `SELECT a.id, a.email,
+              CASE WHEN a.is_admin AND lower(trim(a.email)) = $2 AND admin_club.id IS NOT NULL
+                THEN admin_club.workspace ELSE a.workspace END AS workspace,
               (a.is_admin AND lower(trim(a.email)) = $2) AS is_admin,
-              a.is_test, ca.club_id, m.id AS member_id,
+              CASE WHEN a.is_admin AND lower(trim(a.email)) = $2 AND admin_club.id IS NOT NULL
+                THEN admin_club.is_test ELSE a.is_test END AS is_test,
+              CASE WHEN a.is_admin AND lower(trim(a.email)) = $2 THEN admin_club.id ELSE ca.club_id END AS club_id,
+              m.id AS member_id,
               COALESCE(ca.is_secretary, false) AS is_secretary,
               COALESCE(ca.is_president, false) AS is_president
        FROM rch_sessions s JOIN rch_accounts a ON a.id = s.account_id
        LEFT JOIN rch_club_access ca ON ca.account_id = a.id AND ca.club_id = s.active_club_id AND ca.status = 'approved'
+       LEFT JOIN rch_clubs admin_club ON admin_club.id = s.admin_club_id
        LEFT JOIN rch_members m ON m.account_id = a.id
        WHERE s.token_hash = $1 AND s.expires_at > now()
          AND a.locked_at IS NULL AND a.archived_at IS NULL`,
@@ -499,6 +506,33 @@ function createAccounts(databaseUrl, options = {}) {
       [hash, clubId],
     );
     if (!rows.length) throw new AccountError("You do not have access to that club.");
+    return { account: await getSession(token) };
+  }
+
+  async function listAdminClubs(token) {
+    if (!await administratorForToken(pool, token)) throw new AccountError("Administrator access is required.");
+    const { rows } = await pool.query(
+      "SELECT id, name, workspace, is_test FROM rch_clubs WHERE workspace IN ('show', 'breed') ORDER BY workspace, name, id",
+    );
+    return { clubs: rows };
+  }
+
+  async function selectAdminClub(token, clubId) {
+    const hash = sessionHash(token);
+    if (!hash || (clubId !== null && (typeof clubId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clubId)))) {
+      throw new AccountError("Choose a valid club.");
+    }
+    const { rows } = await pool.query(
+      `UPDATE rch_sessions s SET admin_club_id = $2
+       FROM rch_accounts a
+       WHERE s.token_hash = $1 AND s.expires_at > now() AND s.account_id = a.id
+         AND a.is_admin = true AND lower(trim(a.email)) = $3
+         AND a.locked_at IS NULL AND a.archived_at IS NULL
+         AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM rch_clubs c WHERE c.id = $2 AND c.workspace IN ('show', 'breed')))
+       RETURNING s.account_id`,
+      [hash, clubId, ADMIN_EMAIL],
+    );
+    if (!rows.length) throw new AccountError("Administrator access or a valid club is required.");
     return { account: await getSession(token) };
   }
 
@@ -964,7 +998,7 @@ function createAccounts(databaseUrl, options = {}) {
   return {
     migrate, listNationalClubs, listUnlistedBreedClubs, listHostClubs, importNational, importHosts, createAccount, resendVerification,
     verifyEmail, createFirstAdministrator, hasAdministrator, authenticate, getSession, sharedRecords, records,
-    listClubAccess, requestClubAccess, selectClub, listClubRequests, manageClubAccess,
+    listClubAccess, requestClubAccess, selectClub, listAdminClubs, selectAdminClub, listClubRequests, manageClubAccess,
     operate, reportFile, stripeOnboard, stripeCheckout, verifyStripeEvent: stripePayments.verifyEvent,
     handleStripeEvent: stripePayments.handleEvent, signOut, recordActivity, adminActivity, changePassword, listAccounts, setAccountLocked,
     setAccountArchived, createPasswordResetLink, resetPassword, setFirstAdministrator, close: () => pool.end(),

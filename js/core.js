@@ -20,17 +20,19 @@
     return sampleMode ? B.buildSampleSeed() : B.buildSeed();
   }
 
+  const initialUi = () => ({ memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [], steps: {} });
   const App = {
     db: load(),
     sampleMode,
     hostedPreview,
     demoSessions: {},
     views: {},
-    ui: { memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [] },
+    ui: initialUi(),
     $: (s) => document.querySelector(s),
     $$: (s) => [...document.querySelectorAll(s)],
   };
   window.App = App;
+  App.resetClubUi = () => { App.ui = initialUi(); };
 
   App.memberId = () => App.auth?.enabled ? App.auth.session?.member_id : App.demoSessions.memberId;
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
@@ -71,7 +73,6 @@
     rows.forEach((row) => body.appendChild(row));
   };
   /* Step-by-step cards: only the current card is open; the next opens once this one is complete. */
-  App.ui.steps = {};
   App.stepChecks = {};
   App.stepOpen = (i, title, summary = "", check = "") => `<section class="step-card" data-check="${check}"><button type="button" class="step-head" data-act="stepGo" data-index="${i}" aria-expanded="false"><span class="step-num">${i + 1}</span><span class="step-title">${App.esc(title)}</span><span class="step-sum">${summary}</span></button><div class="step-body">`;
   App.stepClose = (last = false) => `${last ? "" : '<button type="button" class="btn step-next" data-act="stepNext">Continue</button>'}</div></section>`;
@@ -200,7 +201,6 @@
     member: { name: "MemberClubHub", route: "me", label: "Member / exhibitor" },
     entry: { name: "Rabbit Club Hub", route: "welcome", label: "Choose your workspace" },
   };
-  const HOST_VIEWS = new Set(["showadmin", "showworkflow", "showpublish", "showentries", "showmembers", "showapplications", "hostcontacts", "judgehistory", "hostsettings", "showhistory", "hostbreedclubs"]);
   function workspaceLinks(workspace) {
     return workspace === "entry" ? "" : '<div class="workspace-links"><a href="#welcome" data-go="welcome">Choose a workspace</a></div>';
   }
@@ -322,20 +322,14 @@ ${navigation(nav, on)}
       App.go("welcome");
       return;
     }
-    if (App.auth?.session?.is_admin && name === "signin" && arg === "show") {
+    if (App.auth?.session?.is_admin && App.auth.session.club_id && App.auth.session.workspace === "show" && name === "signin" && arg === "show") {
       App.go("showadmin");
       return;
     }
-    const adminHostView = App.auth?.session?.is_admin && HOST_VIEWS.has(name);
     if (App.auth?.enabled && !App.auth.session?.is_admin &&
         ["show", "breed"].includes(App.auth.session?.workspace) && !App.auth.session.club_id &&
         !["clubaccess", "chooseclub", "choosehostclub", "requestunlistedclub", "welcome", "signin", "checkemail"].includes(name)) {
       App.go("clubaccess");
-      return;
-    }
-    if (adminHostView && name !== "showadmin" && !App.db.showClubs.length) {
-      App.toast("No host clubs on file.");
-      App.go("showadmin");
       return;
     }
     const MEMBER_VIEWS = ["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "registershow", "host", "clubs", "joinclub", "rabbits"];
@@ -350,9 +344,10 @@ ${navigation(nav, on)}
     const workspace = result.workspace || (result.admin ? "breed" : "member");
     const protectedView = workspace === "breed" || workspace === "show" || MEMBER_VIEWS.includes(name);
     const workspaceSignedIn = App.auth?.enabled
-      ? App.auth.session?.workspace === workspace || App.auth.session?.is_admin
+      ? App.auth.session?.workspace === workspace && (!App.auth.session?.is_admin || !!App.auth.session.club_id)
       : App.demoSessions[workspace];
-    if (!["signin", "createaccount", "chooseclub", "choosehostclub", "checkemail"].includes(name) && protectedView && !workspaceSignedIn && !adminHostView) {
+    if (!["signin", "createaccount", "chooseclub", "choosehostclub", "checkemail"].includes(name) && protectedView && !workspaceSignedIn) {
+      if (App.auth?.session?.is_admin) { App.go("accountapprovals"); return; }
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;
@@ -373,7 +368,8 @@ ${navigation(nav, on)}
     if (App.auth?.enabled && !App.auth.session?.is_admin && ["show", "breed"].includes(App.auth.session?.workspace)) {
       App.$("#hdr").insertAdjacentHTML("beforeend", '<a href="#clubaccess" data-go="clubaccess">Club access</a>');
     }
-    App.$("#hdr").insertAdjacentHTML("beforeend", '<a class="admin-link" href="#adminsignin" data-go="adminsignin">Administration</a>');
+    const adminRoute = App.auth?.session?.is_admin ? "accountapprovals" : "adminsignin";
+    App.$("#hdr").insertAdjacentHTML("beforeend", `<a class="admin-link" href="#${adminRoute}" data-go="${adminRoute}">Administration</a>`);
     App.$("#host-navigation").innerHTML = workspace === "show" && !result.signin ? showNavigation(area) : "";
     App.$("#workspace-switcher").innerHTML = workspaceLinks(workspace);
     renderRecentPages(hash, name, result, workspace);

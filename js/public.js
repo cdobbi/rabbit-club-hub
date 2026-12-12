@@ -505,10 +505,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       delete App.ui.adminActivity;
       App.auth.session = account;
       App.startAccountActivityTracking();
-      if (account.is_admin && form.dataset.workspace === "show") {
-        location.hash = "showadmin";
-        location.reload();
-      } else if (account.is_admin) App.go("accountapprovals");
+      if (account.is_admin) App.go("accountapprovals");
       else if (["show", "breed"].includes(account.workspace) && !account.club_id) App.go("clubaccess");
       else {
         await App.openAccountPages(account);
@@ -547,6 +544,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       delete App.ui.clubAccessError;
       delete App.ui.adminClubAccess;
       delete App.ui.adminClubAccessError;
+      delete App.ui.adminClubs;
       delete App.ui.clubSelectionPurpose;
       clearTimeout(adminActivityRefreshTimer);
       App.go("welcome");
@@ -651,7 +649,12 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
     if (App.ui.adminClubAccessLoading) return;
     App.ui.adminClubAccessLoading = true;
     try {
-      App.ui.adminClubAccess = (await App.accountRequest("admin/club-access")).requests;
+      const [access, clubs] = await Promise.all([
+        App.accountRequest("admin/club-access"),
+        App.accountRequest("admin/clubs"),
+      ]);
+      App.ui.adminClubAccess = access.requests;
+      App.ui.adminClubs = clubs.clubs;
       delete App.ui.adminClubAccessError;
     } catch (error) {
       App.ui.adminClubAccessError = error.message;
@@ -661,7 +664,26 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
       if (location.hash === "#accountapprovals") App.render();
     }
   };
-  const adminClubAccessView = (rows) => `<p><button class="btn sm ghost" data-act="loadAdminClubAccess">Refresh</button></p>
+  App.actions.openAdminClub = async (button) => {
+    const clubId = App.$("#admin-open-club").value;
+    if (!clubId) return App.toast("Choose a club.");
+    button.disabled = true;
+    try {
+      const { account } = await App.accountRequest("admin/select-club", { clubId });
+      App.auth.session = account;
+      App.resetClubUi();
+      App.db = B.buildSeed();
+      if (!await App.openAccountPages(account)) throw new Error("The club could not be opened. Reload and try again.");
+      App.go(account.workspace === "show" ? "showadmin" : "admin");
+    } catch (error) {
+      App.reportError(error);
+      App.toast(error.message);
+      button.disabled = false;
+      App.go("accountapprovals");
+    }
+  };
+  const adminClubAccessView = (rows, clubs) => `<label for="admin-open-club">Open a club</label><select id="admin-open-club"><option value="">Choose a club</option>${[["show", "HostClubHub"], ["breed", "BreedClubHub"]].map(([workspace, label]) => `<optgroup label="${label}">${clubs.filter((club) => club.workspace === workspace).map((club) => `<option value="${esc(club.id)}">${esc(club.name)}${club.is_test ? " (test)" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn sm" data-act="openAdminClub">Open</button>
+<p><button class="btn sm ghost" data-act="loadAdminClubAccess">Refresh</button></p>
 <div class="card scroll sheet"><table><thead><tr><th>Club</th><th>Account</th><th>Access</th><th>Actions</th></tr></thead><tbody>${rows.map((row) =>
     `<tr><td>${esc(row.name)} (${row.workspace === "show" ? "Host" : "Breed"})</td><td>${esc(row.email)}</td><td>${esc(row.status)}${row.is_secretary ? " · Secretary" : ""}${row.is_president ? " · President" : ""}${!row.email_verified ? " · Email unverified" : ""}</td><td>${row.status === "pending" && !row.has_approved && row.email_verified ? accessButton(row.club_id, row.account_id, "approve", "Approve first account") : ""}${row.status === "approved" && !row.has_secretary ? accessButton(row.club_id, row.account_id, "designate", "Make secretary", "secretary") : ""}${row.status === "approved" && !row.has_president ? accessButton(row.club_id, row.account_id, "designate", "Make president", "president") : ""}</td></tr>`).join("") || '<tr><td colspan="4">No club accounts.</td></tr>'}</tbody></table></div>`;
   App.actions.loadAdminAccounts = async () => {
@@ -791,7 +813,7 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
     const contents = tab === "clubs"
       ? App.ui.adminClubAccessError
         ? `<p class="err">${esc(App.ui.adminClubAccessError)}</p><button class="btn" data-act="loadAdminClubAccess">Retry</button>`
-        : !App.ui.adminClubAccess ? "<p>Loading club access…</p>" : adminClubAccessView(App.ui.adminClubAccess)
+        : !App.ui.adminClubAccess || !App.ui.adminClubs ? "<p>Loading club access…</p>" : adminClubAccessView(App.ui.adminClubAccess, App.ui.adminClubs)
       : tab === "activity"
       ? App.ui.adminActivityError
         ? `<p class="err">${esc(App.ui.adminActivityError)}</p><button class="btn" data-act="loadAdminActivity">Retry</button>`

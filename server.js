@@ -143,7 +143,7 @@ async function createLocalServer(options = {}) {
           };
           if (req.method === "GET" &&
               ["/api/accounts/records", "/api/accounts/shared-records", "/api/accounts/club-access",
-                "/api/accounts/admin/club-access", "/api/accounts/admin/activity", "/api/accounts/list"].includes(url.pathname) &&
+                "/api/accounts/admin/club-access", "/api/accounts/admin/clubs", "/api/accounts/admin/activity", "/api/accounts/list"].includes(url.pathname) &&
               await contextChanged()) {
             return reply(409, { error: "Your session changed in another tab. Reload this page before continuing." });
           }
@@ -175,6 +175,9 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname === "/api/accounts/admin/club-access" && req.method === "GET") {
             return reply(200, await accounts.listClubRequests(sessionToken));
+          }
+          if (url.pathname === "/api/accounts/admin/clubs" && req.method === "GET") {
+            return reply(200, await accounts.listAdminClubs(sessionToken));
           }
           if (url.pathname === "/api/accounts/national-clubs" && req.method === "GET") {
             return reply(200, { clubs: await accounts.listNationalClubs(), unlistedClubs: await accounts.listUnlistedBreedClubs() });
@@ -214,6 +217,7 @@ async function createLocalServer(options = {}) {
           const protectedAction = url.pathname.startsWith("/api/accounts/action/") ||
             url.pathname.startsWith("/api/accounts/stripe/") ||
             url.pathname.startsWith("/api/accounts/club-access/") ||
+            url.pathname === "/api/accounts/admin/select-club" ||
             ["/api/accounts/activity", "/api/accounts/signout", "/api/accounts/change-password"].includes(url.pathname);
           if (protectedAction && await contextChanged()) {
             return reply(409, { error: "Your session changed in another tab. Reload this page before continuing." });
@@ -235,6 +239,9 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname === "/api/accounts/club-access/select") {
             return reply(200, await accounts.selectClub(sessionToken, body.clubId));
+          }
+          if (url.pathname === "/api/accounts/admin/select-club") {
+            return reply(200, await accounts.selectAdminClub(sessionToken, body.clubId));
           }
           if (url.pathname === "/api/accounts/club-access/manage") {
             return reply(200, await accounts.manageClubAccess(sessionToken, body));

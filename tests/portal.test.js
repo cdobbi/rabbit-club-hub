@@ -249,6 +249,63 @@ function browser() {
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
 
+test("administrator selects a club and opens its workspace", async () => {
+  const App = browser();
+  App.auth = { enabled: true, session: { id: "admin", email: "hopncode@gmail.com", is_admin: true, workspace: "admin" } };
+  App.ui.adminTab = "clubs";
+  App.ui.adminClubAccess = [];
+  App.ui.adminClubs = [
+    { id: "breed-1", name: "Breed One", workspace: "breed", is_test: false },
+    { id: "host-1", name: "Host One", workspace: "show", is_test: true },
+  ];
+  const html = App.views.accountapprovals().html;
+  assert.match(html, /Breed One/);
+  assert.match(html, /Host One \(test\)/);
+  App.testDocument.querySelector("#admin-open-club").value = "host-1";
+  App.ui.publish = { name: "Old club draft" };
+  App.accountRequest = async (path, body) => {
+    assert.equal(path, "admin/select-club");
+    assert.equal(body.clubId, "host-1");
+    return { account: { id: "admin", is_admin: true, workspace: "show", club_id: "host-1" } };
+  };
+  let opened;
+  App.openAccountPages = async (account) => { opened = account.club_id; return true; };
+  App.go = (route) => { App.testLocation.hash = "#" + route; };
+  await App.actions.openAdminClub({ disabled: false });
+  assert.equal(opened, "host-1");
+  assert.equal(App.testLocation.hash, "#showadmin");
+  assert.equal(App.ui.publish, undefined);
+  App.testDocument.querySelector("#admin-open-club").value = "host-1";
+  App.openAccountPages = async () => false;
+  let error;
+  App.reportError = (reason) => { error = reason.message; };
+  App.toast = () => {};
+  await App.actions.openAdminClub({ disabled: false });
+  assert.equal(App.testLocation.hash, "#accountapprovals");
+  assert.match(error, /could not be opened/i);
+});
+
+test("administrator navigation stays in the selected club workspace", () => {
+  const App = browser();
+  App.sampleMode = false;
+  App.auth = { enabled: true, session: { id: "admin", is_admin: true, workspace: "breed", club_id: "breed-1" } };
+  App.views.admin = () => ({ workspace: "breed", admin: true, html: "<h1>Breed club</h1>" });
+  App.views.showadmin = () => ({ workspace: "show", html: "<h1>Host club</h1>" });
+  App.views.me = () => ({ workspace: "member", html: "<h1>Member account</h1>" });
+  let destination;
+  App.go = (route) => { destination = route; };
+  App.testLocation.hash = "#admin";
+  App.render();
+  assert.equal(destination, undefined);
+  App.testLocation.hash = "#showadmin";
+  App.render();
+  assert.equal(destination, "accountapprovals");
+  destination = undefined;
+  App.testLocation.hash = "#me";
+  App.render();
+  assert.equal(destination, "accountapprovals");
+});
+
 test("club signup offers searchable host cards and already-listed breed clubs", async () => {
   const App = browser();
   App.auth = { enabled: true };
