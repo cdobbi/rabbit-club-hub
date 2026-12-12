@@ -1082,3 +1082,44 @@ test("member header does not link a selected club to the RRCA website", () => {
   assert.match(App.$("#hdr").innerHTML, /MemberClubHub/);
   assert.doesNotMatch(App.$("#hdr").innerHTML, /rhinelanderrabbits\.com|class="logo"/);
 });
+
+test("breed header uses the current club website or no link", () => {
+  const App = browser();
+  App.sampleMode = false;
+  App.demoSessions.breed = true;
+  App.testLocation.hash = "#admin";
+  App.db.club.name = "Example Breed Club";
+  App.db.club.website = "https://breed.example";
+  App.render();
+  assert.match(App.$("#hdr").innerHTML, /href="https:\/\/breed\.example"/);
+  assert.doesNotMatch(App.$("#hdr").innerHTML, /rhinelanderrabbits\.com/);
+  for (const website of ["", "javascript:alert(1)"]) {
+    App.db.club.website = website;
+    App.render();
+    assert.doesNotMatch(App.$("#hdr").innerHTML, /class="logo" href=/);
+  }
+});
+
+test("other breed clubs do not display RRCA-specific page text or reminder emails", () => {
+  const App = browser();
+  App.sampleMode = false;
+  App.db.club.name = "Example Breed Club";
+  App.db.club.abbr = "EBC";
+  App.db.club.checkTo = "Example Breed Club";
+  const events = App.db.events;
+  App.db.events = [];
+  for (const html of [App.views.home().html, App.views.breeders().html, App.views.settings().html]) {
+    assert.doesNotMatch(html, /RRCA|Rhinelander|rhinelanderrabbits\.com/);
+  }
+  App.db.events = events;
+  const event = App.db.events.find((e) => e.status === "sanctioned" && e.report === "pending" && !B.reportReceived(e));
+  event.secEmail = "secretary@example.com";
+  let draft;
+  App.openEmailDraft = (href) => { draft = require("../js/email.js").emailDraft(href); };
+  App.actions.nudge({ dataset: { id: event.id } });
+  assert.doesNotMatch(draft.body, /Rhinelander|within 30 days/);
+  App.db.club.name = "Rhinelander Rabbit Club of America";
+  assert.match(App.views.settings().html, /RRCA Constitution/);
+  App.actions.nudge({ dataset: { id: event.id } });
+  assert.match(draft.body, /Rhinelanders|within 30 days/);
+});

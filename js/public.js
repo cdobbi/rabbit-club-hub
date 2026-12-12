@@ -139,12 +139,12 @@
     const d = db(), t = App.today();
     const next = d.events.filter((e) => e.status === "sanctioned" && e.date >= t).sort((a, b) => (a.date < b.date ? -1 : 1));
     return pub("home", `
-<div class="hero"><h1>${esc(d.club.name)}</h1><p class="demo-instruction">The national specialty club for Rhinelander rabbits: standings, show results and everything you need to show with us.</p>
+<div class="hero"><h1>${esc(d.club.name)}</h1><p class="demo-instruction">${B.isRrca(d.club) ? "The national specialty club for Rhinelander rabbits: standings, show results and everything you need to show with us." : "Standings, show results and everything you need to show with us."}</p>
 <a class="btn" style="background:#fff;color:var(--brand)" data-go="join">Join or renew</a> <a class="btn" style="background:rgba(255,255,255,.2)" data-go="signin">Member sign in</a></div>
 <div class="grid g3" style="margin-bottom:24px">
  <a class="big" data-go="standings"><div class="ic">🏆</div><h2>Standings</h2><p class="demo-instruction">Sweepstakes, Quality Points, Rabbit of the Year and Herdsman standings.</p></a>
  <a class="big" data-go="events"><div class="ic">📅</div><h2>Upcoming shows</h2><p>${next.length} sanctioned shows coming up.${next[0] ? ` Next: ${esc(next[0].club)}, ${esc(next[0].city)} ${next[0].state} · ${App.fmtShort(next[0].date)}.` : ""}</p></a>
- <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p class="demo-instruction">A Rhinelander sanction allows wins to count toward sweepstakes points.</p></a>
+ <a class="big" data-go="host"><div class="ic">📋</div><h2>Request a sanction</h2><p class="demo-instruction">${B.isRrca(d.club) ? "A Rhinelander sanction allows wins to count toward sweepstakes points." : "Request a sanction from this club."}</p></a>
 </div>
 <div class="row section-heading"><h2>Upcoming shows</h2><a href="#registershows" data-go="registershows">Enter rabbits at participating host club shows →</a></div>
 <div class="tile-grid" style="margin-bottom:16px">${next.map(showTile).join("") || "<p>No upcoming shows.</p>"}</div>
@@ -220,7 +220,7 @@ ${podium ? `<div class="podium">${podium}</div>` : ""}${table}`, "Standings");
   };
   V.results = V.standings;
 
-  V.breeders = () => pub("breeders", `<h1>Breeders</h1>${App.sampleMode ? "" : `<p class="demo-instruction">Public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.</p>`}
+  V.breeders = () => pub("breeders", `<h1>Breeders</h1>${App.sampleMode || (!B.isRrca(db().club) && !db().breeders.length) ? "" : `<p class="demo-instruction">Public listings from <a href="https://rhinelanderrabbits.com/rhinelander-rabbit-breeder/" target="_blank" rel="noopener">RRCA's breeder directory</a>. ${db().breederSource ? `Imported ${esc(db().breederSource.importedOn)} · ${db().breeders.length} listings.` : "No listings imported."} Not a live feed or proof of current membership.</p>`}
 <div class="toolbar"><input aria-label="Find a breeder" placeholder="Find a breeder by name, rabbitry, city or state…" oninput="App.$$('.breeder-tile').forEach(e=>e.hidden=!e.textContent.toLowerCase().includes(this.value.toLowerCase()))"></div>
 <div class="tile-grid">${(App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders).map(({ name, rabbitry, city, state, email, phone }) => `<article class="card tile breeder-tile"><span class="chip">${esc(state)}</span><h2>${esc(rabbitry || name)}</h2>${rabbitry ? `<small>${esc(name)}</small>` : ""}<p>${esc(city)}, ${esc(state)}</p><a href="mailto:${esc(email)}">Email breeder</a>${phone ? `<br><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a>` : ""}</article>`).join("") || '<p class="sub">No breeders listed.</p>'}</div>`, "Breeders");
 

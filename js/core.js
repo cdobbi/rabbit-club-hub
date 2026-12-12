@@ -209,7 +209,10 @@
 <nav id="site-nav" aria-label="Main navigation">${items.map(([r, l]) => `<a href="#${r}" data-go="${r}" class="${on === r ? "on" : ""}" ${on === r ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>`;
   }
   function adminHeader(on) {
-    return `<a class="logo" href="https://rhinelanderrabbits.com/" target="_blank" rel="noopener" aria-label="Visit the RRCA website"><span>${App.esc(App.db.club.abbr)}</span></a><a class="workspace-brand" href="#admin" data-go="admin">BreedClubHub</a>
+    const club = App.db.club;
+    const logo = `<span>${App.esc(club.abbr)}</span>`;
+    const website = /^https?:\/\//i.test(club.website || "") ? club.website : "";
+    return `${website ? `<a class="logo" href="${App.esc(website)}" target="_blank" rel="noopener noreferrer" aria-label="Visit ${App.esc(club.name)} website">${logo}</a>` : `<span class="logo">${logo}</span>`}<a class="workspace-brand" href="#admin" data-go="admin">BreedClubHub</a>
 ${navigation(App.db.hostClubs ? [...ADMIN_NAV.slice(0, 6), ["hostclubs", "Host clubs"], ...ADMIN_NAV.slice(6)] : ADMIN_NAV, on)}
 <div class="who"><a data-act="demoSignOut" data-workspace="breed">Sign out</a><div class="avatar" title="${App.esc(App.db.club.adminName)}">${App.initials(App.db.club.adminName)}</div></div>`;
   }

@@ -19,6 +19,11 @@ test("passwords are salted and verified without storing the password", async () 
   assert.equal(await verifyPassword(password, "invalid"), false);
 });
 
+test("password validation explains the relevant length problem", async () => {
+  await assert.rejects(() => hashPassword("short"), /at least 10 characters/);
+  await assert.rejects(() => hashPassword("é".repeat(513)), /too long/);
+});
+
 test("invalid account inputs are rejected before reaching the database", async () => {
   const accounts = createAccounts("postgresql://localhost/not-connected");
   try {
@@ -103,7 +108,7 @@ test("club access requires verification and approval, supports switching, and pr
     assert.equal((await accounts.listNationalClubs()).find((club) => club.id === legacyNational).taken, true);
     const admin = await accounts.createFirstAdministrator({ email: ADMIN_EMAIL, password: "admin test password", confirmPassword: "admin test password" }, ADMIN_EMAIL);
     const nationalId = randomUUID(), hostId = randomUUID();
-    await pool.query("INSERT INTO rch_national_clubs (id, name) VALUES ($1, 'Test breed club')", [nationalId]);
+    await pool.query("INSERT INTO rch_national_clubs (id, name, website) VALUES ($1, 'Test breed club', 'https://breed.example')", [nationalId]);
     await pool.query("INSERT INTO rch_national_host_clubs (id, name, city, state, charter_type, section) VALUES ($1, 'Test host club', 'Test City', 'UT', 'Local', 'host')", [hostId]);
     const realHost = randomUUID(), testHost = randomUUID(), realUnlisted = randomUUID(), testUnlisted = randomUUID();
     await pool.query("INSERT INTO rch_clubs (id, name, workspace, is_test) VALUES ($1, 'Real host', 'show', false), ($2, 'Test host', 'show', true)", [realHost, testHost]);
@@ -131,6 +136,7 @@ test("club access requires verification and approval, supports switching, and pr
     await accounts.manageClubAccess(admin.token, { clubId, accountId: first.account.id, action: "designate", position: "secretary" });
     await accounts.selectClub(first.token, clubId);
     assert.equal((await accounts.getSession(first.token)).is_secretary, true);
+    assert.equal((await accounts.records(first.token)).club.website, "https://breed.example");
 
     const second = await signup("second@example.com", "breed", { nationalClubId: nationalId });
     const secondRequest = (await accounts.listClubRequests(admin.token)).requests.find((row) => row.account_id === second.account.id);

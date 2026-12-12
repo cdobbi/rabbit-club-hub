@@ -31,6 +31,7 @@ Only `hopncode@gmail.com` is authorized for administrator access. The private Ad
 PostgreSQL also stores shared club, member, membership, show, sanction request, show result and points records, with membership fees stored per club. In PostgreSQL account mode, host, breed and member accounts read and save those records through the server (`workflow.js`), and each account sees only what its role allows. Other screens still use local-only records that are not saved. Administrators use the local JSON records.
 
 National club cards use their stored logo links, with verified club-site links for American Chinchilla and Champagne d'Argent when no logo is stored.
+In a breed-club workspace, the header logo links to that club's directory website when one is available; otherwise it is not a link.
 
 Failed activity updates show an error and retry on the regular activity timer or when the browser reconnects.
 
@@ -64,7 +65,7 @@ No install or build step. For the local JSON-file version:
 npm start
 ```
 
-Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. The footer shows when data is saving, saved or not saved. Direct sample-mode entry links are `/?sample=1#signin/show`, `/?sample=1#signin/breed`, and `/?sample=1#signin/member` on the same host.
+Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. Save errors are displayed when they occur. Direct sample-mode entry links are `/?sample=1#signin/show`, `/?sample=1#signin/breed`, and `/?sample=1#signin/member` on the same host.
 
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 

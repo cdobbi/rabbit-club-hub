@@ -347,7 +347,7 @@ const pointsYear = () => {
 function clubObject(row) {
   const s = row.settings || {};
   return {
-    id: row.id, name: row.name, abbr: s.abbr || "", prefix: s.prefix || "",
+    id: row.id, name: row.name, abbr: s.abbr || "", prefix: s.prefix || "", website: row.website || "",
     fees: { open: Number(s.fees?.open) || 0, youth: Number(s.fees?.youth) || 0 },
     pointsYear: pointsYear(), adminName: s.secretary?.name || "", payLinks: s.payLinks || {}, checkTo: s.checkTo || row.name,
     secretary: { name: s.secretary?.name || "", email: s.secretary?.email || "", paypal: "", mail: s.secretary?.mail || "" },
@@ -484,7 +484,11 @@ function createWorkflow(pool, ErrorClass) {
     if (workspace === "member" ? !account.member_id : !account.club_id) fail("This account is not linked to a club or member record.");
   };
   const clubRow = async (client, id, workspace) => {
-    const { rows } = await client.query("SELECT id, name, workspace, settings, membership_fees FROM rch_clubs WHERE id = $1", [id]);
+    const { rows } = await client.query(
+      `SELECT c.id, c.name, c.workspace, c.settings, c.membership_fees, n.website
+       FROM rch_clubs c LEFT JOIN rch_national_clubs n ON n.id = c.national_directory_id
+       WHERE c.id = $1`, [id],
+    );
     if (!rows[0] || (workspace && rows[0].workspace !== workspace)) fail("Club not found.");
     return rows[0];
   };

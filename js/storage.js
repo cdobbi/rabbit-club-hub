@@ -29,7 +29,6 @@
     while (pending !== null && !blocked) {
       const snapshot = pending;
       pending = null;
-      status("Saving local JSON file…");
       try {
         const response = await fetch("/api/data", {
           method: "PUT",
@@ -39,7 +38,7 @@
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "The local service rejected the save.");
         revision = result.revision;
-        status("Saved to local JSON file");
+        status("");
       } catch (error) {
         if (pending === null) pending = snapshot;
         fail(error);
@@ -200,7 +199,7 @@
   };
   App.start = async () => {
     if (App.sampleMode || location.protocol === "file:") {
-      status(App.sampleMode ? "" : "Browser-only mode · run npm start for JSON-file saving");
+      status("");
       App.save = () => {
         try { browserSave(); }
         catch (error) { fail(error); }
@@ -208,7 +207,6 @@
       start();
       return;
     }
-    status("Opening local JSON file…");
     try {
       const response = await fetch("/api/data", { cache: "no-store" });
       const result = await response.json();
@@ -235,7 +233,7 @@
           fail(error);
         }
       };
-      status(!result.accountsEnabled || App.auth?.session?.is_admin ? "Local JSON file ready · auto-save on" : "");
+      status("");
       window.addEventListener("beforeunload", (event) => {
         if (pending !== null || active || blocked) {
           event.preventDefault();

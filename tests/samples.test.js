@@ -296,12 +296,25 @@ test("local working mode still reports data service failures instead of switchin
   }
 });
 
+test("local working mode saves without routine storage messages", async () => {
+  const { context, element } = browser(false);
+  context.fetch = async (url, options) => ({
+    ok: true,
+    json: async () => options?.method === "PUT" ? { revision: 2 } : { data: B.buildSeed(), revision: 1, token: "token" },
+  });
+  await context.App.start();
+  assert.equal(element("#storage-state").textContent, "");
+  context.App.save();
+  await context.App.flushData();
+  assert.equal(element("#storage-state").textContent, "");
+});
+
 test("direct file previews retain their existing browser-only mode", async () => {
   const { context, element, fetches } = browser(false, "", "file:");
   await context.App.start();
   assert.equal(context.App.sampleMode, false);
   assert.equal(fetches(), 0);
-  assert.match(element("#storage-state").textContent, /Browser-only mode/);
+  assert.equal(element("#storage-state").textContent, "");
 });
 
 test("workspace previews continue to the right dashboard, sign out and guard direct routes", () => {

@@ -6,6 +6,10 @@
   const admin = (area, html, extra) => Object.assign({ admin: true, area, html }, extra || {});
   const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   const numbersFor = (e) => db().sanctions.filter((s) => s.eventId === e.id).map((s) => s.number);
+  const reminderThanks = (club) => B.isRrca(club) ? "hosting Rhinelanders at your" : "hosting your";
+  const reminderDue = (club) => B.isRrca(club)
+    ? "Show reports are due within 30 days of the show, and our members' sweepstakes points can't be posted until it arrives."
+    : "Our members' sweepstakes points can't be posted until the show report arrives.";
 
   /* ---------- Dashboard ---------- */
   V.admin = () => {
@@ -322,10 +326,10 @@ ${sample ? `<details class="card" style="margin-top:12px"><summary style="cursor
 
 Hi ${esc(sample.secretary.split(" ")[0])},
 
-Thank you for hosting Rhinelanders at your ${App.fmt(sample.date)} show. ${esc(d.club.abbr)} hasn't received the show report yet for these sanctions:
+Thank you for ${reminderThanks(d.club)} ${App.fmt(sample.date)} show. ${esc(d.club.abbr)} hasn't received the show report yet for these sanctions:
 ${numbersFor(sample).join(", ")}
 
-Show reports are due within 30 days of the show, and our members' sweepstakes points can't be posted until it arrives. Please email it to ${esc(d.club.secretary.email)} or reply to this message with it attached.
+${reminderDue(d.club)} Please email it to ${esc(d.club.secretary.email)} or reply to this message with it attached.
 
 Thank you,
 ${esc(d.club.secretary.name)}, ${esc(d.club.abbr)} Secretary</div></details>` : ""}`;
@@ -349,7 +353,7 @@ ${body}`, { title: "Shows & Sanctions" });
   const reminderDraft = (e) => App.prepareEmailDraft({
     to: [e.secEmail],
     subject: `Show report needed: ${e.club}, ${App.fmt(e.date)}`,
-    body: `Hi ${e.secretary.split(" ")[0]},\n\nThank you for hosting Rhinelanders at your ${App.fmt(e.date)} show. ${db().club.abbr} hasn't received the show report yet for these sanctions:\n${numbersFor(e).join(", ")}\n\nShow reports are due within 30 days of the show, and our members' sweepstakes points can't be posted until it arrives. Please email it to ${db().club.secretary.email} or reply to this message with it attached.\n\nThank you,\n${db().club.secretary.name}, ${db().club.abbr} Secretary`,
+    body: `Hi ${e.secretary.split(" ")[0]},\n\nThank you for ${reminderThanks(db().club)} ${App.fmt(e.date)} show. ${db().club.abbr} hasn't received the show report yet for these sanctions:\n${numbersFor(e).join(", ")}\n\n${reminderDue(db().club)} Please email it to ${db().club.secretary.email} or reply to this message with it attached.\n\nThank you,\n${db().club.secretary.name}, ${db().club.abbr} Secretary`,
   });
   App.actions.nudge = (el) => {
     const e = App.event(el.dataset.id);
@@ -656,9 +660,10 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
   ${App.auth?.enabled && App.auth.session?.workspace === "breed" && App.auth.session?.is_test ? '<button class="btn" type="button" data-act="connectStripeSandbox">Connect Stripe sandbox</button>' : ""}
  </div>
  <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
- <p class="demo-instruction">Youth age out on their 19th birthday. RRCA membership years run July 1-June 30, with a 30-day renewal grace period. Adult voting and membership approval remain club responsibilities. <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA Constitution &amp; By-Laws</a> · <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">2026 Code of Conduct</a>.</p>
+ ${B.isRrca(c) ? `<p class="demo-instruction">Youth age out on their 19th birthday. RRCA membership years run July 1-June 30, with a 30-day renewal grace period. Adult voting and membership approval remain club responsibilities. <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA Constitution &amp; By-Laws</a> · <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">2026 Code of Conduct</a>.</p>
  <p class="demo-instruction"><a href="${B.RULE_SOURCES.beehiveMembership}" target="_blank" rel="noopener">Beehive membership</a> also uses youth through 18 and adults 19+. Its <a href="${B.RULE_SOURCES.beehive}" target="_blank" rel="noopener">constitution download</a> currently returns an image; unverified policies have not been automated. Sources checked November 9, 2026. Category names verified on <a href="${B.RULE_SOURCES.categories}" target="_blank" rel="noopener">RRCA's Breed Club Services site</a>. A full approved scoring formula is still needed.</p>
- ${App.auth?.enabled ? "" : `<div class="card"><h2>Reset data</h2><p class="demo-instruction">The footer shows the storage mode and save status. With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces member, show and payment records with the starting sample data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset data</a></div>`}
+ ` : ""}
+ ${App.auth?.enabled ? "" : `<div class="card"><h2>Reset data</h2><p class="demo-instruction">With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces member, show and payment records with the starting sample data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset data</a></div>`}
 </div>`, { title: "Settings" });
   };
   App.actions.saveSettings = () => {
