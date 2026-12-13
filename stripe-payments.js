@@ -113,13 +113,16 @@ function createStripePayments(pool, workflow, ErrorClass, options = {}) {
       );
       if (previous) {
         const session = await stripe.checkout.sessions.retrieve(previous.session_id, {}, { stripeAccount: previous.account_id });
-        if (session.status === "open" && session.url) return { url: safeUrl(session.url) };
+        if (session.status === "open" && session.url) {
+          if (previous.application_fee > 0) fail("An older checkout includes a platform fee. Wait for it to expire before starting a new checkout.");
+          return { url: safeUrl(session.url) };
+        }
         if (session.status === "complete") fail("Stripe is confirming this payment. Please wait before trying again.");
         if (session.status !== "expired") fail("The existing Stripe checkout could not be verified.");
         await client.query("UPDATE rch_stripe_payments SET status = 'expired' WHERE id = $1", [previous.id]);
       }
       const id = crypto.randomUUID();
-      const fee = Math.round(amount * 0.125);
+      const fee = 0;
       const route = body.kind === "membership" ? "memberships" : "mysanctions";
       const session = await stripe.checkout.sessions.create({
         mode: "payment", allowed_payment_method_types: ["card"], wallet_options: { link: { display: "never" } }, client_reference_id: id,

@@ -447,6 +447,9 @@ ${navigation(nav, on)}
       };
       App.applyTableSort(table);
     },
+    openBilling() {
+      App.$("#billing-dialog").showModal();
+    },
     emailAllBreedMembers() {
       const members = App.db.households.filter((h) => h.active);
       const clubName = App.db.club.name;

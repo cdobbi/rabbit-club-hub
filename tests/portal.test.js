@@ -249,6 +249,18 @@ function browser() {
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
 
+test("club settings open the inactive billing notice", () => {
+  const App = browser();
+  App.db = samples.buildSampleSeed();
+  let opened = 0;
+  App.testDocument.querySelector("#billing-dialog").showModal = () => { opened++; };
+  assert.match(App.views.settings().html, /data-act="openBilling"/);
+  assert.match(App.views.hostsettings().html, /data-act="openBilling"/);
+  assert.match(fs.readFileSync(require.resolve("../index.html"), "utf8"), /Billing is not active\. It will not start before July 2027\./);
+  App.actions.openBilling();
+  assert.equal(opened, 1);
+});
+
 test("administrator selects a club and opens its workspace", async () => {
   const App = browser();
   App.auth = { enabled: true, session: { id: "admin", email: "hopncode@gmail.com", is_admin: true, workspace: "admin" } };

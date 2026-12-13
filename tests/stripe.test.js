@@ -49,6 +49,45 @@ test("Stripe webhook accepts signed raw events and rejects invalid signatures", 
   assert.equal(received.length, 1);
 });
 
+test("sandbox membership and sanction checkouts leave the full payment with the club", async () => {
+  const created = [], saved = [];
+  let previous = null;
+  const client = {
+    async query(sql, params) {
+      if (sql.includes("FROM rch_membership_applications")) return { rows: [{ club_id: "club", name: "Club", is_test: true, data: { status: "Pending review", payment: "Card (demo)", amount: 20 } }] };
+      if (sql.includes("FROM rch_sanction_requests")) return { rows: [{ breed_club_id: "club", name: "Club", is_test: true, status: "requested", paid: false, payment_method: "Card (demo)", settings: { fees: { open: 4, youth: 2 } }, shows: [{ type: "Open" }] }] };
+      if (sql.includes("status IN ('paid', 'review')")) return { rows: [], rowCount: 0 };
+      if (sql.includes("FROM rch_stripe_clubs")) return { rows: [{ account_id: "acct_test" }] };
+      if (sql.includes("status = 'open' FOR UPDATE")) return { rows: previous ? [previous] : [] };
+      if (sql.includes("INSERT INTO rch_stripe_payments")) saved.push(params);
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const stripe = {
+    accounts: { retrieve: async () => ({ charges_enabled: true, controller: { fees: { payer: "account" } } }) },
+    checkout: { sessions: {
+      create: async (params) => {
+        created.push(params);
+        return { id: `cs_test_${created.length}`, url: "https://checkout.stripe.com/test", livemode: false, expires_at: 1800000000 };
+      },
+      retrieve: async () => ({ status: "open", url: "https://checkout.stripe.com/old" }),
+    } },
+  };
+  const service = createStripePayments({ connect: async () => client }, {}, AccountError, {
+    enabled: true, key: "sk_test_example", webhookSecret: "whsec_example", stripe,
+  });
+  const member = { workspace: "member", member_id: "member", is_test: true, is_admin: false };
+  await service.checkout(member, { kind: "membership", id: "A1" }, "http://localhost");
+  await service.checkout(member, { kind: "sanction", id: "S1" }, "http://localhost");
+  assert.deepEqual(created.map((session) => session.line_items[0].price_data.unit_amount), [2000, 400]);
+  assert.ok(created.every((session) => !("application_fee_amount" in session.payment_intent_data)));
+  assert.deepEqual(saved.map((payment) => payment[7]), [0, 0]);
+  previous = { session_id: "cs_test_old", account_id: "acct_test", application_fee: 250 };
+  await assert.rejects(() => service.checkout(member, { kind: "membership", id: "A1" }, "http://localhost"), /older checkout includes a platform fee/);
+  assert.equal(created.length, 2);
+});
+
 test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds", { skip: !process.env.TEST_DATABASE_URL }, async (t) => {
   const schema = `rch_stripe_${randomUUID().replace(/-/g, "")}`;
   const root = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
@@ -134,7 +173,7 @@ test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds",
   assert.deepEqual(created[0].params.allowed_payment_method_types, ["card"]);
   assert.equal(created[0].params.wallet_options.link.display, "never");
   assert.equal(created[0].params.line_items[0].price_data.unit_amount, 2025);
-  assert.equal(created[0].params.payment_intent_data.application_fee_amount, 253);
+  assert.equal(created[0].params.payment_intent_data.application_fee_amount, undefined);
   assert.equal(created[0].options.stripeAccount, "acct_test_club");
   await assert.rejects(() => workflow.operate(member, "cancelApplication", { id: "A1" }), /checkout is in progress/);
 
@@ -153,14 +192,14 @@ test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds",
     currency: "usd", metadata: { rch_payment_id: completed.client_reference_id } };
   await service.handleEvent(event("charge.refunded", charge));
   await service.handleEvent(event("charge.refunded", charge));
-  assert.deepEqual(refunds, [125]);
+  assert.deepEqual(refunds, []);
   row = (await pool.query("SELECT data, payments FROM rch_membership_applications WHERE id = 'A1'")).rows[0];
   assert.equal(row.data.paymentStatus, "Partially refunded");
   assert.equal(row.payments[0].refunded, 10);
   await assert.rejects(() => service.checkout(member, { kind: "membership", id: "A1" }, origin), /needs review/);
   await assert.rejects(() => workflow.operate(member, "cancelApplication", { id: "A1" }), /partial refund needs review/);
   await service.handleEvent(event("charge.refunded", { ...charge, amount_refunded: 2025 }));
-  assert.deepEqual(refunds, [125, 128]);
+  assert.deepEqual(refunds, []);
 
   await service.checkout(member, { kind: "membership", id: "A2" }, origin);
   const expired = [...sessions.values()].at(-1);
@@ -178,7 +217,7 @@ test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds",
 
   await service.checkout(member, { kind: "sanction", id: "E1" }, origin);
   const sanction = [...sessions.values()].at(-1);
-  assert.equal(created.at(-1).params.payment_intent_data.application_fee_amount, 50);
+  assert.equal(created.at(-1).params.payment_intent_data.application_fee_amount, undefined);
   await service.handleEvent(event("checkout.session.completed", { ...sanction, status: "complete", payment_status: "paid",
     payment_intent: "pi_test_sanction", amount_total: 400, currency: "usd" }));
   const request = (await pool.query("SELECT paid, status, payments, sanctions FROM rch_sanction_requests WHERE id = 'E1'")).rows[0];

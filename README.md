@@ -55,7 +55,7 @@ The Stripe integration is test-only. It supports breed-club membership dues and 
 
 Use a separate test PostgreSQL database and keep credentials out of the repository. Set `STRIPE_SANDBOX_ENABLED=true`, `STRIPE_SECRET_KEY` to the Rabbit Club Hub sandbox's test secret or restricted key, and `STRIPE_WEBHOOK_SECRET` to the corresponding webhook signing secret. Configure Stripe Connect and a connected-account webhook at `/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.expired`, and `charge.refunded`. For local testing, Stripe CLI can forward connected-account events with `stripe listen --forward-connect-to localhost:4173/api/stripe/webhook`; use the signing secret displayed by that command in the server environment.
 
-A test breed club connects a Standard Stripe account from Settings. The club must finish onboarding and be responsible for Stripe processing fees before its test members can pay. Checkout charges the connected account directly and deducts a 12.5% test platform fee. The application records payment only after a signed Stripe confirmation; repeat events do not add another receipt. Refunds are initiated in Stripe's dashboard. A connected-account refund event returns any remaining proportional platform fee and alerts the club to review the related record. A partially refunded payment must be reconciled before another payment can be made. Webhook delivery and failed events must be monitored in Stripe.
+A test breed club connects a Standard Stripe account from Settings. The club must finish onboarding and be responsible for Stripe processing fees before its test members can pay. Checkout charges the connected account directly without deducting a platform fee. The application records payment only after a signed Stripe confirmation; repeat events do not add another receipt. Refunds are initiated in Stripe's dashboard. A connected-account refund event returns any remaining proportional fee for older payments that had a platform fee and alerts the club to review the related record. A partially refunded payment must be reconciled before another payment can be made. Webhook delivery and failed events must be monitored in Stripe.
 
 Production launch pricing and live payments require a separate implementation and review; no live Stripe key should be used with this sandbox.
 
@@ -202,15 +202,15 @@ Checked November 7, 2026: **Club Hub / ClubHub is already used**, including [Clu
 
 ### Service pricing
 
-Service pricing is hidden from the demo navigation for now. The retained introductory proposal is:
+Service pricing is hidden from the demo navigation for now. The intro presents the proposed pricing:
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| HostClubHub | Sign up now: $49 per hosted event for 3 years, then $110 per hosted event | Host club |
-| BreedClubHub | Sign up now: 12.5% of paid membership dues and sanction fees processed for 1 year, then 20% | Breed club |
+| HostClubHub | 20% of membership dues; show pricing to be determined | Host club |
+| BreedClubHub | 20% of membership dues and sanction fees | Breed club |
 | MemberClubHub | Free | No member app-service fee |
 
-Production is planned in about six months. Introductory periods begin at production launch, not during this preview. All amounts are USD. Club dues, sanction charges and show entry fees are separate; the app adds no member subscription. Free sanctions and unpaid applications have no processing fee. A paid three-year membership uses the dues actually paid, not three times the one-year fee. Pricing is descriptive only: there is no service sign-up, billing, fund deduction, payment link, payout or refund system in this demo. Full HostClubHub entry/judging/report-generation scope remains deferred.
+Billing will not start before July 2027 and will remain disabled until explicitly activated. Fees will apply to payments received on or after July 1, 2027, including cash and checks; refunded payments will receive a proportional credit. Clubs will receive member payments and be billed separately each month. The app adds no member subscription. This billing workflow, payment methods, and email notifications are not yet implemented. Full HostClubHub entry/judging/report-generation scope remains deferred.
 
 Pricing copy is customer-facing, without conversational comparisons, wage estimates or development-process notes. Service pricing does not change the club's published dues, reprice historical payments or redirect secretary compensation.
 

@@ -657,6 +657,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  <div class="card" style="grid-column:1/-1"><h2>Payments</h2>
   ${App.payOptionFields(c, "set")}
   <a class="btn" data-act="savePayments">Save payment options</a>
+  <button class="btn" type="button" data-act="openBilling">Billing</button>
   ${App.auth?.enabled && !App.auth.session?.is_admin && App.auth.session?.workspace === "breed" && App.auth.session?.is_test ? '<button class="btn" type="button" data-act="connectStripeSandbox">Connect Stripe sandbox</button>' : ""}
  </div>
  <div class="card scroll sheet" style="grid-column:1/-1"><h2>Published membership fees (USD)</h2>${Object.entries(c.membershipFees || {}).map(([region, plans]) => `<h3>${esc(region)}</h3><table><thead><tr><th>Plan</th><th>1 year new / renew</th><th>3 years new / renew</th></tr></thead><tbody>${Object.entries(plans).map(([p, fees]) => `<tr><td>${esc(p)}</td><td>${App.money(fees[0])} / ${App.money(fees[1])}</td><td>${App.money(fees[2])} / ${App.money(fees[3])}</td></tr>`).join("")}</tbody></table>`).join("") || "<p>This club has not set its membership fees.</p>"}</div>
