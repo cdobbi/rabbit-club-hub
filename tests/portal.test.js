@@ -256,7 +256,11 @@ test("club settings open the inactive billing notice", () => {
   App.testDocument.querySelector("#billing-dialog").showModal = () => { opened++; };
   assert.match(App.views.settings().html, /data-act="openBilling"/);
   assert.match(App.views.hostsettings().html, /data-act="openBilling"/);
-  assert.match(fs.readFileSync(require.resolve("../index.html"), "utf8"), /Billing is not active\. It will not start before July 2027\./);
+  const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
+  assert.match(html, /Billing is not active\. It will not start before July 2027\./);
+  for (const method of ["Stripe", "PayPal", "Venmo", "Zelle"]) {
+    assert.match(html, new RegExp(`<button[^>]*disabled>${method}</button>`));
+  }
   App.actions.openBilling();
   assert.equal(opened, 1);
 });

@@ -212,6 +212,8 @@ Service pricing is hidden from the demo navigation for now. The intro presents t
 
 Billing will not start before July 2027 and will remain disabled until explicitly activated. Fees will apply to payments received on or after July 1, 2027, including cash and checks; refunded payments will receive a proportional credit. Clubs will receive member payments and be billed separately each month. The app adds no member subscription. This billing workflow, payment methods, and email notifications are not yet implemented. Full HostClubHub entry/judging/report-generation scope remains deferred.
 
+Club Settings show an inactive-billing notice with the planned Stripe, PayPal, Venmo and Zelle options; none of those buttons can collect a service payment yet.
+
 Pricing copy is customer-facing, without conversational comparisons, wage estimates or development-process notes. Service pricing does not change the club's published dues, reprice historical payments or redirect secretary compensation.
 
 ### Email links

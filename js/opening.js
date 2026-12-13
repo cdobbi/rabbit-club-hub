@@ -3,7 +3,7 @@
 (function () {
   App.views.opening = () => ({ workspace: "entry", signin: true, title: "Rabbit Club Hub", html: `<section class="opening" aria-label="Rabbit Club Hub">
 <div class="op-scene op-a" style="--t:0s;--d:7s"><img class="op-logo" src="assets/rabbitclubhub-logo.png" alt="Rabbit ClubHub"><p class="op-kicker">Presenting</p></div>
-<div class="op-scene op-b" style="--t:8s;--d:11s"><h1>Rabbit clubs and shows,<br><em>better connected.</em></h1><p>Built to streamline shows, breed clubs, and memberships.</p></div>
+<div class="op-scene op-b" style="--t:8s;--d:11s"><h1>Rabbit clubs and shows,<br><em>interconnected.</em></h1><p>Built to streamline shows, breed clubs, and memberships.</p></div>
 <div class="op-scene op-host" style="--t:19s;--d:10s"><p class="op-tag">HostClubHub</p><h2>Less paperwork.<br><em>More rabbit shows.</em></h2><p>From entries to results, everything works better together.</p></div>
 <div class="op-scene op-breed" style="--t:29s;--d:11s"><p class="op-tag">BreedClubHub</p><h2>Every sanction.<br>Every payment.<br><em>Every show report.</em></h2><p>Auto-approved sanctions, payments recorded, and sweeps points auto-populated.</p></div>
 <div class="op-scene op-member" style="--t:40s;--d:10.5s"><p class="op-tag">MemberClubHub</p><h2>Your clubs, <em>in one hub.</em></h2><p>Memberships, show entries, results and auto-populated sweeps points, always within reach. Made for the people who keep rabbit clubs hopping.</p></div>

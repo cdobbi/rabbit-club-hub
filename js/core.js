@@ -359,7 +359,7 @@ ${navigation(nav, on)}
       Object.assign(result, prepared);
     }
     document.body.dataset.workspace = workspace;
-    App.syncBackdrop?.(App.auth?.enabled && ["signin", "createaccount", "welcome", "opening"].includes(name), name === "welcome" || name === "opening");
+    App.syncBackdrop?.(name === "opening" || (App.auth?.enabled && ["signin", "createaccount", "welcome"].includes(name)), name === "welcome" || name === "opening");
     document.body.classList?.toggle("opening-on", name === "opening");
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");

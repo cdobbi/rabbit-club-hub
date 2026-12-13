@@ -37,6 +37,16 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   return { context, element, saved, sessionSaved, listeners, fetches: () => fetches };
 }
 
+test("intro enables the home backdrop even in sample mode", () => {
+  const { context } = browser();
+  const calls = [];
+  context.App.views.opening = () => ({ workspace: "entry", signin: true, html: "" });
+  context.App.syncBackdrop = (on, home) => calls.push([on, home]);
+  context.location.hash = "#opening";
+  context.App.render();
+  assert.deepEqual(calls, [[true, true]]);
+});
+
 test("recent pages menu tracks five other pages in tab session storage", () => {
   const { context, element, sessionSaved } = browser();
   const App = context.App;

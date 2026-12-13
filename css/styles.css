@@ -97,7 +97,6 @@ body.club-backdrop-home #club-backdrop .club-card small{color:#aebbdc}
 body.club-backdrop-home #club-backdrop .club-logo b{background:#ffffff26;color:#dbe6ff}
 body.club-backdrop-home #club-backdrop .drift{--peak:.3}
 body.opening-on header,body.opening-on #host-navigation,body.opening-on #workspace-switcher,body.opening-on #recent-pages,body.opening-on .product-credit{display:none}
-body.opening-on #club-backdrop .drift{--peak:.08}
 .opening{--navy:#cfe0ff;--gold:#f2c14e}
 .op-scene{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:2.2vh;padding:5vw;text-align:center;color:#fff;opacity:0;pointer-events:none;animation:op-flow var(--d) ease-in-out var(--t) both}
 .opening .op-scene h1,.opening .op-scene h2{margin:0;color:#fff;font:700 clamp(46px,7.4vw,132px)/1.04 Georgia,"Times New Roman",serif;letter-spacing:-.01em;text-wrap:balance;text-shadow:0 .08em .5em #00112b99}
