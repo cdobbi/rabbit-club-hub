@@ -442,6 +442,7 @@ const hostClubOf = (row, members) => ({
   officers: row.settings?.officers || [], judges: row.settings?.judges || [], judgingHistory: row.settings?.judgingHistory || [],
   votingUrl: row.settings?.votingUrl || "", ...(row.settings?.dues ? { dues: row.settings.dues } : {}),
   ...(Number.isFinite(row.settings?.entryFee) ? { entryFee: row.settings.entryFee } : {}),
+  ...(row.settings?.logo ? { logo: row.settings.logo } : {}),
   payLinks: row.settings?.payLinks || {}, checkTo: row.settings?.checkTo || row.name, mail: row.settings?.mail || "",
 });
 
@@ -1562,6 +1563,17 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
         ...(body.payments ? { PayPal: body.payments.PayPal, Venmo: body.payments.Venmo, Zelle: body.payments.Zelle, checkTo: body.payments.checkTo, mail: body.payments.mail } : {}) };
       try { B.saveHostSettings(db, account.club_id, input); } catch (error) { fail(error.message); }
       await saveHostSetup(client, account.club_id, host, db.showClubs[0]);
+      return {};
+    },
+
+    async saveHostLogo(client, account, body) {
+      role(account, "show");
+      const logo = typeof body.logo === "string" ? body.logo : "";
+      if (logo && (logo.length > 200000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) fail("Choose a PNG, JPEG or WebP logo.");
+      const { host } = await hostSettingsDb(client, account.club_id);
+      const settings = { ...(host.settings || {}) };
+      if (logo) settings.logo = logo; else delete settings.logo;
+      await client.query("UPDATE rch_clubs SET settings = $2 WHERE id = $1", [account.club_id, JSON.stringify(settings)]);
       return {};
     },
   };

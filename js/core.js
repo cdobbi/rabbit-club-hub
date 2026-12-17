@@ -254,7 +254,7 @@ ${navigation(nav, on)}
     showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
     showentries: "Search and expand an exhibitor to review entries or record a receipt.",
-    controlsheets: "Choose a show to print its control sheets (one per breed and variety) or remark cards (one per rabbit), filled in from the registered rabbits.",
+    secretarydesk: "Choose a show, then use the links at the top for the exhibitor key, class counts, control sheets or remark cards. Control sheets and remark cards show one breed at a time; use Print this breed or Print all breeds. Exhibitor numbers follow the order exhibitors first entered the show, and a withdrawn exhibitor keeps their number. The exhibitor key is for the secretary only and does not print with the sheets.",
     showmembers: "Search your club's members, or open Review applications. Group email drafts put recipients after the first in BCC.",
     showapplications: "Expand a pending application to review it.",
     hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts. Recording verification only marks the email as verified; no message is sent. Group email drafts put recipients after the first in BCC.",

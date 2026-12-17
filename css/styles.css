@@ -762,15 +762,40 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
 
 /* Control sheets and remark cards */
 .ctl-breed,.rc-breed{margin-bottom:16px;break-after:page}
-.ctl-show{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px}
+.ctl-breed{padding:10px}
+.sd-show{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;text-align:left;line-height:1.35}
+.sd-clubwrap{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sd-clubbox{display:flex;align-items:center;justify-content:center;width:84px;height:84px;border:2px dashed var(--line);border-radius:12px;background:#fff;color:var(--muted);font-size:11px;line-height:1.2;text-align:center;overflow:hidden;cursor:pointer;margin:0;padding:4px}
+.sd-clubbox.has{border:0;background:transparent}
+.sd-clubbox img{max-width:100%;max-height:100%;object-fit:contain}
+.sd-clubbox input{display:none}
+.sd-remove{font-size:11px;color:var(--muted);cursor:pointer}
+.sd-rch{width:64px;height:64px;justify-self:end}
+.sd-compact{gap:8px}
+.sd-compact .sd-clubbox{width:36px;height:36px;border:0;padding:0}
+.sd-compact .sd-rch{width:30px;height:30px}
+.sd-foot{text-align:center;font-size:11px;color:var(--muted);margin:16px 0 4px}
+.sd-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:12px}
+.sd-bar label{display:flex;align-items:center;gap:8px;margin:0}
+.sd-bar select{width:auto;max-width:100%}
+.sd-print{margin-left:auto;display:flex;gap:8px}
+.sd-split{display:flex;gap:16px;align-items:flex-start}
+.sd-breeds{flex:0 0 190px;display:flex;flex-direction:column}
+.sd-breeds a{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;border-left:3px solid transparent;color:var(--ink);text-decoration:none}
+.sd-breeds a.on{border-color:var(--brand);color:var(--brand);font-weight:700;background:var(--chip)}
+.sd-breeds a small{color:var(--muted)}
+.sd-main{flex:1;min-width:0}
+.sd-off{display:none}
+@media(max-width:760px){.sd-split{flex-direction:column}.sd-breeds{flex:none;flex-direction:row;flex-wrap:wrap;gap:4px}.sd-print{margin-left:0}}
 .ctl-blank{display:inline-block;min-width:160px;border-bottom:1px solid var(--ink);vertical-align:bottom}
 .ctl-blank.short{min-width:48px}
 .ctl-sheet{width:100%;border-collapse:collapse;table-layout:fixed}
-.ctl-sheet td{border:1px solid var(--ink);padding:6px 8px;height:30px;text-align:left;overflow-wrap:anywhere}
+.ctl-sheet td{border:1px solid var(--ink);padding:2px 8px;height:22px;line-height:1.25;text-align:left;overflow-wrap:anywhere}
 .ctl-sheet thead{display:table-header-group}
-.ctl-sheet .ctl-title,.ctl-sheet .ctl-breed-name,.ctl-sheet .ctl-cols td,.ctl-sheet .ctl-variety td,.ctl-sheet .ctl-band td{text-align:center}
+.ctl-sheet .ctl-breed-name,.ctl-sheet .ctl-cols td,.ctl-sheet .ctl-group td,.ctl-sheet .ctl-variety td,.ctl-sheet .ctl-band td{text-align:center}
 .ctl-sheet .ctl-breed-name{font-size:1.25em;font-weight:700}
 .ctl-sheet .ctl-cols td{font-weight:700;background:#eee}
+.ctl-sheet .ctl-group td{font-weight:700;background:#d6d6d6}
 .ctl-sheet .ctl-variety td{font-weight:700;background:#e4e4e4}
 .ctl-sheet .ctl-band td{font-weight:700;background:#f1f1f1}
 .ctl-class{break-inside:avoid}
@@ -780,4 +805,24 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
 .rc-line{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0}
 .rc-comments{display:flex;flex-direction:column;gap:18px;margin-top:8px}
 .rc-comments i{display:block;border-bottom:1px solid var(--ink)}
-@media print{body:has(.ctl-breed,.rc-breed){background:#fff}body:has(.ctl-breed,.rc-breed) :is(header,h1,.workspace-links){display:none}.ctl-breed{border:0;box-shadow:none;padding:0;background:none}.ctl-breed:last-child,.rc-breed:last-child{break-after:auto}}
+.cc-head{margin-bottom:12px}
+.cc-head>div:last-child{margin-top:6px}
+.cc-grid{column-count:3;column-gap:28px}
+.cc-block{margin-bottom:14px}
+.cc-block>div{display:flex;justify-content:space-between;gap:8px;padding:1px 6px}
+.cc-breed{font-weight:700;border-bottom:2px solid var(--ink);break-after:avoid}
+.cc-group{font-weight:700;background:#d6d6d6;break-after:avoid}
+.cc-variety{font-weight:700;background:#eee;break-after:avoid}
+.cc-class{padding-left:16px!important}
+.cc-class small{font-weight:400}
+@media(max-width:900px){.cc-grid{column-count:1}}
+@page desk{margin:12mm 12mm 18mm;@bottom-center{content:"A product of RabbitClubHub.com\2122  and Warren-Ledger.com\2122  \B7  \A9  2026";font:9px system-ui,sans-serif;color:#000}}
+@media print{body:has(.sd-print){page:desk}}
+@media print{body:has(.ctl-breed,.rc-breed,.cc-report,.sd-key){background:#fff}body:has(.ctl-breed,.rc-breed,.cc-report,.sd-key) :is(header,h1,.workspace-links){display:none}.sd-clubbox:not(.has){display:none}.sd-foot{display:none}.sd-split{display:block}body:not(.print-one) .sd-off{display:block}body.print-one .sd-off{display:none}.cc-report{font-size:11px}.cc-grid{column-count:3}.ctl-breed{border:0;box-shadow:none;padding:0;background:none}.ctl-breed:last-child,.rc-breed:last-child{break-after:auto}}
+/* Screen only: soften the remark cards and class counts. The control sheet keeps its full grid. */
+@media screen{
+.ctl-blank{border-color:var(--muted)}
+.rc-card{border-color:var(--line);border-radius:12px;box-shadow:0 3px 12px #0000000d}
+.rc-comments i{border-color:var(--line)}
+.cc-breed{border-bottom-color:var(--brand)}
+}

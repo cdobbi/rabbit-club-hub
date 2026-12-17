@@ -21,13 +21,28 @@ Enter information once and let the show secretary, breed-club secretary and exhi
 
 ### Official judging sheets (recorded December 17, 2026)
 
-Proposed, not implemented. Do not build until the user approves the design.
+First version built as the **Secretary desk** (HostClubHub → Entries → Secretary desk), from published descriptions of the sheets. Match it to a real control sheet when one is supplied. The desk has four links at the top: Exhibitor key, Class counts, Control sheets and Remark cards. Control sheets and remark cards show one breed at a time, with Print this breed and Print all breeds.
 
 Two different sheets are used at a show. Only the first is wanted here.
 
 1. **Official judging sheet (needed).** The host club's show secretary prepares one for each breed, listing every rabbit in that breed's lineup. The secretary gives the sheets to the runner/writer, who stands next to the judge. The writer first verifies that each rabbit in the breed is present, then marks off the rabbits standing as the judge judges. These are the official score sheets and stay with the show.
    - The sheets should be populated automatically from the rabbits exhibitors have registered for the show, so the host show secretary does not have to build the lineups by hand.
 2. **Cage-top results sheet (not what is needed).** The writer records the judge's comments and placings on this sheet, and it is left on top of the cage for the exhibitor to take.
+
+Breeds are not all sheeted the same way. Kept as a table in `js/breeds.js`. Sources: the 103rd ARBA Convention open rabbit class counts (ShowProgram, supplied by an area host show secretary) for varieties, groups and the order they are called, and the ARBA Official Breed ID Guide - Rabbit (revised January 2026) for four-class and six-class breeds.
+- **No varieties or groups** (e.g. Californian, Rhinelander): class rows only; specials are Best of Breed and Best Opposite Sex only.
+- **Varieties (colors)** (e.g. Dutch, Polish, Satin, Giant Angora): each variety is judged separately, then Best of Variety.
+- **Groups** (lops: Broken then Solid; Angoras: Colored and White; Harlequin; Jersey Wooly): every color in the group is in one class, so each row needs a color; Best of Group is picked.
+- **Groups and varieties** (Netherland Dwarf and Mini Rex, numbered Group 1 Self to Group 5/6): judge each variety, pick Best of Variety, then Best of Group after each group. The ARBA Breed ID Guide lists Mini Rex by variety only; the convention show used groups, and the table follows the convention show.
+- Which colors belong to which group for Jersey Wooly comes from published summaries, not the Standard of Perfection itself, and should be checked.
+
+Decisions on the first version, from an area host show secretary and the user (December 17, 2026). The secretaries' comments and the reference documents are kept in [SECRETARY-INPUT.md](SECRETARY-INPUT.md):
+- Ear number comes before the exhibitor on the control sheet, which shows an exhibitor number and no name.
+- Exhibitor numbers are assigned automatically per show in order of first entry. A withdrawn exhibitor keeps their number reserved so no other number changes.
+- The remark card shows the exhibitor number only.
+- A secretary-only exhibitor key (number to name) and a count of registered and cancelled entries are on the Secretary desk; the key is its own link and does not print with the sheets.
+- Sheet header: the club's logo box on the left (an upload box until a logo is saved), the club name and show details beside it, and the navy circled-rabbit RabbitClubHub logo (`assets/rabbitclubhub-logo.png`) flush right on the same card. Uploaded logos are PNG, JPEG or WebP, shrunk to a small size, and saved on the club's account (`settings.logo`, `saveHostLogo` in `workflow.js`) so they show on any computer. The host-club directory (`private-data/host-clubs.json`) has no logos, so every host club starts with the upload box.
+- Every printed page ends with a small centered line: "A product of RabbitClubHub.com™ and Warren-Ledger.com™ · © 2026". It is a page-margin line, which Chrome and Edge print at the very bottom of each page; Firefox and Safari may not print it.
 
 Earlier notes from the previous session, kept for context:
 

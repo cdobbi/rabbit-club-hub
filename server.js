@@ -24,7 +24,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
+  ...["data", "breeds", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 // The page builds its screens with inline handlers, so inline scripts stay allowed; everything else is limited to this site (club logos load from https).
