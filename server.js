@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const Stripe = require("stripe");
 const B = require("./js/data.js");
 const { AccountError, ADMIN_EMAIL, createAccounts } = require("./accounts.js");
+const { hostClubSection } = require("./workflow.js");
 const presentationSlides = require("./presentation/slides.js");
 
 const ROOT = __dirname;
@@ -108,6 +109,18 @@ async function createLocalServer(options = {}) {
       }
     };
     try {
+      if (url.pathname === "/api/intro-clubs" && req.method === "GET") {
+        if (accounts || secure || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
+          return reply(403, { error: "Local intro club lists are unavailable." });
+        }
+        const [national, area] = await Promise.all(["national-clubs.json", "host-clubs.json"].map(async (name) =>
+          JSON.parse(await fs.readFile(path.join(dataDir, name), "utf8"))));
+        if (!Array.isArray(national) || !Array.isArray(area)) throw new Error("Intro club lists must be arrays.");
+        const breed = national.map((club) => ({ name: club.name, logo: club.logo }));
+        const host = area.filter((club) => hostClubSection(club) === "host").map(({ name, city, state }) => ({ name, city, state }));
+        const specialty = area.filter((club) => hostClubSection(club) === "breed").map(({ name, city, state }) => ({ name, city, state }));
+        return reply(200, { breed, host, specialty });
+      }
       if (url.pathname === "/api/stripe/webhook" && req.method === "POST") {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
         if (typeof req.headers["stripe-signature"] !== "string") return reply(400, { error: "Missing Stripe signature." });

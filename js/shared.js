@@ -960,12 +960,24 @@ ${sheet(["Ear #", "Name", "Breed", "Variety", "Sex", "Born", ""], rabbits.map((r
     if (drift.clubs || drift.loading) return;
     drift.loading = true;
     try {
-      const [breed, host] = await Promise.all([App.accountRequest("national-clubs"), App.accountRequest("host-clubs")]);
+      let breed, host;
+      if (!App.auth?.enabled && location.hash === "#opening" && ["localhost", "127.0.0.1"].includes(location.hostname)) {
+        const response = await fetch("/api/intro-clubs");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Intro club lists could not be loaded.");
+        breed = { clubs: data.breed };
+        host = { clubs: data.host, specialty: data.specialty };
+      } else {
+        [breed, host] = await Promise.all([App.accountRequest("national-clubs"), App.accountRequest("host-clubs")]);
+      }
       drift.clubs = {
         breed: [...breed.clubs.map((n) => ({ name: n.name, logo: n.logo, note: "" })), ...(host.specialty || []).map((s) => ({ name: s.name, logo: specialtyLogo(s.name, breed.clubs), note: hostNote(s) }))],
         host: host.clubs.map((h) => ({ name: h.name, logo: "", note: hostNote(h) })),
       };
-    } catch { drift.clubs = { breed: [], host: [] }; }
+    } catch (error) {
+      App.reportError(error);
+      App.toast("Club backdrop could not be loaded.");
+    }
     drift.loading = false;
     fillDrift();
   };

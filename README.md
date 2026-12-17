@@ -69,6 +69,8 @@ npm start
 
 Open `http://127.0.0.1:4173/`. The entry screen offers HostClubHub, BreedClubHub and MemberClubHub. Save errors are displayed when they occur. Direct sample-mode entry links are `/?sample=1#signin/show`, `/?sample=1#signin/breed`, and `/?sample=1#signin/member` on the same host.
 
+For the local intro without PostgreSQL, floating club cards use names, locations and logos from `national-clubs.json` and `host-clubs.json` in the data directory. Both imported lists must be present.
+
 Opening `index.html` directly still works for a browser-only preview, but **that mode does not write the JSON file**. The old session-folder prototype is a separate, unchanged preview—not this repository app.
 
 Use **Reset data** (BreedClubHub Settings) only when you intend to replace demo member/show/payment records with the fictional seed. Imported public breeders and manually entered secretary inquiries/minutes are preserved. When secretary records exist, their club settings and area-club rosters are retained too so their club references remain valid.
@@ -206,15 +208,15 @@ Service pricing is hidden from the demo navigation for now. The intro presents t
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| HostClubHub | 20% of membership dues; show pricing to be determined | Host club |
-| BreedClubHub | 20% of membership dues and sanction fees | Breed club |
+| HostClubHub | 18% of membership dues; show pricing to be determined | Host club |
+| BreedClubHub | 18% of membership dues and sanction fees | Breed club |
 | MemberClubHub | Free | No member app-service fee |
 
 Billing will not start before July 2027 and will remain disabled until explicitly activated. Fees will apply to payments received on or after July 1, 2027, including cash and checks; refunded payments will receive a proportional credit. Clubs will receive member payments and be billed separately each month. The app adds no member subscription. This billing workflow, payment methods, and email notifications are not yet implemented. Full HostClubHub entry/judging/report-generation scope remains deferred.
 
 Club Settings show an inactive-billing notice with the planned Stripe, PayPal, Venmo and Zelle options; none of those buttons can collect a service payment yet.
 
-Pricing copy is customer-facing, without conversational comparisons, wage estimates or development-process notes. Service pricing does not change the club's published dues, reprice historical payments or redirect secretary compensation.
+The intro and billing notice include an example comparing 25% secretary compensation and PayPal Checkout with the 18% app fee and Stripe's standard domestic card rate. Service pricing does not change the club's published dues or reprice historical payments.
 
 ### Email links
 

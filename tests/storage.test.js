@@ -33,6 +33,25 @@ const put = (f, data, revision = f.initial.revision) => fetch(f.url + "/api/data
   body: JSON.stringify({ revision, data }),
 });
 
+test("local intro club lists expose only backdrop fields and classify specialty clubs", async (t) => {
+  const f = await fixture(t);
+  assert.equal((await fetch(f.url + "/api/intro-clubs")).status, 500);
+  await fs.writeFile(path.join(f.dataDir, "national-clubs.json"), JSON.stringify([
+    { name: "Breed", logo: "https://example.com/logo.png", email: "private@example.com" },
+  ]));
+  await fs.writeFile(path.join(f.dataDir, "host-clubs.json"), JSON.stringify([
+    { name: "Local", city: "Town", state: "TX", type: "Local", email: "private@example.com" },
+    { name: "Specialty", city: "City", state: "TX", type: "State Specialty" },
+  ]));
+  const response = await fetch(f.url + "/api/intro-clubs");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    breed: [{ name: "Breed", logo: "https://example.com/logo.png" }],
+    host: [{ name: "Local", city: "Town", state: "TX" }],
+    specialty: [{ name: "Specialty", city: "City", state: "TX" }],
+  });
+});
+
 test("workflow shows validation errors without reporting a server failure", async () => {
   const errors = [], messages = [];
   let status = 400;

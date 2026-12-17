@@ -25,7 +25,7 @@
     if (phone && (!/^[\d\s().-]+$/.test(phone) || phone.replace(/\D/g, "").length !== 10)) throw new Error("Enter a phone number with exactly 10 digits.");
     return phone;
   }
-  const SERVICE_PRICING = { breedPercent: 12.5, breedStandardPercent: 20, breedIntroYears: 1, showEvent: 49, showStandardEvent: 110, showIntroYears: 3, launchInMonths: 6, member: 0, currency: "USD", status: "Introductory production pricing" };
+  const SERVICE_PRICING = { breedPercent: 18, hostMembershipPercent: 18, member: 0, currency: "USD" };
   function breedServiceFee(amount) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter a nonnegative fee amount.");
     return Math.round(Math.round(amount * 100) * SERVICE_PRICING.breedPercent / 100) / 100;

@@ -23,13 +23,13 @@
   V.pricing = () => {
     const p = B.SERVICE_PRICING;
     return { workspace: "entry", title: "Service pricing", html: `
-<h1>Simple pricing for your club</h1><p class="sub">Production launch planned in about ${p.launchInMonths} months. Sign up now to lock in introductory pricing.</p>
+<h1>Simple pricing for your club</h1><p class="sub">Billing will not start before July 2027.</p>
 <div class="workspace-cards pricing-cards">
- <article class="card workspace-card show"><span class="workspace-role">Host club</span><h2>HostClubHub</h2><div class="price">$${p.showEvent}<small>per hosted event</small></div><p><b>Sign up now and keep this price for ${p.showIntroYears} years.</b><br>Then $${p.showStandardEvent} per hosted event.</p><p>One event fee covers its Open, Youth and specialty shows.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
- <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p><b>Sign up now and keep this rate for ${p.breedIntroYears} year.</b><br>Then ${p.breedStandardPercent}% of paid dues and sanction fees processed.</p><p>Manage memberships, payment records, sanctions and report review.</p><p>No processing fee on unpaid applications or free sanctions.</p></article>
+ <article class="card workspace-card show"><span class="workspace-role">Host club</span><h2>HostClubHub</h2><div class="price">${p.hostMembershipPercent}%<small>of membership dues</small></div><p>Show pricing to be determined.</p><p>Manage shows, review rabbit entries, find sanctions and organize reports.</p></article>
+ <article class="card workspace-card breed"><span class="workspace-role">National breed club</span><h2>BreedClubHub</h2><div class="price">${p.breedPercent}%<small>of paid dues &amp; sanction fees processed</small></div><p>Manage memberships, payment records, sanctions and report review.</p><p>No processing fee on unpaid applications or free sanctions.</p></article>
  <article class="card workspace-card member"><span class="workspace-role">Member / exhibitor</span><h2>MemberClubHub</h2><div class="price">Free<small>for members and exhibitors</small></div><p>Your memberships, renewals, show registrations, rabbits and results in one place.</p><p>No member app subscription. Club dues, sanction fees and show entry fees are separate.</p></article>
 </div>
-<p class="sub" style="margin-top:16px">Introductory periods begin at production launch. Prices in ${esc(p.currency)}. Club fees and payment-provider charges are separate.</p>` };
+<p class="sub" style="margin-top:16px">Prices in ${esc(p.currency)}. Club fees and payment-provider charges are separate.</p>` };
   };
 
   V.showadmin = () => {
