@@ -740,7 +740,7 @@ function createAccounts(databaseUrl, options = {}) {
     return readSharedRecords(pool, account);
   }
 
-  const workflow = createWorkflow(pool, AccountError);
+  const workflow = createWorkflow(pool, AccountError, mailer);
   const stripePayments = createStripePayments(pool, workflow, AccountError);
   const records = async (token) => workflow.records(await getSession(token));
   const operate = async (token, name, body) => workflow.operate(await getSession(token), name, body);

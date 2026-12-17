@@ -92,7 +92,7 @@ ${sheet(["Club", "Type", "Membership", "Good through", "Action"], breedRows + ho
     const points = B.pointsLedger(db(), { householdId: App.memberId(), year: db().club.pointsYear });
     const totals = B.POINT_CATEGORIES.map((category) => `<tr><td>${link("points/" + category, esc(category))}</td><td class="num">${points.filter((p) => p.category === category).reduce((sum, p) => sum + p.points, 0)}</td></tr>`).join("");
     const owing = owedRows(), owingTotal = owing.reduce((sum, row) => sum + row[2], 0);
-    return view("member", "me", "My account", `<h1>Welcome, ${esc(h.people[0].name.split(" ")[0])}</h1>${memberNav("me")}
+    return view("member", "me", "My account", `<h1>Welcome, ${esc(h.people[0].name.split(" ")[0])}</h1>${memberNav("me")}${App.alertsCard?.() || ""}
 <div class="grid g11"><section class="card ripple"><h2>Memberships</h2><p>${link("memberships", "View memberships")}</p></section>
 <section class="card"><h2>My show entries</h2><p>${entries.length} active registrations</p><p>${link("registershows", "View registered rabbits and entry status")}</p><p>${link("mysanctions", "View my sanctions and approvals")}</p></section></div>
 <h2 class="section-title">My household's points · ${db().club.pointsYear}-${Number(db().club.pointsYear) + 1}</h2>${sheet(["Category", "Reviewed total"], totals)}

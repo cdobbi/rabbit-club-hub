@@ -229,7 +229,11 @@
     const fields = Object.fromEntries(new FormData(form));
     const result = await App.workflow("reviewRegistration", { id: form.dataset.id, status: fields.status, note: fields.note });
     if (!result) return;
-    App.toast("Review saved. MemberClubHub can see it.");
+    if (result.email === "sent") App.toast("Review saved. The exhibitor was alerted and emailed.");
+    else {
+      App.toast("Review saved. MemberClubHub can see it.");
+      alert(`The review was saved and the exhibitor will see an alert in MemberClubHub, but the email was ${result.email === "not-configured" ? "not sent because email is not set up on the server" : "not sent because delivery failed"}. Please contact the exhibitor another way.`);
+    }
     App.refreshHostEntry(form);
   });
 
@@ -390,7 +394,16 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
   App.actions.sendOutcomes = async () => {
     if (!App.$("#outcomes-form").reportValidity()) return;
     const draft = App.ui.outcomes;
-    const result = await App.workflow("enterOutcomes", { requestId: draft.requestId, rows: draft.rows });
+    let result = await App.workflow("enterOutcomes", { requestId: draft.requestId, rows: draft.rows });
+    if (result?.duplicates) {
+      const list = result.duplicates.map((i) => {
+        const row = draft.rows[i];
+        return `Row ${i + 1}: ${db().exhibitors.find((x) => x.id === row.memberId)?.name || "Exhibitor"} · ear ${String(row.ear).toUpperCase()} · ${row.variety} · ${row.award}`;
+      }).join("\n");
+      if (!window.confirm(`These results match a result already entered. Please double-check whether they are duplicates:\n\n${list}\n\nSelect OK only if they are not duplicates and should be saved as separate results.`)) return;
+      result = await App.workflow("enterOutcomes", { requestId: draft.requestId, rows: draft.rows, confirmedDuplicates: result.duplicates });
+      if (result?.duplicates) return App.toast("Other results now match an existing result. Review them and send again.");
+    }
     if (!result) return;
     App.ui.outcomes = null;
     const e = hostEvent(draft.requestId);
@@ -399,7 +412,7 @@ ${field(i, "rabbitCount", "Rabbits in breed", 'type="number" min="1" step="1"')}
       const lines = [`Hello,`, "", `${e.club} has posted results for the show on ${App.fmt(e.date)}:`, "", ...draft.rows.map((r) => `${r.award} · ear ${String(r.ear).toUpperCase()} · ${r.variety}`), "", `Thank you for showing with us.`, e.club];
       setTimeout(() => featureNotice(`<p>Results are saved. Email the exhibitors who entered this show; your email app opens with the message already written.</p><p><a class="btn" href="${esc(App.mailTo("", `Results from ${e.club}`, lines, emails))}">Email the exhibitors</a></p>`, "Results saved"), 300);
     }
-    App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} sent to the breed club and exhibitors.${result.pointsPosted ? ` ${result.pointsPosted} sweeps points row${result.pointsPosted === 1 ? "" : "s"} posted automatically.` : ""}`);
+    App.toast(`${result.saved} result${result.saved === 1 ? "" : "s"} sent to the breed club and exhibitors.${result.pointsPosted ? ` ${result.pointsPosted} sweeps points row${result.pointsPosted === 1 ? "" : "s"} posted automatically.` : ""}${result.pointsForReview ? ` ${result.pointsForReview} result${result.pointsForReview === 1 ? " needs" : "s need"} points review by the breed club.` : ""}`);
     App.go("showadmin");
   };
 

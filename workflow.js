@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const B = require("./js/data.js");
 
 const LOCK = 1484751363;
+const AFTER_COMMIT = Symbol("afterCommit");
 
 async function migrateWorkflow(client) {
   await client.query(`
@@ -143,6 +144,9 @@ async function migrateWorkflow(client) {
       read_at timestamptz
     );
     CREATE INDEX IF NOT EXISTS rch_alerts_club_idx ON rch_alerts(club_id, read_at);
+    ALTER TABLE rch_alerts ALTER COLUMN club_id DROP NOT NULL;
+    ALTER TABLE rch_alerts ADD COLUMN IF NOT EXISTS member_id uuid REFERENCES rch_members(id);
+    CREATE INDEX IF NOT EXISTS rch_alerts_member_idx ON rch_alerts(member_id, read_at);
     ALTER TABLE rch_sanction_requests ALTER COLUMN requester_member_id DROP NOT NULL;
     ALTER TABLE rch_sanction_requests ALTER COLUMN host_club_id DROP NOT NULL;
     ALTER TABLE rch_sanction_requests ALTER COLUMN show_id DROP NOT NULL;
@@ -441,7 +445,7 @@ const hostClubOf = (row, members) => ({
   payLinks: row.settings?.payLinks || {}, checkTo: row.settings?.checkTo || row.name, mail: row.settings?.mail || "",
 });
 
-function createWorkflow(pool, ErrorClass) {
+function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status: "not-configured" }) }) {
   const fail = (message) => { throw new ErrorClass(message); };
   const rabbitRows = async (client, memberId) => (await client.query("SELECT id, data FROM rch_rabbits WHERE member_id = $1 ORDER BY lower(data->>'ear'), id", [memberId])).rows.map((r) => ({ id: r.id, ...r.data }));
   function cleanRabbit(body) {
@@ -467,6 +471,11 @@ function createWorkflow(pool, ErrorClass) {
   async function addAlert(client, clubId, kind, message, data) {
     if (!clubId) return;
     await client.query("INSERT INTO rch_alerts (club_id, kind, message, data) VALUES ($1, $2, $3, $4)", [clubId, kind, message, JSON.stringify(data || {})]);
+  }
+  // Member alerts have no club_id, so the club alert queries never return them.
+  async function addMemberAlert(client, memberId, kind, message, data) {
+    await client.query("DELETE FROM rch_alerts WHERE member_id = $1 AND kind = $2 AND read_at IS NULL AND data->>'registrationId' = $3", [memberId, kind, data.registrationId]);
+    await client.query("INSERT INTO rch_alerts (member_id, kind, message, data) VALUES ($1, $2, $3, $4)", [memberId, kind, message, JSON.stringify(data)]);
   }
   const text = (value, label, max = 200) => {
     const v = typeof value === "string" ? value.trim() : "";
@@ -673,6 +682,11 @@ function createWorkflow(pool, ErrorClass) {
         data.hostClubs = await hostClubList(client, account.is_test);
         data.nationalClubs = await nationalClubs(client, false, account.is_test, true, true);
         data.specialtyClubs = await specialtyClubList(client);
+      }
+      if (account.workspace === "member") {
+        data.alerts = (await client.query(
+          "SELECT id, kind, message, created_at FROM rch_alerts WHERE member_id = $1 AND read_at IS NULL ORDER BY created_at DESC LIMIT 20", [account.member_id],
+        )).rows.map((a) => ({ id: String(a.id), kind: a.kind, message: a.message, createdAt: a.created_at.toISOString() }));
       }
       if (["breed", "show"].includes(account.workspace) && account.club_id) {
         data.alerts = (await client.query(
@@ -1124,6 +1138,7 @@ function createWorkflow(pool, ErrorClass) {
       if (!rows.length || rows.length > 200) fail("Enter between 1 and 200 results.");
       const entered = B.today();
       const posted = { posted: 0, review: 0 };
+      const prepared = [];
       for (const row of rows) {
         const show = r.shows.find((s) => s.arba === row.arba);
         if (!show) fail("Choose one of the sanctioned shows.");
@@ -1133,6 +1148,22 @@ function createWorkflow(pool, ErrorClass) {
           variety: text(row.variety, "a variety", 100), ear: text(row.ear, "an ear number", 100), award: text(row.award, "a placement or award", 100),
           rabbitCount: whole(row.rabbitCount, "rabbits in the breed"), exhibitorCount: whole(row.exhibitorCount, "exhibitors in the breed"),
         };
+        prepared.push({ show, member, result });
+      }
+      // An identical row (same show, exhibitor, ear, variety, award and counts) is a possible duplicate: nothing is saved until the host confirms those rows.
+      const duplicateKey = (arba, memberId, x) => [arba, memberId, x.ear, x.variety, x.award, x.rabbitCount, x.exhibitorCount].join("\u0001").toLowerCase();
+      const seen = new Set((await client.query(
+        "SELECT arba, member_id, ear, variety, award, rabbit_count AS \"rabbitCount\", exhibitor_count AS \"exhibitorCount\" FROM rch_show_results WHERE request_id = $1", [r.id],
+      )).rows.map((x) => duplicateKey(x.arba, x.member_id, x)));
+      const confirmed = new Set(Array.isArray(body.confirmedDuplicates) ? body.confirmedDuplicates.filter(Number.isInteger) : []);
+      const duplicates = [];
+      prepared.forEach(({ show, member, result }, index) => {
+        const key = duplicateKey(show.arba, member.id, result);
+        if (seen.has(key) && !confirmed.has(index)) duplicates.push(index);
+        seen.add(key);
+      });
+      if (duplicates.length) return { saved: 0, duplicates };
+      for (const { show, member, result } of prepared) {
         await client.query(
           `INSERT INTO rch_show_results (id, request_id, host_club_id, breed_club_id, member_id, arba, show_name, division, variety, ear, award,
              rabbit_count, exhibitor_count, entered_on)
@@ -1435,6 +1466,11 @@ function createWorkflow(pool, ErrorClass) {
     },
 
     async dismissAlert(client, account, body) {
+      if (account.workspace === "member") {
+        role(account, "member");
+        await client.query("UPDATE rch_alerts SET read_at = now() WHERE id = $1 AND member_id = $2", [Number(body.id) || 0, account.member_id]);
+        return {};
+      }
       if (!["breed", "show"].includes(account.workspace)) fail("This account cannot do that.");
       await client.query("UPDATE rch_alerts SET read_at = now() WHERE id = $1 AND club_id = $2", [Number(body.id) || 0, account.club_id]);
       return {};
@@ -1471,7 +1507,21 @@ function createWorkflow(pool, ErrorClass) {
       try { row = B.reviewRegistration(db, account.club_id, body.id, body.status, body.note); } catch (error) { fail(error.message); }
       await saveRegistration(client, row);
       const show = db.showCatalog[0];
-      return {};
+      const outcome = row.status === "Needs correction" ? "needs correction" : "has been reviewed";
+      const message = `${show.club} says the entry for ${row.exhibitor} for the ${show.date} show ${outcome}.${row.reviewNote ? " Note: " + row.reviewNote : ""}`;
+      await addMemberAlert(client, reg.member_id, "entry-review", message, { registrationId: body.id });
+      const result = {};
+      // The email is sent after the status is committed, so a mail failure never undoes the review.
+      result[AFTER_COMMIT] = async () => {
+        const sent = await mailer.send({
+          to: row.email,
+          subject: `Entry review update from ${show.club}`,
+          text: `Hello,\n\n${message}\n\nSign in to MemberClubHub to see your entry.\n\nRabbit Club Hub`,
+        });
+        if (sent.status !== "sent") console.error("Entry review email not sent:", sent.error || sent.status);
+        return sent.status === "sent" ? "sent" : sent.status === "not-configured" ? "not-configured" : "failed";
+      };
+      return result;
     },
 
     async saveHostContact(client, account, body) {
@@ -1522,18 +1572,24 @@ function createWorkflow(pool, ErrorClass) {
     const handler = Object.hasOwn(OPS, name) ? OPS[name] : null;
     if (!handler) fail("Unknown action.");
     const client = await pool.connect();
+    let result;
     try {
       await client.query("BEGIN");
       await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK]);
-      const result = await handler(client, account, body);
+      result = await handler(client, account, body);
       await client.query("COMMIT");
-      return result;
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
     } finally {
       client.release();
     }
+    if (result && result[AFTER_COMMIT]) {
+      let email = "failed";
+      try { email = await result[AFTER_COMMIT](); } catch (error) { console.error("Entry review email not sent:", error.message || error); }
+      return { ...result, email };
+    }
+    return result;
   }
 
   async function readReportFile(account, id) {
