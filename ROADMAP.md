@@ -19,6 +19,16 @@ Enter information once and let the show secretary, breed-club secretary and exhi
 - Host entry fees are one amount per rabbit per show per host club, as other show software and club show pages do.
 - Left for later: check-in, automatic dues reminders, merch e-commerce, real email sending and real report upload. A RingMaster Show Sweepstakes Report was shared as a sample format (exhibitor, class points, BOB/BOS points, total); it has no ear numbers and contains a real exhibitor's name and address, so redact it before adding it to the repository.
 
+### Official judging sheets (recorded December 17, 2026)
+
+Proposed, not implemented. Do not build until the user approves the design.
+
+Two different sheets are used at a show. Only the first is wanted here.
+
+1. **Official judging sheet (needed).** The host club's show secretary prepares one for each breed, listing every rabbit in that breed's lineup. The secretary gives the sheets to the runner/writer, who stands next to the judge. The writer first verifies that each rabbit in the breed is present, then marks off the rabbits standing as the judge judges. These are the official score sheets and stay with the show.
+   - The sheets should be populated automatically from the rabbits exhibitors have registered for the show, so the host show secretary does not have to build the lineups by hand.
+2. **Cage-top results sheet (not what is needed).** The writer records the judge's comments and placings on this sheet, and it is left on top of the cage for the exhibitor to take.
+
 Earlier notes from the previous session, kept for context:
 
 - MemberClubHub is the single place members sign in to see information and memberships across participating breed clubs and area clubs.

@@ -254,6 +254,7 @@ ${navigation(nav, on)}
     showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
     showentries: "Search and expand an exhibitor to review entries or record a receipt.",
+    controlsheets: "Choose a show to print its control sheets (one per breed and variety) or remark cards (one per rabbit), filled in from the registered rabbits.",
     showmembers: "Search your club's members, or open Review applications. Group email drafts put recipients after the first in BCC.",
     showapplications: "Expand a pending application to review it.",
     hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts. Recording verification only marks the email as verified; no message is sent. Group email drafts put recipients after the first in BCC.",

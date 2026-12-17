@@ -97,7 +97,7 @@ Presentation rule: pages should look like a finished product, without demo wordi
 
 The **Recent pages** menu near the top links to the five most recently visited other app pages. Its history stays in the current browser tab's session storage and is cleared when that tab closes; normal workspace sign-in still applies.
 
-Open `http://127.0.0.1:4173/?sample=1#welcome` or use **Tour all three hubs with sample data** on the welcome page. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
+Open `http://127.0.0.1:4173/?sample=1#welcome`. Sample mode uses a separate browser key (`bch-sample-v2`) and never loads or saves `/api/data`; the working JSON file and imported breeders remain untouched. New forms are populated only in sample mode. Fictional breeder cards are presentation examples, not imported directory records. On the local service, remove `?sample=1` from the URL to return to working-data mode. Clearing this sample key starts a fresh sample preview without changing working records.
 
 The Great Lakes and Golden Bear host demo accounts each have two fictional published events with Open and Youth or additional Open shows. Existing sample-mode data receives these examples once; existing working JSON files are not changed. Fresh working databases also include them.
 

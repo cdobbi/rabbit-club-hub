@@ -759,3 +759,25 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
  body[data-workspace=member] header nav a{color:var(--ink);padding:10px 14px;border:0;border-left:3px solid transparent;white-space:normal;line-height:1.3}
  body[data-workspace=member] header nav a.on,body[data-workspace=member] header nav a:hover,body[data-workspace=member] header nav a:focus-visible{color:var(--brand);border-left-color:var(--brand);background:var(--chip)}
 }
+
+/* Control sheets and remark cards */
+.ctl-breed,.rc-breed{margin-bottom:16px;break-after:page}
+.ctl-show{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:8px}
+.ctl-blank{display:inline-block;min-width:160px;border-bottom:1px solid var(--ink);vertical-align:bottom}
+.ctl-blank.short{min-width:48px}
+.ctl-sheet{width:100%;border-collapse:collapse;table-layout:fixed}
+.ctl-sheet td{border:1px solid var(--ink);padding:6px 8px;height:30px;text-align:left;overflow-wrap:anywhere}
+.ctl-sheet thead{display:table-header-group}
+.ctl-sheet .ctl-title,.ctl-sheet .ctl-breed-name,.ctl-sheet .ctl-cols td,.ctl-sheet .ctl-variety td,.ctl-sheet .ctl-band td{text-align:center}
+.ctl-sheet .ctl-breed-name{font-size:1.25em;font-weight:700}
+.ctl-sheet .ctl-cols td{font-weight:700;background:#eee}
+.ctl-sheet .ctl-variety td{font-weight:700;background:#e4e4e4}
+.ctl-sheet .ctl-band td{font-weight:700;background:#f1f1f1}
+.ctl-class{break-inside:avoid}
+.rc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.rc-card{background:#fff;border:1px solid var(--ink);padding:12px;break-inside:avoid}
+.rc-ident{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:8px 0}
+.rc-line{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0}
+.rc-comments{display:flex;flex-direction:column;gap:18px;margin-top:8px}
+.rc-comments i{display:block;border-bottom:1px solid var(--ink)}
+@media print{body:has(.ctl-breed,.rc-breed){background:#fff}body:has(.ctl-breed,.rc-breed) :is(header,h1,.workspace-links){display:none}.ctl-breed{border:0;box-shadow:none;padding:0;background:none}.ctl-breed:last-child,.rc-breed:last-child{break-after:auto}}

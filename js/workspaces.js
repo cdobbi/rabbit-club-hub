@@ -11,7 +11,6 @@
     return { workspace: "entry", title: "Choose your workspace", html: `
 <h1>Choose your workspace</h1>
 <p class="demo-instruction">Standings, entries, sanctions and payments. Enter it once.</p>
-<p><a class="btn" href="?sample=1#welcome">Tour all three hubs with sample data</a></p>
 <div class="workspace-cards">
  <a class="card workspace-card show" href="#signin/show" data-go="signin/show"><span class="workspace-role">Host club secretary</span><h2>HostClubHub</h2><b>Sign in →</b></a>
  <a class="card workspace-card breed" href="#signin/breed" data-go="signin/breed"><span class="workspace-role">Breed-club secretary</span><h2>BreedClubHub</h2><b>Sign in →</b></a>

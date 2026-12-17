@@ -148,6 +148,7 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
       exhibitors.get(key).rows.push(r);
     }
     return { workspace: "show", area: "showentries", title: "Exhibitor entries", html: `<h1>Exhibitor entries</h1>
+<p><a href="#controlsheets" data-go="controlsheets">Control sheets &amp; remark cards</a></p>
 ${!Number.isFinite(c.entryFee) ? `<p class="demo-instruction">Set an entry fee per rabbit per show in <a href="#hostsettings" data-go="hostsettings">Dues &amp; voting</a> to see what each exhibitor owes.</p>` : ""}
 <div class="toolbar"><input id="host-entry-search" type="search" aria-label="Search exhibitor entries" placeholder="Search exhibitor, ear number or status..." oninput="App.filterHostEntries(this.value)"></div>
 <div id="host-entry-rows">${[...exhibitors.values()].map((exhibitor) => {
@@ -170,6 +171,68 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
       }).join("")}</details>`;
     }).join("") || '<p>No exhibitor registrations received for this club yet.</p>'}</div>` };
   };
+  const classRank = (name) => { const n = String(name).toLowerCase(); return /senior/.test(n) ? 0 : /intermediate|6\s*\/?\s*-?\s*8/.test(n) ? 1 : /junior/.test(n) ? 2 : 3; };
+  const sheetOptions = (c) => App.db.showCatalog.filter((e) => e.club === c.name).sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap((event) => event.shows.map((show) => ({ key: event.id + "|" + show.arba, event, show })));
+  const sheetEntries = (event, show) => App.db.registrations.filter((r) => r.catalogId === event.id && r.status !== "Withdrawn")
+    .flatMap((r) => r.rabbits.filter((rabbit) => rabbit.shows.includes(show.arba)).map((rabbit) => ({ ...rabbit, exhibitor: r.exhibitor, who: r.householdId + "|" + r.exhibitorId })))
+    .sort((a, b) => a.breed.localeCompare(b.breed) || a.variety.localeCompare(b.variety) || classRank(a.className) - classRank(b.className) || a.className.localeCompare(b.className) || (a.sex === b.sex ? 0 : a.sex === "Buck" ? -1 : 1) || a.ear.localeCompare(b.ear));
+  const sheetClasses = (entries) => {
+    const classes = new Map();
+    for (const entry of entries) {
+      const key = [entry.breed, entry.variety, entry.className, entry.sex].join("\u0001");
+      if (!classes.has(key)) classes.set(key, { breed: entry.breed, variety: entry.variety, label: `${entry.className} ${entry.sex}`, rows: [] });
+      classes.get(key).rows.push(entry);
+    }
+    return [...classes.values()];
+  };
+  const sheetHeading = (c, event, show) => `<div class="ctl-show"><b>${esc(c.name)}</b><span>${esc(show.name)} · ${esc(show.type)} · ARBA ${esc(show.arba)}</span><span>${App.fmt(event.date)} · ${esc(event.city)}, ${esc(event.state)}</span></div>`;
+  const sheetBreeds = (classes) => {
+    const breeds = new Map();
+    for (const cls of classes) {
+      if (!breeds.has(cls.breed)) breeds.set(cls.breed, new Map());
+      const varieties = breeds.get(cls.breed);
+      if (!varieties.has(cls.variety)) varieties.set(cls.variety, []);
+      varieties.get(cls.variety).push(cls);
+    }
+    return [...breeds].map(([breed, varieties]) => ({ breed, varieties: [...varieties].map(([variety, list]) => ({ variety, classes: list })) }));
+  };
+  const classCounts = (cls) => `${esc(cls.label)} · Shown ${cls.rows.length} · Exhibitors ${new Set(cls.rows.map((r) => r.who)).size}`;
+  // The heading rows sit in a thead of td cells so they repeat on every printed page without the app turning the grid into stacked cards.
+  const controlSheets = (c, event, show, classes) => sheetBreeds(classes).map((b) => `<section class="card ctl-breed"><table class="ctl-sheet">
+<colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+<thead>
+<tr><td colspan="4" class="ctl-title"><b>${esc(c.name)}</b><br>${esc(show.name)} · ${esc(show.type)} · ARBA ${esc(show.arba)} · ${App.fmt(event.date)} · ${esc(event.city)}, ${esc(event.state)}</td></tr>
+<tr><td colspan="4" class="ctl-breed-name">${esc(b.breed)}</td></tr>
+<tr><td colspan="2">Judge: <i class="ctl-blank"></i></td><td colspan="2">Writer: <i class="ctl-blank"></i></td></tr>
+<tr class="ctl-cols"><td>Exhibitor</td><td>Ear #</td><td>Placement</td><td>Specials</td></tr>
+</thead>
+${b.varieties.flatMap((v) => v.classes.map((cls, i) => `<tbody class="ctl-class">${i === 0 ? `<tr class="ctl-variety"><td colspan="4">Variety: ${esc(v.variety)}</td></tr>` : ""}<tr class="ctl-band"><td colspan="4">${classCounts(cls)}</td></tr>${cls.rows.map((r) => `<tr><td>${esc(r.exhibitor)}</td><td class="mono">${esc(r.ear)}</td><td></td><td></td></tr>`).join("")}</tbody>`)).join("")}
+</table></section>`).join("");
+  const remarkCards = (c, event, show, classes) => sheetBreeds(classes).map((b) => `<section class="rc-breed"><div class="rc-grid">${b.varieties.flatMap((v) => v.classes).flatMap((cls) => cls.rows.map((r) => `<div class="rc-card">
+${sheetHeading(c, event, show)}
+<div class="rc-ident"><span>Exhibitor: <b>${esc(r.exhibitor)}</b></span><span>Ear #: <b class="mono">${esc(r.ear)}</b></span><span>${esc(r.breed)} · ${esc(r.variety)}</span><span>Class: ${esc(cls.label)}</span></div>
+<div class="rc-line"><span>Placement <i class="ctl-blank short"></i> of ${cls.rows.length}</span><span>Specials <i class="ctl-blank"></i></span></div>
+<div class="rc-line"><span>Judge <i class="ctl-blank"></i></span></div>
+<div class="rc-comments"><span>Comments</span><i></i><i></i><i></i><i></i><i></i></div></div>`)).join("")}</div></section>`).join("");
+  V.controlsheets = () => {
+    const c = club();
+    if (!c) return errorView("No host clubs on file.", "show");
+    const options = sheetOptions(c);
+    const today = App.today();
+    const chosen = options.find((o) => o.key === App.ui.sheetShow) || options.find((o) => o.event.date >= today) || options[options.length - 1];
+    const kind = App.ui.sheetKind === "remark" ? "remark" : "control";
+    const classes = chosen ? sheetClasses(sheetEntries(chosen.event, chosen.show)) : [];
+    return { workspace: "show", area: "showentries", title: "Control sheets & remark cards", html: `<h1>Control sheets &amp; remark cards</h1>
+<div class="toolbar no-print"><a href="#showentries" data-go="showentries">Back to exhibitor entries</a></div>
+${chosen ? `<div class="toolbar no-print"><label>Show<select aria-label="Show" onchange="App.ui.sheetShow=this.value;App.render()">${options.map((o) => `<option value="${esc(o.key)}" ${o.key === chosen.key ? "selected" : ""}>${App.fmt(o.event.date)} · ${esc(o.show.name)} (${esc(o.show.type)}) · ${esc(o.show.arba)}</option>`).join("")}</select></label>
+<button class="btn ${kind === "control" ? "" : "ghost"}" type="button" data-act="sheetKind" data-kind="control">Control sheets</button>
+<button class="btn ${kind === "remark" ? "" : "ghost"}" type="button" data-act="sheetKind" data-kind="remark">Remark cards</button>
+<button class="btn ghost" type="button" data-act="printSheets">Print</button></div>
+${classes.length ? (kind === "control" ? controlSheets(c, chosen.event, chosen.show, classes) : remarkCards(c, chosen.event, chosen.show, classes)) : "<p>No rabbits are registered for this show yet.</p>"}` : "<p>No published shows for this club yet.</p>"}` };
+  };
+  App.actions.sheetKind = (el) => { App.ui.sheetKind = el.dataset.kind; App.render(); };
+  App.actions.printSheets = () => window.print();
   App.filterHostEntries = (query) => {
     App.$$("#host-entry-rows > details").forEach((row) => {
       row.hidden = !row.dataset.search.toLowerCase().includes(query.trim().toLowerCase());
