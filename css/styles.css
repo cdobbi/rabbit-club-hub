@@ -764,7 +764,7 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
 .ocr-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
 .result-handwriting{font-family:"Courier New",monospace;font-style:italic}
 .result-comments{white-space:pre-wrap}
-.sd-report-list{display:block;width:100%}
+.sd-print.sd-report-list{display:block;width:100%;min-width:0}
 .result-document{position:relative;isolation:isolate;border:1px solid #c8cbd0;border-radius:4px;background:#fff;padding:14px;margin:12px 0;overflow:hidden;break-inside:avoid}
 .result-document>h2{margin:0 0 8px;padding-bottom:8px;border-bottom:2px solid var(--brand)}
 .result-document>p{margin:6px 0;line-height:1.4}
@@ -886,4 +886,11 @@ main:has(>.sd-bar) .sd-print :is(.sd-key, .card) tbody tr:nth-child(even){backgr
 .sd-breeds a{border-bottom:0}
 .sd-print>.sd-key{min-width:0;overflow-x:auto}
 .sd-key table{min-width:360px}
+:is(.sd-print,.result-document) table.responsive-table{display:table}
+:is(.sd-print,.result-document) table.responsive-table>thead{display:table-header-group;position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+:is(.sd-print,.result-document) table.responsive-table>tbody{display:table-row-group}
+:is(.sd-print,.result-document) table.responsive-table>tbody>tr{display:table-row;padding:0}
+:is(.sd-print,.result-document) table.responsive-table>tbody>tr>td{display:table-cell;width:auto;max-width:none;padding:6px 8px;border:1px solid #c8cbd0}
+:is(.sd-print,.result-document) table.responsive-table>tbody>tr>td[data-label]:before{content:none}
+.result-document table.responsive-table>tbody>tr>td.num{text-align:right}
 }
