@@ -208,15 +208,17 @@ Service pricing is hidden from the demo navigation for now. The intro presents t
 
 | Service | Proposed app fee | Who pays |
 |---|---|---|
-| HostClubHub | 18% of membership dues; show pricing to be determined | Host club |
-| BreedClubHub | 18% of membership dues and sanction fees | Breed club |
+| HostClubHub | $0.25 per entry and 10% of membership dues | Host club |
+| BreedClubHub | 15% of membership dues and sanction fees | Breed club |
 | MemberClubHub | Free | No member app-service fee |
+
+The intro offers 50% off fees during testing, and all services free for life to clubs that test two shows.
 
 Billing will not start before July 2027 and will remain disabled until explicitly activated. Fees will apply to payments received on or after July 1, 2027, including cash and checks; refunded payments will receive a proportional credit. Clubs will receive member payments and be billed separately each month. The app adds no member subscription. This billing workflow, payment methods, and email notifications are not yet implemented. Full HostClubHub entry/judging/report-generation scope remains deferred.
 
 Club Settings show an inactive-billing notice with the planned Stripe, PayPal, Venmo and Zelle options; none of those buttons can collect a service payment yet.
 
-The intro and billing notice include an example comparing 25% secretary compensation and PayPal Checkout with the 18% app fee and Stripe's standard domestic card rate. Service pricing does not change the club's published dues or reprice historical payments.
+The billing notice includes an example comparing 25% secretary compensation and PayPal Checkout with the 18% app fee and Stripe's standard domestic card rate. Service pricing does not change the club's published dues or reprice historical payments.
 
 ### Email links
 
