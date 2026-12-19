@@ -39,6 +39,7 @@ async function createLocalServer(options = {}) {
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(ROOT, "private-data");
   const accounts = options.accounts;
   const bootstrapEmail = options.bootstrapEmail;
+  const resetRequests = new Map();
   const filename = path.join(dataDir, "club-data.json");
   const token = crypto.randomBytes(32).toString("hex");
   await fs.mkdir(dataDir, { recursive: true });
@@ -331,6 +332,25 @@ async function createLocalServer(options = {}) {
           }
           if (url.pathname === "/api/accounts/reset-password") {
             return reply(200, await accounts.resetPassword(body.token, body.password, body.confirmPassword));
+          }
+          if (url.pathname === "/api/accounts/forgot-password") {
+            if (typeof body.email !== "string" || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+              return reply(400, { error: "Enter a valid email address." });
+            }
+            if (!["member", "show", "breed", "admin"].includes(body.workspace)) return reply(400, { error: "Choose a valid workspace." });
+            const now = Date.now();
+            for (const [key, request] of resetRequests) if (now - request.first >= 60000) resetRequests.delete(key);
+            const emailKey = "email:" + body.workspace + ":" + body.email.trim().toLowerCase();
+            const clientKey = "client:" + req.socket.remoteAddress;
+            if (resetRequests.has(emailKey) || (resetRequests.get(clientKey)?.count || 0) >= 60) {
+              return reply(429, { error: "Please wait a minute before requesting another link." });
+            }
+            resetRequests.set(emailKey, { first: now, count: 1 });
+            const client = resetRequests.get(clientKey) || { first: now, count: 0 };
+            client.count++;
+            resetRequests.set(clientKey, client);
+            await accounts.requestPasswordReset(body.email, body.workspace, origin);
+            return reply(200, { requested: true });
           }
           const adminOperations = {
             "/api/accounts/admin/lock": ["setAccountLocked", true],

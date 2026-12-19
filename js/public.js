@@ -332,6 +332,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
 <label for="signin-email">Email</label><input id="signin-email" type="email" autocomplete="username" required>
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Continue</button>
+<p><a href="#forgotpassword/${workspace}" data-go="forgotpassword/${workspace}">Forgot password?</a></p>
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };
@@ -374,6 +375,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <label for="signin-email">Email</label><input id="signin-email" type="email" autocomplete="username" required>
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Sign in</button>
+<p><a href="#forgotpassword/admin" data-go="forgotpassword/admin">Forgot password?</a></p>
 ${App.auth.bootstrapAvailable ? '<p><a href="#createadmin" data-go="createadmin">Create administrator account</a></p>' : ""}
 ${App.auth.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Open Administration</a></p><p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</form>`
       : '<div class="login card"><h1>Administration</h1><p>Account service is not configured.</p></div>',
@@ -551,15 +553,6 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
       App.go(account.workspace === "show" ? "showadmin" : "admin");
     } catch (error) { App.reportError(error); App.toast(error.message); button.disabled = false; }
   };
-  App.actions.requestAccessClub = async () => {
-    const clubId = App.$("#access-club").value;
-    if (!clubId) return App.toast("Choose a club.");
-    try {
-      await App.accountRequest("club-access/request", { clubId });
-      App.toast("Access requested.");
-      await App.actions.loadClubAccess();
-    } catch (error) { App.reportError(error); App.toast(error.message); }
-  };
   App.requestSelectedClub = async (choice) => {
     try {
       await App.accountRequest("club-access/request", choice);
@@ -606,10 +599,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     else if (!access) content = "<p>Loading club access…</p>";
     else {
       const clubs = access.clubs.map((club) => `<li>${esc(club.name)} — ${club.status === "approved" ? `Approved ${club.id === account.club_id ? "(current)" : ""} <button class="btn sm" data-act="selectAccessClub" data-club="${esc(club.id)}">Open</button>` : "Awaiting approval"}</li>`).join("");
-      const choices = access.available.map((club) => `<option value="${esc(club.id)}">${esc(club.name)}</option>`).join("");
       const members = access.members.map((member) => `<tr><td>${esc(member.email)}</td><td>${esc(member.status)}${member.is_secretary ? " · Secretary" : ""}${member.is_president ? " · President" : ""}${!member.email_verified ? " · Email unverified" : ""}</td><td>${member.status === "pending" && member.email_verified ? accessButton(account.club_id, member.id, "approve", "Approve") : ""}${member.status === "approved" ? positionButtons(account.club_id, member.id, { secretary: member.is_secretary, president: member.is_president }) : ""}${accessButton(account.club_id, member.id, "remove", "Remove")}</td></tr>`).join("");
       content = `<h2>Your clubs</h2><ul>${clubs || "<li>No club access yet.</li>"}</ul>
-${choices ? `<label for="access-club">Request access to another club</label><select id="access-club"><option value="">Choose a club</option>${choices}</select><button class="btn sm" data-act="requestAccessClub">Request access</button>` : ""}
 <p><button class="btn sm ghost" data-act="requestOtherClub">Choose another club</button></p>
 ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class="card scroll sheet"><table><thead><tr><th>Email</th><th>Access</th><th>Actions</th></tr></thead><tbody>${members || '<tr><td colspan="3">No accounts.</td></tr>'}</tbody></table></div>` : ""}
 <p><button class="btn sm ghost" data-act="loadClubAccess">Refresh</button></p>`;
@@ -819,6 +810,32 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
         : allowed && !rows && !App.ui.adminAccountsError ? App.actions.loadAdminAccounts
         : allowed && tab === "activity" && !App.ui.adminActivity && !App.ui.adminActivityError && !App.ui.adminActivityLoading ? App.actions.loadAdminActivity : null };
   };
+  V.forgotpassword = (choice = "member") => {
+    const workspace = ["member", "show", "breed", "admin"].includes(choice) ? choice : "member";
+    const signin = workspace === "admin" ? "adminsignin" : `signin/${workspace}`;
+    return { workspace: "entry", signin: true, title: "Forgot password", html: `<form id="forgot-password" class="login card" data-workspace="${workspace}" onsubmit="event.preventDefault();App.actions.requestPasswordReset()">
+<h1>Forgot password</h1>
+<label for="recovery-email">Email</label><input id="recovery-email" type="email" autocomplete="email" required>
+<p id="recovery-note" role="status" hidden></p>
+<button class="btn block" type="submit">Send reset link</button>
+<p><a href="#${signin}" data-go="${signin}">Back to sign in</a></p></form>` };
+  };
+  App.actions.requestPasswordReset = async () => {
+    const form = App.$("#forgot-password");
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const note = App.$("#recovery-note");
+    button.disabled = true;
+    try {
+      await App.accountRequest("forgot-password", { email: App.$("#recovery-email").value, workspace: form.dataset.workspace });
+      note.textContent = "If an account exists for this email and workspace, check your email for a reset link.";
+      note.hidden = false;
+    } catch (error) {
+      App.toast(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
   V.resetpassword = (token = "") => ({
     workspace: "entry", signin: true, title: "Set a new password",
     html: `<div class="admin-reset">${/^[a-f0-9]{64}$/.test(token) ? `<form id="account-reset-form" class="login card" data-token="${esc(token)}" onsubmit="event.preventDefault();App.actions.finishAccountPasswordReset()">
@@ -826,7 +843,7 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
 <label for="reset-new-password">New password</label><input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
 <label for="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
 <button class="btn block" type="submit">Set password</button></form>`
-      : `<div class="login card"><h1>Reset link unavailable</h1><p>This reset link is invalid or has expired. Ask the administrator for a new link.</p></div>`}</div>`,
+      : `<div class="login card"><h1>Reset link unavailable</h1><p>This reset link is invalid or has expired. Request a new link from the sign-in page.</p></div>`}</div>`,
   });
   App.actions.finishAccountPasswordReset = async () => {
     const form = App.$("#account-reset-form");
@@ -840,7 +857,7 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
       const result = await App.accountRequest("reset-password", {
         token: form.dataset.token, password, confirmPassword,
       });
-      App.go("signin/" + result.workspace);
+      App.go(result.workspace === "admin" ? "adminsignin" : "signin/" + result.workspace);
       App.toast(result.locked
         ? "Password updated. The account must be unlocked before signing in."
         : "Password updated. Sign in with your new password.");

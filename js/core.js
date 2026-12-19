@@ -318,7 +318,7 @@ ${navigation(nav, on)}
     }
     if (App.auth?.enabled && !App.auth.session?.is_admin &&
         ["show", "breed"].includes(App.auth.session?.workspace) && !App.auth.session.club_id &&
-        !["clubaccess", "chooseclub", "choosehostclub", "requestunlistedclub", "welcome", "signin", "checkemail"].includes(name)) {
+        !["clubaccess", "chooseclub", "choosehostclub", "requestunlistedclub", "welcome", "signin", "checkemail", "forgotpassword", "resetpassword"].includes(name)) {
       App.go("clubaccess");
       return;
     }
@@ -347,7 +347,7 @@ ${navigation(nav, on)}
     document.body.classList?.toggle("opening-on", name === "opening");
     App.workspace = workspace;
     App.$("#hdr").classList.remove("nav-open");
-    App.$("#app").className = ["admin", "accountapprovals", "resetpassword", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
+    App.$("#app").className = ["admin", "accountapprovals", "forgotpassword", "resetpassword", "me", "join", "results", "standings", "home", "welcome", "pricing", "showadmin", "showmembers", "showpublish", "showworkflow", "registershows", "registershow", "showentries", "memberships", "mysanctions", "points", "clubpoints", "pointentry", "reviewapplications", "showapplications", "sanctionhistory", "hostcontacts", "judgehistory", "hostsettings", "showhistory"].includes(name) ? "compact " + name + "-page" : "";
     App.$("#hdr").innerHTML = workspace === "entry" || result.signin ? `<a class="workspace-brand" href="#welcome" data-go="welcome">${WORKSPACES[workspace].name}</a>` : workspace === "show" ? showHeader() : result.admin ? adminHeader(area) : publicHeader(area);
     if (App.auth?.enabled && !App.auth.session?.is_admin && ["show", "breed"].includes(App.auth.session?.workspace)) {
       App.$("#hdr").insertAdjacentHTML("beforeend", '<a href="#clubaccess" data-go="clubaccess">Club access</a>');

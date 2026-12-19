@@ -42,6 +42,43 @@ test("invalid account inputs are rejected before reaching the database", async (
   }
 });
 
+test("password recovery emails one-time links for the selected workspace and administrator", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const schema = `rch_reset_${randomUUID().replace(/-/g, "")}`;
+  const root = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  let accounts, created = false;
+  const messages = [];
+  try {
+    await root.query(`CREATE SCHEMA ${schema}`);
+    created = true;
+    const url = new URL(process.env.TEST_DATABASE_URL);
+    url.searchParams.set("options", `-c search_path=${schema}`);
+    accounts = createAccounts(url.toString(), { mailer: { configured: true, send: async (message) => { messages.push(message); return { status: "sent" }; } } });
+    await accounts.migrate();
+    const original = "original password";
+    await accounts.createAccount({ email: "member@example.com", workspace: "member", memberName: "Member", password: original, confirmPassword: original }, "https://example.com");
+    const verification = /\/api\/accounts\/verify\?token=([a-f0-9]{64})/.exec(messages.pop().text)[1];
+    const session = await accounts.verifyEmail(verification);
+    await accounts.requestPasswordReset("member@example.com", "show", "https://example.com");
+    await accounts.requestPasswordReset("missing@example.com", "member", "https://example.com");
+    assert.equal(messages.length, 0);
+    await accounts.requestPasswordReset("member@example.com", "member", "https://example.com");
+    const token = /#resetpassword\/([a-f0-9]{64})/.exec(messages.pop().text)[1];
+    assert.equal((await accounts.resetPassword(token, "new password", "new password")).workspace, "member");
+    assert.equal(await accounts.getSession(session.token), null);
+    await assert.rejects(() => accounts.resetPassword(token, "new password", "new password"), /invalid or has expired/);
+    await accounts.authenticate({ email: "member@example.com", workspace: "member", password: "new password" });
+    await accounts.createFirstAdministrator({ email: ADMIN_EMAIL, password: original, confirmPassword: original }, ADMIN_EMAIL);
+    await accounts.requestPasswordReset(ADMIN_EMAIL, "admin", "https://example.com");
+    const adminToken = /#resetpassword\/([a-f0-9]{64})/.exec(messages.pop().text)[1];
+    assert.equal((await accounts.resetPassword(adminToken, "new password", "new password")).workspace, "admin");
+    await accounts.authenticate({ email: ADMIN_EMAIL, workspace: "admin", password: "new password" });
+  } finally {
+    if (accounts) await accounts.close();
+    if (created) await root.query(`DROP SCHEMA ${schema} CASCADE`);
+    await root.end();
+  }
+});
+
 test("migration restores activity history for existing sessions", { skip: !process.env.TEST_DATABASE_URL }, async () => {
   const schema = `rch_test_${randomUUID().replace(/-/g, "")}`;
   const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });

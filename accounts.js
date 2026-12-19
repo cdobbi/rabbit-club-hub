@@ -948,6 +948,42 @@ function createAccounts(databaseUrl, options = {}) {
     });
   }
 
+  async function requestPasswordReset(email, workspace, origin) {
+    email = normalizeEmail(email);
+    if (!WORKSPACES.has(workspace) && workspace !== "admin") throw new AccountError("Choose a valid workspace.");
+    if (!mailer.configured || !origin) throw new AccountError("Password recovery email is unavailable.");
+    const { rows: [account] } = await pool.query(
+      `SELECT id, email FROM rch_accounts
+       WHERE email = $1 AND archived_at IS NULL
+         AND (($2 = 'admin' AND is_admin = true AND lower(trim(email)) = $3)
+           OR ($2 <> 'admin' AND workspace = $2 AND is_admin = false))`,
+      [email, workspace, ADMIN_EMAIL],
+    );
+    if (!account) return;
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const hash = sessionHash(resetToken);
+    await pool.query(
+      "INSERT INTO rch_password_reset_tokens (token_hash, account_id, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
+      [hash, account.id],
+    );
+    let result;
+    try {
+      result = await mailer.send({
+        to: account.email,
+        subject: "Reset your Rabbit Club Hub password",
+        text: `Use this link to reset your password:\n\n${origin}/#resetpassword/${resetToken}\n\nThis link expires in one hour. If you did not request it, you can ignore this message.`,
+      });
+    } catch (error) {
+      await pool.query("DELETE FROM rch_password_reset_tokens WHERE token_hash = $1", [hash]);
+      console.error("Password recovery email not sent:", error.message);
+      return;
+    }
+    if (result.status !== "sent") {
+      await pool.query("DELETE FROM rch_password_reset_tokens WHERE token_hash = $1", [hash]);
+      console.error("Password recovery email not sent:", result.error || result.status);
+    }
+  }
+
   async function resetPassword(token, password, confirmPassword) {
     if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) throw new AccountError("This reset link is invalid or has expired.");
     if (password !== confirmPassword) throw new AccountError("Passwords do not match.");
@@ -961,8 +997,8 @@ function createAccounts(databaseUrl, options = {}) {
       );
       if (!reset) throw new AccountError("This reset link is invalid or has expired.");
       const { rows: [account] } = await client.query(
-        "SELECT id, workspace, status, locked_at FROM rch_accounts WHERE id = $1 AND is_admin = false AND archived_at IS NULL FOR UPDATE",
-        [reset.account_id],
+        "SELECT id, workspace, status, locked_at, is_admin FROM rch_accounts WHERE id = $1 AND archived_at IS NULL AND (is_admin = false OR lower(trim(email)) = $2) FOR UPDATE",
+        [reset.account_id, ADMIN_EMAIL],
       );
       if (!account) throw new AccountError("This reset link is invalid or has expired.");
       await client.query("UPDATE rch_accounts SET password_hash = $1 WHERE id = $2", [passwordHash, account.id]);
@@ -970,7 +1006,7 @@ function createAccounts(databaseUrl, options = {}) {
       await client.query("DELETE FROM rch_sessions WHERE account_id = $1", [account.id]);
       await client.query("DELETE FROM rch_password_reset_tokens WHERE account_id = $1", [account.id]);
       await client.query("COMMIT");
-      return { workspace: account.workspace, status: account.status, locked: !!account.locked_at };
+      return { workspace: account.is_admin ? "admin" : account.workspace, status: account.status, locked: !!account.locked_at };
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -1030,7 +1066,7 @@ function createAccounts(databaseUrl, options = {}) {
     listClubAccess, requestClubAccess, selectClub, listAdminClubs, selectAdminClub, listClubRequests, manageClubAccess,
     operate, reportFile, stripeOnboard, stripeCheckout, verifyStripeEvent: stripePayments.verifyEvent,
     handleStripeEvent: stripePayments.handleEvent, signOut, recordActivity, adminActivity, changePassword, listAccounts, setAccountLocked,
-    setAccountArchived, createPasswordResetLink, resetPassword, setFirstAdministrator, close: () => pool.end(),
+    setAccountArchived, createPasswordResetLink, requestPasswordReset, resetPassword, setFirstAdministrator, close: () => pool.end(),
   };
 }
 

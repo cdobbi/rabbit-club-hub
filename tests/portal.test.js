@@ -368,6 +368,39 @@ test("club signup offers searchable host cards and already-listed breed clubs", 
   assert.match(App.views.checkemail().html, /select the verification link\. The link expires after 24 hours/);
 });
 
+test("password recovery is available on each sign-in page", () => {
+  const App = browser();
+  App.auth = { enabled: true, session: null };
+  for (const workspace of ["member", "show", "breed"]) {
+    assert.match(App.views.signin(workspace).html, new RegExp(`#forgotpassword/${workspace}`));
+    assert.match(App.views.forgotpassword(workspace).html, new RegExp(`data-workspace="${workspace}"`));
+  }
+  assert.match(App.views.adminsignin().html, /#forgotpassword\/admin/);
+  assert.match(App.views.forgotpassword("admin").html, /#adminsignin/);
+});
+
+test("club access uses the searchable club directory instead of the workspace dropdown", async () => {
+  const App = browser();
+  App.auth = { enabled: true, session: { workspace: "show", is_admin: false } };
+  App.ui.clubAccess = { clubs: [], available: [{ id: "host-1", name: "Existing club" }], members: [] };
+  App.ui.signupHostClubs = [{ id: "host-1", name: "Existing club" }];
+  let route, request;
+  App.go = (value) => { route = value; };
+  App.toast = () => {};
+  App.accountRequest = async (path, body) => { request = { path, body }; };
+
+  const html = App.views.clubaccess().html;
+  assert.doesNotMatch(html, /access-club|Existing club/);
+  assert.match(html, /data-act="requestOtherClub"/);
+  App.actions.requestOtherClub();
+  assert.equal(route, "choosehostclub");
+  assert.match(App.views.choosehostclub().html, /Existing club/);
+  await App.actions.pickSignupHostClub({ dataset: { id: "host-1" } });
+  assert.equal(request.path, "club-access/request");
+  assert.equal(request.body.hostClubId, "host-1");
+  assert.equal(route, "clubaccess");
+});
+
 test("Stripe sandbox checkout is shown only for test members and test breed clubs", () => {
   const App = browser();
   App.auth = { enabled: true, session: { workspace: "member", is_test: true, member_id: "H1" } };
