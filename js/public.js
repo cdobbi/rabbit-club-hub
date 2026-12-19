@@ -333,6 +333,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
 ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Continue</button>
 <p><a href="#forgotpassword/${workspace}" data-go="forgotpassword/${workspace}">Forgot password?</a></p>
+<p><a href="mailto:${ADMIN_EMAIL}?subject=Sign-in%20email%20recovery">Forgot email?</a></p>
 <p><a href="#createaccount/${workspace}" data-go="createaccount/${workspace}">Create an account</a></p>
 <p style="font-size:13px;margin-bottom:0"><a href="#welcome" data-go="welcome">Choose a different workspace</a></p></form>` };
   };

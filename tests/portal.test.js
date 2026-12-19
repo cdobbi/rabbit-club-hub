@@ -373,6 +373,7 @@ test("password recovery is available on each sign-in page", () => {
   App.auth = { enabled: true, session: null };
   for (const workspace of ["member", "show", "breed"]) {
     assert.match(App.views.signin(workspace).html, new RegExp(`#forgotpassword/${workspace}`));
+    assert.match(App.views.signin(workspace).html, /href="mailto:hopncode@gmail\.com\?subject=Sign-in%20email%20recovery">Forgot email\?<\/a>/);
     assert.match(App.views.forgotpassword(workspace).html, new RegExp(`data-workspace="${workspace}"`));
   }
   assert.match(App.views.adminsignin().html, /#forgotpassword\/admin/);
