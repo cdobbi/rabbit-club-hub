@@ -25,7 +25,7 @@ function normalizeEmail(value) {
 }
 
 function validatePassword(password) {
-  if (typeof password !== "string" || password.length < 10) throw new AccountError("Password must contain at least 10 characters.");
+  if (typeof password !== "string" || password.length < 8) throw new AccountError("Password must contain at least 8 characters.");
   if (Buffer.byteLength(password, "utf8") > 1024) throw new AccountError("Password is too long. Please shorten it.");
 }
 

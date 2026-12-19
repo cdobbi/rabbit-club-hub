@@ -396,6 +396,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <p><a href="#adminsignin" data-go="adminsignin">Sign in</a></p></form>`
       : '<div class="card"><h1>Administrator setup</h1><p>Administrator setup is not available.</p></div>',
   });
+  let signupErrorDetail = null;
   App.actions.createAccount = async () => {
     if (!App.auth?.enabled) return App.toast("Account creation is unavailable.");
     const form = App.$("#create-account");
@@ -423,6 +424,10 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         ...(form.dataset.workspace === "breed" && App.ui.signupClub.breedClubId ? { breedClubId: App.ui.signupClub.breedClubId } : {}),
         ...(form.dataset.workspace === "member" ? { memberName: App.$("#account-member-name").value } : {}),
       });
+      if (signupErrorDetail && App.$("#app-error-detail").textContent === signupErrorDetail) {
+        App.$("#app-error").hidden = true;
+      }
+      signupErrorDetail = null;
       App.ui.signupClub = App.ui.signupHostClub = App.ui.signupDraft = null;
       if (account.workspace === "admin") App.auth.bootstrapAvailable = false;
       if (verification === "sent" || verification === "failed") {
@@ -448,6 +453,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
         }
       }
       App.reportError(error);
+      signupErrorDetail = App.$("#app-error-detail").textContent;
       App.toast(error.message);
     } finally {
       button.disabled = false;
@@ -843,8 +849,8 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
     workspace: "entry", signin: true, title: "Set a new password",
     html: `<div class="admin-reset">${/^[a-f0-9]{64}$/.test(token) ? `<form id="account-reset-form" class="login card" data-token="${esc(token)}" onsubmit="event.preventDefault();App.actions.finishAccountPasswordReset()">
 <h1>Set a new password</h1><p class="sub">This one-time link expires after one hour.</p>
-<label for="reset-new-password">New password</label><input id="reset-new-password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required>
-<label for="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="1024" required>
+<label for="reset-new-password">New password</label><input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
+<label for="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
 <button class="btn block" type="submit">Set password</button></form>`
       : `<div class="login card"><h1>Reset link unavailable</h1><p>This reset link is invalid or has expired. Ask the administrator for a new link.</p></div>`}</div>`,
   });

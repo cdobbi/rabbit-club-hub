@@ -20,7 +20,8 @@ test("passwords are salted and verified without storing the password", async () 
 });
 
 test("password validation explains the relevant length problem", async () => {
-  await assert.rejects(() => hashPassword("short"), /at least 10 characters/);
+  await assert.rejects(() => hashPassword("1234567"), /at least 8 characters/);
+  assert.equal(await verifyPassword("12345678", await hashPassword("12345678")), true);
   await assert.rejects(() => hashPassword("é".repeat(513)), /too long/);
 });
 
