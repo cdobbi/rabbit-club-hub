@@ -383,7 +383,7 @@ ${passwordField("signin-password", "Password", "current-password")}
 <button class="btn block" type="submit">Sign in</button>
 ${App.auth.bootstrapAvailable ? '<p><a href="#createadmin" data-go="createadmin">Create administrator account</a></p>' : ""}
 ${App.auth.session?.is_admin ? '<p><a href="#accountapprovals" data-go="accountapprovals">Open Administration</a></p><p><a href="#changepassword" data-go="changepassword">Change password</a></p><p><a href="#" data-act="signOutAccount">Sign out</a></p>' : ""}</form>`
-      : '<div class="card"><h1>Administration</h1><p>Account service is not configured.</p></div>',
+      : '<div class="login card"><h1>Administration</h1><p>Account service is not configured.</p></div>',
   });
   V.createadmin = () => ({
     workspace: "entry", signin: true, title: "Create administrator account",
@@ -394,7 +394,7 @@ ${passwordField("account-password", "Password", "new-password")}
 ${passwordField("account-confirm-password", "Confirm password", "new-password")}
 <button class="btn block" type="submit">Create account</button>
 <p><a href="#adminsignin" data-go="adminsignin">Sign in</a></p></form>`
-      : '<div class="card"><h1>Administrator setup</h1><p>Administrator setup is not available.</p></div>',
+      : '<div class="login card"><h1>Administrator setup</h1><p>Administrator setup is not available.</p></div>',
   });
   let signupErrorDetail = null;
   App.actions.createAccount = async () => {
@@ -642,7 +642,7 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
     }
     return { workspace: "entry", signin: true, title: "Club access", html: allowed
       ? `<h1>Club access</h1>${content}<button class="btn ghost" data-act="signOutAccount">Sign out</button>`
-      : '<div class="card"><h1>Club access</h1><p>Sign in to a club account.</p></div>',
+      : '<div class="login card"><h1>Club access</h1><p>Sign in to a club account.</p></div>',
       after: allowed && !access && !App.ui.clubAccessError ? App.actions.loadClubAccess : null };
   };
   App.actions.loadAdminClubAccess = async () => {
@@ -885,7 +885,7 @@ ${passwordField("current-password", "Current password", "current-password")}
 ${passwordField("new-password", "New password", "new-password")}
 ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
 <button class="btn block" type="submit">Change password</button></form>`
-      : '<div class="card"><h1>Change password</h1><p>Sign in before changing your password.</p></div>',
+      : '<div class="login card"><h1>Change password</h1><p>Sign in before changing your password.</p></div>',
   });
   App.actions.changeAccountPassword = async () => {
     const form = App.$("#change-password");
