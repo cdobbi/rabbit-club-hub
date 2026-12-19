@@ -380,6 +380,25 @@ test("password recovery is available on each sign-in page", () => {
   assert.match(App.views.forgotpassword("admin").html, /#adminsignin/);
 });
 
+test("reset password fields can each be shown and hidden", () => {
+  const App = browser();
+  const html = App.views.resetpassword("a".repeat(64)).html;
+  for (const [id, label] of [["reset-new-password", "New password"], ["reset-confirm-password", "Confirm new password"]]) {
+    assert.match(html, new RegExp(`id="${id}" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required`));
+    assert.match(html, new RegExp(`data-act="togglePasswordVisibility" data-target="${id}"`));
+    const input = { type: "password" };
+    const attributes = {};
+    const button = { dataset: { target: id, label }, setAttribute(name, value) { attributes[name] = value; } };
+    App.testDocument.getElementById = (target) => target === id ? input : null;
+    App.actions.togglePasswordVisibility(button);
+    assert.equal(input.type, "text");
+    assert.equal(attributes["aria-label"], `Hide ${label.toLowerCase()}`);
+    App.actions.togglePasswordVisibility(button);
+    assert.equal(input.type, "password");
+    assert.equal(attributes["aria-label"], `Show ${label.toLowerCase()}`);
+  }
+});
+
 test("club access uses the searchable club directory instead of the workspace dropdown", async () => {
   const App = browser();
   App.auth = { enabled: true, session: { workspace: "show", is_admin: false } };

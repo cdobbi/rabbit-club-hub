@@ -322,7 +322,7 @@ ${r.shows.map((s, i) => `<div class="srow"><span>${esc(s.name)}</span><span>${es
     App.go("mysanctions");
   };
 
-  const passwordField = (id, label, autocomplete) => `<label for="${id}">${label}</label><div class="signin-field"><input id="${id}" type="password" autocomplete="${autocomplete}" required><button type="button" class="visibility-toggle" data-act="togglePasswordVisibility" data-target="${id}" data-label="${label}" aria-label="Show ${label.toLowerCase()}" aria-pressed="false" title="Show ${label.toLowerCase()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
+  const passwordField = (id, label, autocomplete, lengthLimited = false) => `<label for="${id}">${label}</label><div class="signin-field"><input id="${id}" type="password" autocomplete="${autocomplete}"${lengthLimited ? ' minlength="8" maxlength="1024"' : ""} required><button type="button" class="visibility-toggle" data-act="togglePasswordVisibility" data-target="${id}" data-label="${label}" aria-label="Show ${label.toLowerCase()}" aria-pressed="false" title="Show ${label.toLowerCase()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>`;
   V.signin = (choice = "member") => {
     const workspace = ["member", "show", "breed"].includes(choice) ? choice : "member";
     const names = { member: "MemberClubHub", show: "HostClubHub", breed: "BreedClubHub" };
@@ -841,8 +841,8 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
     workspace: "entry", signin: true, title: "Set a new password",
     html: `<div class="admin-reset">${/^[a-f0-9]{64}$/.test(token) ? `<form id="account-reset-form" class="login card" data-token="${esc(token)}" onsubmit="event.preventDefault();App.actions.finishAccountPasswordReset()">
 <h1>Set a new password</h1><p class="sub">This one-time link expires after one hour.</p>
-<label for="reset-new-password">New password</label><input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
-<label for="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required>
+${passwordField("reset-new-password", "New password", "new-password", true)}
+${passwordField("reset-confirm-password", "Confirm new password", "new-password", true)}
 <button class="btn block" type="submit">Set password</button></form>`
       : `<div class="login card"><h1>Reset link unavailable</h1><p>This reset link is invalid or has expired. Request a new link from the sign-in page.</p></div>`}</div>`,
   });
