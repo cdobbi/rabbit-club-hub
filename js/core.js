@@ -138,7 +138,6 @@
     clearTimeout(t._h);
     t._h = setTimeout(() => (t.style.display = "none"), 2600);
   };
-  /* Every visible error, and the server-down banner, carries a notice to email the developer. */
   const DEV_EMAIL = "HopNcode@gmail.com";
   App.devMailto = (detail, ask, subject = "Rabbit Club Hub problem") => {
     const body = ask || `I ran into a problem in Rabbit Club Hub.\n\nWhat I was doing when it happened:\n\n\nWhat I saw: ${String(detail || "").replace(/\s+/g, " ").trim().slice(0, 300)}\nPage: ${location.hash || "#"}\nTime: ${new Date().toString()}\n\n(Please do not include passwords.)`;
@@ -162,9 +161,7 @@
     console.error("Application error:", error);
     const banner = App.$("#app-error"), detail = App.$("#app-error-detail");
     const message = typeof error?.message === "string" ? error.message : typeof error === "string" ? error : "";
-    detail.textContent = message ? ` ${message}` : " Please try again.";
-    const contact = App.$("#app-error-contact");
-    if (contact) contact.innerHTML = devNote(message);
+    detail.textContent = message || "Please try again.";
     banner.hidden = false;
   };
   window.addEventListener("error", (event) => {

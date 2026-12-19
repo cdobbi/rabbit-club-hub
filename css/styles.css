@@ -627,8 +627,6 @@ body[data-workspace=breed] main .checks .chk:nth-child(3){border-top:0}
 
 .dev-note{margin:-10px 0 16px;font-size:13px;color:var(--muted)}
 .dev-note[hidden]{display:none}
-#app-error-contact{display:block;margin-top:3px;font-size:13px}
-#app-error-contact a{color:inherit;font-weight:600}
 /* Join a club picker: compact, in line with the other member pages */
 .join-back{margin:0 0 10px;font-size:13px}
 #join-who{display:flex;flex-wrap:wrap;gap:2px 26px;align-items:flex-start;margin:0 0 6px}
