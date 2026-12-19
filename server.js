@@ -1,4 +1,4 @@
-/* Local-only JSON-file demo service; not a production authentication server.
+/* Local JSON-file service.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 const http = require("node:http");
 const fs = require("node:fs/promises");
@@ -25,7 +25,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "breeds", "show-results", "secretary-results", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
+  ...["data", "breeds", "show-results", "secretary-results", "integrity", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 // The page builds its screens with inline handlers, so inline scripts stay allowed; everything else is limited to this site (club logos load from https).
@@ -377,7 +377,7 @@ async function createLocalServer(options = {}) {
         let size = 0;
         for await (const chunk of req) {
           size += chunk.length;
-          if (size > MAX_DATA_BYTES) return reply(413, { error: "Data file exceeds the 10 MB local-demo limit." });
+          if (size > MAX_DATA_BYTES) return reply(413, { error: "Data file exceeds the 10 MB limit." });
           chunks.push(chunk);
         }
         let body;

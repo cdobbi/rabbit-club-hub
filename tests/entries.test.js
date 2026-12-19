@@ -108,10 +108,10 @@ test("simulated Stripe payments track the correct registration and cannot be dup
   assert.throws(() => B.simulateStripeEntryPayment(db, "other-household", row.id, B.TODAY), /household/);
   B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY);
   assert.equal(row.entryPayment.amount, 4.5);
-  assert.equal(row.entryPayment.method, "Stripe (demo)");
+  assert.equal(row.entryPayment.method, "Stripe");
   assert.equal(B.entryBalance(db, row).due, 0);
   assert.throws(() => B.simulateStripeEntryPayment(db, h.id, row.id, B.TODAY), /already recorded/);
-  assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).registrations[0].entryPayment.method, "Stripe (demo)");
+  assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).registrations[0].entryPayment.method, "Stripe");
 });
 
 test("simulated Stripe payments reject withdrawn entries and unset or zero fees", () => {
@@ -156,15 +156,15 @@ test("secretary review is scoped, visible to exhibitor, and remains possible aft
   const row = B.submitRegistration(db, e.id, input, B.TODAY);
   B.setEntriesOpen(db, e.id, c.id, false, B.TODAY);
   assert.throws(() => B.submitRegistration(db, e.id, input, B.TODAY), /closed/);
-  assert.throws(() => B.reviewRegistration(db, "wrong-club", row.id, "Reviewed (demo)", ""), /does not belong/);
+  assert.throws(() => B.reviewRegistration(db, "wrong-club", row.id, "Reviewed", ""), /does not belong/);
   assert.throws(() => B.reviewRegistration(db, c.id, row.id, "Accepted", ""), /review status/);
   assert.throws(() => B.reviewRegistration(db, c.id, row.id, "Needs correction", " "), /review note/);
   B.reviewRegistration(db, c.id, row.id, "Needs correction", "Please check class.");
   assert.equal(row.reviewNote, "Please check class.");
-  B.reviewRegistration(db, c.id, row.id, "Reviewed (demo)", "Checked locally.");
-  assert.equal(row.status, "Reviewed (demo)");
+  B.reviewRegistration(db, c.id, row.id, "Reviewed", "Checked locally.");
+  assert.equal(row.status, "Reviewed");
   B.withdrawRegistration(db, h.id, row.id);
-  assert.throws(() => B.reviewRegistration(db, c.id, row.id, "Reviewed (demo)", ""), /non-withdrawn/);
+  assert.throws(() => B.reviewRegistration(db, c.id, row.id, "Reviewed", ""), /non-withdrawn/);
   assert.throws(() => B.resetDemoRecords(db), /reset is disabled/);
 });
 

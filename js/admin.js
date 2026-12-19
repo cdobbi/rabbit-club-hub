@@ -65,7 +65,7 @@
   <a class="card" data-go="records" style="color:inherit;text-decoration:none"><h2 style="margin-bottom:4px">Records check</h2>
    ${fails ? `<span class="chip bad">${fails} problem${fails > 1 ? "s" : ""}</span> ` : ""}${warns ? `<span class="chip warn">${warns} to review</span> ` : ""}<span class="chip ok">${checks.length - fails - warns} passed</span>
    <p class="demo-instruction">Every number, payment and member is cross-checked. Open for details and audit downloads.</p></a>
-  <div class="card"><h2>Recent payments</h2><div class="kv">${recent.map((p) => `<div>${App.fmtShort(p.date)}</div><div>${forWhat(p)} · ${App.money(p.amount)} · ${esc(p.method === "Card (demo)" ? "Card entry" : p.method)}</div>`).join("")}</div></div>
+  <div class="card"><h2>Recent payments</h2><div class="kv">${recent.map((p) => `<div>${App.fmtShort(p.date)}</div><div>${forWhat(p)} · ${App.money(p.amount)} · ${esc(p.method === "Card" ? "Card entry" : p.method)}</div>`).join("")}</div></div>
  </div>
 </div>`, { title: "Dashboard" });
   };
@@ -118,7 +118,7 @@ ${h.notes ? `<div class="note">📌 ${esc(h.notes)}</div>` : ""}
   <div class="card"><h2>People on this membership</h2>
    ${h.people.map((p) => `<div class="person"><div class="avatar" style="background:var(--chip)">${App.initials(p.name)}</div><div style="flex:1"><b>${esc(p.name)}</b><br><small style="color:var(--muted)">${esc(p.division)}${p.dob ? " · born " + App.fmt(p.dob) : ""}</small></div></div>`).join("")}</div>
   <div class="card"><h2>Linked show names</h2>${ex.length ? ex.map((x) => `<div class="person"><div style="flex:1">${esc(x.name)} <small style="color:var(--muted)">· ${x.shows} shows · last ${App.fmtShort(x.lastShown)}</small></div><span class="chip ok">linked to membership</span></div>`).join("") : `<p class="sub" style="margin:0">No show names are linked to this membership.</p>`}</div>
-  <div class="card scroll"><h2>Payments</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>For</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${App.fmt(p.date)}</td><td>${esc(p.method === "Card (demo)" ? (p.note || "").replace(/^Simulated payment by /, "Payer: ") : p.note)}</td><td>${esc(p.method === "Card (demo)" ? "Card entry" : p.method)}</td><td class="mono">${esc(p.ref)}</td><td style="text-align:right">${App.money(p.amount)}</td></tr>`).join("")}</tbody></table>` : `<p class="sub" style="margin:0">${h.plan === "Complimentary" ? "Complimentary membership, no payment due." : "⚠ No payment on file."}</p>`}</div>
+  <div class="card scroll"><h2>Payments</h2>${pays.length ? `<table><thead><tr><th>Date</th><th>For</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead><tbody>${pays.map((p) => `<tr><td>${App.fmt(p.date)}</td><td>${esc(p.method === "Card" ? (p.note || "").replace(/^Payment by /, "Payer: ") : p.note)}</td><td>${esc(p.method === "Card" ? "Card entry" : p.method)}</td><td class="mono">${esc(p.ref)}</td><td style="text-align:right">${App.money(p.amount)}</td></tr>`).join("")}</tbody></table>` : `<p class="sub" style="margin:0">${h.plan === "Complimentary" ? "Complimentary membership, no payment due." : "⚠ No payment on file."}</p>`}</div>
  </div>
  <div class="card" style="align-self:start"><h2>Contact</h2><div class="kv"><div>Email</div><div>${esc(h.email)}</div><div>Phone</div><div>${esc(h.phone)}</div><div>Address</div><div>${esc(h.address)}</div><div>Joined</div><div>${App.fmt(h.joined)}</div><div>Record ID</div><div class="mono">${h.id}</div></div></div>
 </div>`, { title: h.name, after: renewing ? App.renewQuote : undefined });
@@ -404,17 +404,17 @@ ${body}`, { title: "Shows & Sanctions" });
     const reqs = d.events.filter((e) => e.status === "requested").sort(byDate);
     return admin("sanctions", `
 <a data-go="sanctions">← Shows &amp; Sanctions</a><h1 style="margin-top:12px">Sanction requests</h1>
-<p class="demo-instruction">When the payment is in, approve the request. Each ${esc(d.club.abbr)} number is your prefix plus the ARBA number. Approval opens an email draft to the show secretary. Card payments are simulated; no money is collected.</p>
+<p class="demo-instruction">When the payment is in, approve the request. Each ${esc(d.club.abbr)} number is your prefix plus the ARBA number. Approval opens an email draft to the show secretary.</p>
 ${reqs.map((e) => `
 <div class="card" style="margin-bottom:12px"><div class="row" style="flex-wrap:wrap"><div><h2 style="margin:0">${esc(e.club)}</h2><p class="sub" style="margin:2px 0 0">${App.fmt(e.date)} · ${esc(e.city)}, ${e.state} · requested by ${esc(e.requestedBy)} · received ${App.fmt(e.receivedOn)} ${App.sourceChip(e.source)}</p></div>
-<span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? (d.payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? "Payment entry saved · waiting for approval" : "Paid · waiting for approval") : d.payments.some((p) => p.eventId === e.id && p.refunded > 0 && p.refunded < p.amount) ? "Partially refunded" : e.paymentMethod === "Check" ? "Waiting for check" : "Payment not received yet"}</span></div>
+<span class="chip ${e.paid ? "ok" : "warn"}">${e.paid ? (d.payments.some((p) => p.eventId === e.id && p.method === "Card") ? "Payment entry saved · waiting for approval" : "Paid · waiting for approval") : d.payments.some((p) => p.eventId === e.id && p.refunded > 0 && p.refunded < p.amount) ? "Partially refunded" : e.paymentMethod === "Check" ? "Waiting for check" : "Payment not received yet"}</span></div>
 <div class="scroll"><table style="margin:10px 0"><thead><tr><th>Show</th><th>Type</th><th>ARBA #</th><th>${esc(d.club.abbr)} sanction #</th><th>Fee</th></tr></thead><tbody>
 ${e.shows.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.type}</td><td class="mono">${esc(s.arba)}</td><td class="mono"><b>${esc(d.club.prefix + s.arba)}</b></td><td>${App.fee(e, s) ? App.money(App.fee(e, s)) : "free"}</td></tr>`).join("")}
 </tbody></table></div>
-<div class="kv" style="margin-bottom:12px"><div>Request</div><div>${esc(e.id)}</div><div>For</div><div>${esc(e.beneficiary || "Not specified")}</div><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div>${d.payments.some((p) => p.eventId === e.id && p.method === "Card (demo)") ? `<div>Payment</div><div>${esc((d.payments.find((p) => p.eventId === e.id && p.method === "Card (demo)").note || "").replace(/^Simulated payment by /, "Payer: "))}</div>` : ""}${e.note ? `<div>Payment note</div><div>${esc(e.note)}</div>` : ""}</div>
+<div class="kv" style="margin-bottom:12px"><div>Request</div><div>${esc(e.id)}</div><div>For</div><div>${esc(e.beneficiary || "Not specified")}</div><div>Total</div><div><b>${App.money(App.total(e))}</b></div><div>Show secretary</div><div>${esc(e.secretary)} · ${esc(e.secEmail)}</div>${d.payments.some((p) => p.eventId === e.id && p.method === "Card") ? `<div>Payment</div><div>${esc((d.payments.find((p) => p.eventId === e.id && p.method === "Card").note || "").replace(/^Payment by /, "Payer: "))}</div>` : ""}${e.note ? `<div>Payment note</div><div>${esc(e.note)}</div>` : ""}</div>
 ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers to HostClubHub and opens a confirmation draft for <b>${esc(e.secretary)}</b>${e.requesterEmail ? `, with a copy to ${esc(e.requestedBy)}` : ""}. Send it from your email app.</div>
 <a class="btn ok" data-act="approve" data-id="${e.id}">Approve &amp; share numbers</a> <a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a>`
-    : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>${!(App.auth?.enabled && App.auth.session?.is_test) && e.paymentMethod === "Card (demo)" && App.total(e) > 0 ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Sanction", e.id, e.beneficiary)}</details>` : ""}`}
+    : `<div class="grid" style="grid-template-columns:150px 1fr auto auto;gap:8px;align-items:center"><select id="pm-${e.id}"><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option><option>Cash</option><option>Money order</option></select><input id="pr-${e.id}" placeholder="Check # or PayPal reference"><a class="btn" data-act="markPaid" data-id="${e.id}">Record ${App.money(App.total(e))} received</a><a class="btn ghost" data-act="decline" data-id="${e.id}">Decline</a></div>${!(App.auth?.enabled && App.auth.session?.is_test) && e.paymentMethod === "Card" && App.total(e) > 0 ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Sanction", e.id, e.beneficiary)}</details>` : ""}`}
 </div>`).join("") || `<div class="card"><p class="sub" style="margin:0">No open requests.</p></div>`}`, { title: "Sanction requests" });
   };
   App.actions.markPaid = (el) => {
@@ -489,7 +489,7 @@ ${e.paid ? `<div class="demo-instruction">Approval publishes the issued numbers 
     const fee = (s) => B.feeFor(d.club, fake, s);
     const total = m.shows.reduce((t, s) => t + fee(s), 0);
     const b = (k, extra) => `value="${esc(m[k])}" oninput="App.ui.ms.${k}=this.value" ${extra || ""}`;
-    const sel = (k, opts, rerender) => `<select onchange="App.ui.ms.${k}=this.value${k === "payStatus" ? ";if(this.value==='not received yet'&&!['Check','Card (demo)'].includes(App.ui.ms.method)||this.value==='received'&&App.ui.ms.method==='Card (demo)')App.ui.ms.method='Check'" : ""}${rerender ? ";App.render()" : ""}">${opts.map((o) => `<option value="${esc(o)}" ${m[k] === o ? "selected" : ""}>${o === "Card (demo)" ? "Credit card" : esc(o)}</option>`).join("")}</select>`;
+    const sel = (k, opts, rerender) => `<select onchange="App.ui.ms.${k}=this.value${k === "payStatus" ? ";if(this.value==='not received yet'&&!['Check','Card'].includes(App.ui.ms.method)||this.value==='received'&&App.ui.ms.method==='Card')App.ui.ms.method='Check'" : ""}${rerender ? ";App.render()" : ""}">${opts.map((o) => `<option value="${esc(o)}" ${m[k] === o ? "selected" : ""}>${o === "Card" ? "Credit card" : esc(o)}</option>`).join("")}</select>`;
     return admin("sanctions", `
 <a data-go="sanctions">← Shows &amp; Sanctions</a>
 <h1 style="margin-top:12px">Enter a sanction by hand</h1>
@@ -520,7 +520,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
   </div>
   <div class="card"><h2>4. Payment</h2>
    <div class="grid g11"><div class="field"><label>Payment</label>${sel("payStatus", ["received", "not received yet"], true)}</div>
-   ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"])}</div>` : `<div class="field"><label>Payment method</label>${sel("method", ["Check", "Card (demo)"])}</div>`}</div>
+   ${m.payStatus === "received" ? `<div class="field"><label>Paid by</label>${sel("method", ["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"])}</div>` : `<div class="field"><label>Payment method</label>${sel("method", ["Check", "Card"])}</div>`}</div>
    ${m.payStatus === "received" ? `<div class="grid g11"><div class="field"><label>Check # / reference</label><input ${b("ref")}></div><div class="field"><label>Date Paid / Mailed</label><input type="date" ${b("paidOn")}></div></div>
    <label style="display:flex;gap:8px;align-items:center;font-weight:400;color:var(--ink)"><input type="checkbox" style="width:auto" ${m.sendEmail ? "checked" : ""} onchange="App.ui.ms.sendEmail=this.checked"> Open an email draft with the sanction numbers</label>`
    : `<p class="demo-instruction">It'll be saved as a request and wait in <b>Requests</b> until you record the payment.</p>`}
@@ -564,7 +564,7 @@ ${m.errors.length ? `<div class="err"><b>Please fix:</b><br>${m.errors.map(esc).
       seen.add(n);
     });
     if (m.payStatus === "received" && m.method === "Check" && !m.ref.trim()) errors.push("Enter the check number.");
-    if (m.payStatus !== "received" && !["Check", "Card (demo)"].includes(m.method)) errors.push("Choose check or card payment.");
+    if (m.payStatus !== "received" && !["Check", "Card"].includes(m.method)) errors.push("Choose check or card payment.");
     let confirmationDraft;
     if (m.payStatus === "received" && m.sendEmail) {
       try {
@@ -664,7 +664,7 @@ ${[["Renewal reminder", "30 days before expiry"], ["Membership expired", "On the
  ${B.isRrca(c) ? `<p class="demo-instruction">Youth age out on their 19th birthday. RRCA membership years run July 1-June 30, with a 30-day renewal grace period. Adult voting and membership approval remain club responsibilities. <a href="${B.RULE_SOURCES.rrca}" target="_blank" rel="noopener">RRCA Constitution &amp; By-Laws</a> · <a href="${B.RULE_SOURCES.conduct}" target="_blank" rel="noopener">2026 Code of Conduct</a>.</p>
  <p class="demo-instruction"><a href="${B.RULE_SOURCES.beehiveMembership}" target="_blank" rel="noopener">Beehive membership</a> also uses youth through 18 and adults 19+. Its <a href="${B.RULE_SOURCES.beehive}" target="_blank" rel="noopener">constitution download</a> currently returns an image; unverified policies have not been automated. Sources checked November 9, 2026. Category names verified on <a href="${B.RULE_SOURCES.categories}" target="_blank" rel="noopener">RRCA's Breed Club Services site</a>. A full approved scoring formula is still needed.</p>
  ` : ""}
- ${App.auth?.enabled ? "" : `<div class="card"><h2>Reset data</h2><p class="demo-instruction">With npm start, records auto-save to the ignored local JSON file; a direct file preview saves only in the browser. Reset replaces member, show and payment records with the starting sample data but preserves imported breeders and secretary inquiries/minutes. Club settings and area rosters are retained when secretary records exist. Download a backup first.</p><a class="btn danger" data-act="resetDemo">Reset data</a></div>`}
+
 </div>`, { title: "Settings" });
   };
   App.actions.saveSettings = () => {

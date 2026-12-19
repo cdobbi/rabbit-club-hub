@@ -54,8 +54,8 @@ test("sandbox membership and sanction checkouts leave the full payment with the 
   let previous = null;
   const client = {
     async query(sql, params) {
-      if (sql.includes("FROM rch_membership_applications")) return { rows: [{ club_id: "club", name: "Club", is_test: true, data: { status: "Pending review", payment: "Card (demo)", amount: 20 } }] };
-      if (sql.includes("FROM rch_sanction_requests")) return { rows: [{ breed_club_id: "club", name: "Club", is_test: true, status: "requested", paid: false, payment_method: "Card (demo)", settings: { fees: { open: 4, youth: 2 } }, shows: [{ type: "Open" }] }] };
+      if (sql.includes("FROM rch_membership_applications")) return { rows: [{ club_id: "club", name: "Club", is_test: true, data: { status: "Pending review", payment: "Card", amount: 20 } }] };
+      if (sql.includes("FROM rch_sanction_requests")) return { rows: [{ breed_club_id: "club", name: "Club", is_test: true, status: "requested", paid: false, payment_method: "Card", settings: { fees: { open: 4, youth: 2 } }, shows: [{ type: "Open" }] }] };
       if (sql.includes("status IN ('paid', 'review')")) return { rows: [], rowCount: 0 };
       if (sql.includes("FROM rch_stripe_clubs")) return { rows: [{ account_id: "acct_test" }] };
       if (sql.includes("status = 'open' FOR UPDATE")) return { rows: previous ? [previous] : [] };
@@ -109,7 +109,7 @@ test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds",
     [breedId, JSON.stringify({ prefix: "RC", fees: { open: 4, youth: 2 }, autoApprove: true }), hostId]);
   await pool.query("INSERT INTO rch_members (id, name, email) VALUES ($1, 'Test Member', 'member@example.com')", [memberId]);
   const application = { householdId: memberId, people: [{ name: "Test Member", division: "Adult" }], amount: 20.25,
-    status: "Pending review", payment: "Card (demo)", paymentStatus: "Not recorded" };
+    status: "Pending review", payment: "Card", paymentStatus: "Not recorded" };
   await pool.query("INSERT INTO rch_membership_applications (id, club_id, member_id, data) VALUES ('A1', $1, $2, $3), ('A2', $1, $2, $3)",
     [breedId, memberId, JSON.stringify(application)]);
   const shows = [{ name: "A", type: "Open", arba: "ABC123" }];
@@ -117,7 +117,7 @@ test("Stripe sandbox connects clubs, confirms payments, and reconciles refunds",
     [showId, hostId, JSON.stringify(shows)]);
   await pool.query(`INSERT INTO rch_sanction_requests
     (id, breed_club_id, host_club_id, show_id, requester_member_id, requested_by, requester_email, beneficiary, payment_method, received_on, status, shows)
-    VALUES ('E1', $1, $2, $3, $4, 'Test Member', 'member@example.com', 'Test Member', 'Card (demo)', '2026-01-01', 'requested', $5)`,
+    VALUES ('E1', $1, $2, $3, $4, 'Test Member', 'member@example.com', 'Test Member', 'Card', '2026-01-01', 'requested', $5)`,
   [breedId, hostId, showId, memberId, JSON.stringify(shows)]);
 
   const sessions = new Map(), created = [], refunds = [];

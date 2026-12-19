@@ -14,10 +14,9 @@
     return `<div class="entry-rabbits"><table><thead><tr><th>Ear #</th><th>Breed</th><th>Variety</th><th>Sex / class</th><th>Shows entered</th></tr></thead><tbody>${r.rabbits.map((rabbit) => `<tr><td class="mono">${esc(rabbit.ear)}</td><td>${esc(rabbit.breed)}</td><td>${esc(rabbit.variety)}</td><td>${esc(rabbit.sex)} · ${esc(rabbit.className)}</td><td>${showNames(rabbit).join("<br>")}</td></tr>`).join("")}</tbody></table>
 <div class="entry-rabbit-cards">${r.rabbits.map((rabbit) => `<div class="entry-rabbit-card"><strong>Ear # ${esc(rabbit.ear)}</strong><span>${esc(rabbit.breed)} · ${esc(rabbit.variety)} · ${esc(rabbit.sex)} · ${esc(rabbit.className)}</span><small>Shows: ${showNames(rabbit).join(", ")}</small></div>`).join("")}</div></div>`;
   };
-  const shown = (status) => status.replace(" (demo)", "");
   App.stepChecks["entry-rabbit"] = (card) => (card.querySelector("input[type=checkbox]:checked") ? "" : "Choose at least one show for this rabbit.");
-  const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${r.entryPayment?.method === "Stripe (demo)" ? "Payment entry saved" : b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
-  const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe (demo)" ? "entry saved" : "received"} · ${esc(shown(r.entryPayment.method))}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
+  const balance = (r) => { const b = B.entryBalance(App.db, r); return b ? `<br><small>Entry fees ${App.money(b.owed)} · ${r.entryPayment?.method === "Stripe" ? "Payment entry saved" : b.due ? "Due " + App.money(b.due) : "Paid in full"}</small>` : ""; };
+  const payment = (r) => (r.entryPayment ? `${App.money(r.entryPayment.amount)} ${r.entryPayment.method === "Stripe" ? "entry saved" : "received"} · ${esc((r.entryPayment.method))}<br><small>${App.fmt(r.entryPayment.date)} · ${esc(r.entryPayment.ref)}</small>` : "Not recorded") + balance(r);
   App.entryShowList = () => {
     const events = B.publishedHostEvents(App.db, App.today());
     return `<div class="toolbar"><input aria-label="Search shows" placeholder="Find a host club, city, state or show…" oninput="App.filterEntryShows(this.value)"></div>
@@ -38,8 +37,7 @@ ${App.memberNav("registershows")}
 <section class="card"><h2>Host club shows</h2>${App.entryShowList()}</section>
 <h2 class="section-title">My household's registrations</h2><section class="card scroll sheet"><table><thead><tr><th>Exhibitor</th><th>Show date / host</th><th>Ear #</th><th>Review status</th><th>Entry payment</th><th>Details / action</th></tr></thead><tbody>${rows.map((r) => {
       const e = App.db.showCatalog.find((item) => item.id === r.catalogId);
-      const canSimulatePayment = App.sampleMode && !r.entryPayment && (B.entryBalance(App.db, r)?.due || 0) > 0;
-      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc(shown(r.status))}</td><td>${payment(r)}${canSimulatePayment ? `<details><summary>Card payment</summary>${App.simulatePaymentForm("Entry", r.id, r.exhibitor)}</details>` : ""}${!App.sampleMode && !r.entryPayment && r.status !== "Withdrawn" && (B.entryBalance(App.db, r)?.due || 0) > 0 ? `<br><button type="button" class="btn sm" data-act="payEntryFees" data-id="${esc(r.id)}">Pay entry fees</button>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" && e?.entriesOpen && e.date >= App.today() ? `<button class="btn sm" data-act="editEntry" data-id="${esc(r.id)}">Edit entry</button> ` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="demo-instruction">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
+      return `<tr><td>${esc(r.exhibitor)}</td><td>${esc(e?.date)}<br>${esc(e?.club || r.catalogId)}</td><td>${r.rabbits.map((rabbit) => esc(rabbit.ear)).join(", ")}</td><td>${esc((r.status))}</td><td>${payment(r)}${!r.entryPayment && r.status !== "Withdrawn" && (B.entryBalance(App.db, r)?.due || 0) > 0 ? `<br><button type="button" class="btn sm" data-act="payEntryFees" data-id="${esc(r.id)}">Pay entry fees</button>` : ""}</td><td><details><summary>Rabbits / review</summary><small>${esc(r.id)}</small>${details(r)}${r.reviewNote ? `<p class="office-text"><b>Secretary note:</b> ${esc(r.reviewNote)}</p>` : ""}${r.status !== "Withdrawn" && e?.entriesOpen && e.date >= App.today() ? `<button class="btn sm" data-act="editEntry" data-id="${esc(r.id)}">Edit entry</button> ` : ""}${r.status !== "Withdrawn" ? `<button class="btn sm ghost" data-act="withdrawEntry" data-id="${esc(r.id)}">Withdraw registration</button>` : ""}${r.status === "Needs correction" ? '<p class="demo-instruction">Withdraw this registration, then submit a corrected replacement while entries are open.</p>' : ""}</details></td></tr>`;
     }).join("") || '<tr><td colspan="6">No rabbit registrations submitted yet.</td></tr>'}</tbody></table></section>` };
   };
   V.registershow = (id) => {
@@ -128,15 +126,6 @@ ${App.stepOpen(1 + draft.rabbits.length, "Review & submit", `${draft.rabbits.len
       App.render();
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
-  App.actions.simulateStripeEntryPayment = (el) => {
-    if (!App.sampleMode) return App.toast("Card payment is unavailable.");
-    try {
-      const row = B.simulateStripeEntryPayment(App.db, App.memberId(), el.dataset.id, App.today());
-      App.audit("Simulated Stripe entry payment", `${row.id} · ${App.money(row.entryPayment.amount)}`, row.exhibitor);
-      App.toast("Payment entry saved for the host club.");
-      App.render();
-    } catch (error) { App.reportError(error); App.toast(error.message); }
-  };
   V.showentries = () => {
     const c = club();
     if (!c) return errorView("No host clubs on file.", "show");
@@ -159,19 +148,19 @@ ${!Number.isFinite(c.entryFee) ? `<p class="demo-instruction">Set an entry fee p
         if (b) { t.owed += b.owed; t.paid += b.paid; t.due += b.due; }
         return t;
       }, { entries: 0, owed: 0, paid: 0, due: 0 });
-      const search = exhibitor.rows.flatMap((r) => [r.exhibitor, r.email, ...r.rabbits.map((rabbit) => rabbit.ear), shown(r.status)]).join(" ");
+      const search = exhibitor.rows.flatMap((r) => [r.exhibitor, r.email, ...r.rabbits.map((rabbit) => rabbit.ear), (r.status)]).join(" ");
       return `<details class="card host-exhibitor" data-key="${esc(JSON.stringify([exhibitor.rows[0].householdId, exhibitor.rows[0].exhibitorId]))}" data-search="${esc(search)}"><summary><strong>${esc(exhibitor.name)}</strong><span>${totals.entries} rabbit-show entries</span>${Number.isFinite(c.entryFee) ? `<span>Entry total ${App.money(totals.owed)}</span><span>Due ${App.money(totals.due)}</span>` : "<span>Entry fee not set</span>"}</summary>
 ${Number.isFinite(c.entryFee) ? `<p>Owed ${App.money(totals.owed)} · Recorded ${App.money(totals.paid)} · Due ${App.money(totals.due)}</p>` : ""}
 ${exhibitor.rows.map((r) => {
         const event = App.db.showCatalog.find((e) => e.id === r.catalogId);
-        return `<section class="host-registration"><h2>${esc(event?.date)} · ${esc(event?.city)}</h2><p>${esc(r.id)} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a> · <a href="${esc(App.mailTo(r.email, `Your entry for ${event?.club || "our show"}`, [`Hi ${r.exhibitor},`, "", `Your entry for the ${event ? App.fmt(event.date) : ""} show has been reviewed. Status: ${shown(r.status)}.`, ...(r.reviewNote ? ["", `Note from the club: ${r.reviewNote}`] : []), "", `Thank you,`, `${event?.club || ""}`]))}">Email about this entry</a><br>Review: ${esc(shown(r.status))}<br>Entry payment: ${payment(r)}</p>
+        return `<section class="host-registration"><h2>${esc(event?.date)} · ${esc(event?.city)}</h2><p>${esc(r.id)} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a> · <a href="${esc(App.mailTo(r.email, `Your entry for ${event?.club || "our show"}`, [`Hi ${r.exhibitor},`, "", `Your entry for the ${event ? App.fmt(event.date) : ""} show has been reviewed. Status: ${(r.status)}.`, ...(r.reviewNote ? ["", `Note from the club: ${r.reviewNote}`] : []), "", `Thank you,`, `${event?.club || ""}`]))}">Email about this entry</a><br>Review: ${esc((r.status))}<br>Entry payment: ${payment(r)}</p>
 ${!r.entryPayment && r.status !== "Withdrawn" ? `<details><summary>Record received payment</summary><form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.recordEntryPayment(this)"><label>Received amount (USD)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Method<select name="method"><option>Cash</option><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option></select></label><label>Reference<input name="ref" maxlength="200" required></label><button class="btn sm" type="submit">Record receipt</button></form></details>` : ""}
 ${details(r)}${r.reviewNote ? `<p class="office-text">${esc(r.reviewNote)}</p>` : ""}
 ${r.status !== "Withdrawn" ? `<form class="entry-checkin" data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.saveEntryCheckIn(this)">
 <label><input name="exhibitor" type="checkbox" ${r.checkIn?.exhibitor ? "checked" : ""}>Exhibitor checked in</label>
 ${r.rabbits.map((rabbit) => `<label><input name="rabbit" type="checkbox" value="${esc(rabbit.ear)}" ${r.checkIn?.rabbits.includes(rabbit.ear) ? "checked" : ""}>Rabbit ${esc(rabbit.ear)} checked in</label>`).join("")}
 <button class="btn sm ghost" type="submit">Save check-in</button></form>` : ""}
-${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""} value="Reviewed (demo)">Reviewed</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</section>`;
+${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed" ? "selected" : ""} value="Reviewed">Reviewed</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</section>`;
       }).join("")}</details>`;
     }).join("") || '<p>No exhibitor registrations received for this club yet.</p>'}</div>` };
   };

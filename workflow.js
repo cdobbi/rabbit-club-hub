@@ -230,6 +230,21 @@ async function migrateWorkflow(client) {
   CREATE UNIQUE INDEX IF NOT EXISTS rch_national_host_clubs_key ON rch_national_host_clubs(name, city, state);
   ALTER TABLE rch_national_host_clubs ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT 'host';
   `);
+  // Earlier versions saved "(demo)" labels; rename them in place.
+  const { rows: jsonColumns } = await client.query(
+    `SELECT table_name, column_name FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name LIKE 'rch\\_%' AND data_type = 'jsonb'`,
+  );
+  for (const { table_name: table, column_name: column } of jsonColumns) {
+    await client.query(
+      `UPDATE "${table}" SET "${column}" = replace(replace(replace(replace(replace("${column}"::text,
+         '"Card (demo)"', '"Card"'), '"Stripe (demo)"', '"Stripe"'), '"Reviewed (demo)"', '"Reviewed"'),
+         '"Simulated payment by ', '"Payment by '), '"Demo-', '"Pay-')::jsonb
+       WHERE "${column}"::text ~ '\\(demo\\)|"Simulated payment by |"Demo-'`,
+    );
+  }
+  await client.query("UPDATE rch_sanction_requests SET payment_method = 'Card' WHERE payment_method = 'Card (demo)'");
+  await client.query("UPDATE rch_sanction_requests SET payment_note = replace(payment_note, 'Simulated payment by ', 'Payment by ') WHERE payment_note LIKE 'Simulated payment by %'");
 }
 
 const nationalSql = (testParameter) => `
@@ -885,12 +900,12 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       if (account.workspace === "member") {
         role(account, "member");
         if (account.is_test) fail("Use Stripe checkout for test card payments.");
-        if (r.requester_member_id !== account.member_id || r.payment_method !== "Card (demo)") fail("This request cannot receive a card payment entry.");
+        if (r.requester_member_id !== account.member_id || r.payment_method !== "Card") fail("This request cannot receive a card payment entry.");
         if (!(amount > 0)) fail("This request has no amount to pay.");
         let payer, beneficiary;
         try { payer = B.personName(body.payer); beneficiary = B.personName(body.beneficiary); } catch (error) { fail(error.message); }
         if (r.beneficiary.trim().toLowerCase() !== beneficiary.toLowerCase()) fail("The name must match who this request is for.");
-        payment = { kind: "Sanction", eventId: r.id, amount, method: "Card (demo)", ref: "Demo-" + r.id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary };
+        payment = { kind: "Sanction", eventId: r.id, amount, method: "Card", ref: "Pay-" + r.id, payer, beneficiary, note: "Payment by " + payer + " for " + beneficiary };
       } else {
         role(account, "breed");
         if (account.club_id !== r.breed_club_id) fail("This request belongs to another club.");
@@ -956,7 +971,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       if (received && !["Check", "PayPal", "Venmo", "Zelle", "Cash", "Money order"].includes(body.method)) errors.push("Choose how the payment was received.");
       if (received && body.method === "Check" && !String(body.ref || "").trim()) errors.push("Enter the check number.");
       if (received && !dateOk(body.paidOn)) errors.push("Enter the date paid or mailed.");
-      if (!received && !["Check", "Card (demo)"].includes(body.method)) errors.push("Choose check or card payment.");
+      if (!received && !["Check", "Card"].includes(body.method)) errors.push("Choose check or card payment.");
       let show = null;
       if (body.catalogId) {
         [show] = UUID.test(body.catalogId) ? await publishedShows(client, "s.id = $1", [body.catalogId]) : [];
@@ -1083,7 +1098,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       await client.query("INSERT INTO rch_sheet_results (show_id, arba, host_club_id, data) VALUES ($1,$2,$3,$4)", [event.id, show.arba, account.club_id, JSON.stringify(bundle)]);
       for (const registrationId of new Set(confirmed.rows.map((r) => r.registrationId))) {
         const row = confirmed.rows.find((r) => r.registrationId === registrationId);
-        await addMemberAlert(client, row.householdId, "show-results", `${host.name} posted ${show.name} results. Your show report and any demo leg certificates are ready in My show reports.`, { registrationId });
+        await addMemberAlert(client, row.householdId, "show-results", `${host.name} posted ${show.name} results. Your show report and any leg certificates are ready in My show reports.`, { registrationId });
       }
       const result = { saved: confirmed.rows.length, pointsPosted, pointsForReview, unrouted };
       result[AFTER_COMMIT] = async () => {
@@ -1101,7 +1116,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
             filename: "demo-legs-" + suffix + ".html", content: Results.documentHtml("Demo leg certificates", legs.map((r) => Results.leg(bundle, r)).join("")), contentType: "text/html",
           });
           const delivery = await mailer.send({ to: registration.email, subject: `${host.name}: ${show.name} results`,
-            text: `${host.name} posted your ${show.name} results. Your report is attached and stored in MemberClubHub. Any attached leg certificates are for demo purposes only, not official ARBA certificates.`,
+            text: `${host.name} posted your ${show.name} results. Your report is attached and stored in MemberClubHub. Any attached leg certificates are not official ARBA certificates.`,
             attachments });
           if (delivery.status === "sent") sent++;
           else if (delivery.status === "not-configured") unconfigured++;
@@ -1737,7 +1752,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
         [payment.record_id, payment.club_id, payment.member_id],
       );
       const a = application?.data;
-      valid = !!a && a.status === "Pending review" && a.payment === "Card (demo)" &&
+      valid = !!a && a.status === "Pending review" && a.payment === "Card" &&
         a.paymentStatus !== "Recorded" && Math.round(a.amount * 100) === payment.amount;
       if (valid) {
         const receipt = { id: await nextId(client, "P"), date: B.today(), kind: "Membership", householdId: a.householdId,
@@ -1750,7 +1765,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       const { rows: [request] } = await client.query(`${REQUEST_SQL} WHERE r.id = $1 FOR UPDATE OF r`, [payment.record_id]);
       const club = request && await clubRow(client, payment.club_id, "breed");
       valid = !!request && request.breed_club_id === payment.club_id && request.requester_member_id === payment.member_id &&
-        request.status === "requested" && !request.paid && request.payment_method === "Card (demo)" &&
+        request.status === "requested" && !request.paid && request.payment_method === "Card" &&
         Math.round(B.eventTotal(clubObject(club), eventOf(request)) * 100) === payment.amount;
       if (valid) {
         const receipt = { id: await nextId(client, "P"), date: B.today(), kind: "Sanction", eventId: request.id,

@@ -167,7 +167,7 @@ ${[...groups].map(([breed, group]) => `<tbody><tr class="report-group"><th scope
   };
   const leg = (b, r) => `<section class="result-document demo-leg"><div class="demo-watermark" aria-hidden="true">FOR DEMO PURPOSES ONLY</div>
 <div class="certificate-brand"><img src="assets/rabbitclubhub-logo.png" alt="RabbitClubHub program logo"><span>RabbitClubHub · RCH</span></div>
-<h2>Example leg of grand champion</h2><p><b>DEMO ONLY — NOT AN OFFICIAL ARBA CERTIFICATE</b></p>
+<h2>Example leg of grand champion</h2><p><b>NOT AN OFFICIAL ARBA CERTIFICATE</b></p>
 <p>Exhibitor #${r.number} · ${escape(r.exhibitor)} · Ear #${escape(r.ear)}</p><p>${escape(r.breed)} · ${escape(r.variety)} · ${escape(r.className)} ${escape(r.sex)}</p>
 <p>Born: ____________________ · Registration #: ____________________</p>
 <p>${escape(b.hostClub)} · ${escape(b.show)} (${escape(b.division)}) · ARBA sanction ${escape(b.arba)}</p>

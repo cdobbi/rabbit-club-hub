@@ -267,6 +267,7 @@ function browser() {
   for (const name of ["breeds", "show-results", "core", "admin", "records", "public", "workspaces", "entries", "portal", "shared"]) {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
+  context.App.db = samples.buildSampleSeed();
   context.App.demoSessions.memberId = "H1";
   return Object.assign(context.App, { testLocation: context.location, testDocument: context.document, testWindowEvents: windowEvents });
 }
@@ -367,17 +368,6 @@ test("club signup offers searchable host cards and already-listed breed clubs", 
   assert.match(App.views.checkemail().html, /select the verification link\. The link expires after 24 hours/);
 });
 
-test("the sample tour signs out the previous hub when another hub opens", () => {
-  const App = browser();
-  App.demoSessions = { breed: true };
-  App.ui.signinVerification = { workspace: "member", memberId: "H1" };
-  App.go = () => {};
-  App.actions.completeDemoSignIn();
-  assert.equal(App.demoSessions.member, true);
-  assert.equal(App.demoSessions.breed, undefined);
-  assert.equal(App.demoSessions.show, undefined);
-});
-
 test("Stripe sandbox checkout is shown only for test members and test breed clubs", () => {
   const App = browser();
   App.auth = { enabled: true, session: { workspace: "member", is_test: true, member_id: "H1" } };
@@ -388,41 +378,6 @@ test("Stripe sandbox checkout is shown only for test members and test breed club
   assert.match(App.views.settings().html, /connectStripeSandbox/);
   App.auth.session.is_test = false;
   assert.doesNotMatch(App.views.settings().html, /connectStripeSandbox/);
-});
-
-test("host show history displays five past example summaries and prioritizes recorded registrations", () => {
-  const App = browser(), db = App.db;
-  for (const name of ["Great Lakes Rabbit & Cavy Club", "Golden Bear Rabbit Fanciers"]) {
-    const club = db.showClubs.find((c) => c.name === name);
-    App.ui.showClubId = club.id;
-    const html = App.views.showhistory().html;
-    const table = html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)[1];
-    assert.equal(new Set([...table.matchAll(/<tr><td[^>]*>([^<]+)/g)].map((match) => match[1])).size, 5);
-    assert.doesNotMatch(table, /Not recorded/);
-    assert.doesNotMatch(html, /2027|Dec \d+, 2026/);
-  }
-  const club = db.showClubs.find((c) => c.name === "Great Lakes Rabbit & Cavy Club");
-  App.ui.showClubId = club.id;
-  db.showCatalog.push({ id: "history-live", club: club.name, date: "2026-10-17" });
-  db.registrations.push(
-    { showClubId: club.id, catalogId: "history-live", status: "Submitted", householdId: "H1", exhibitorId: "H1-1", rabbits: [{ ear: "A" }, { ear: "B" }] },
-    { showClubId: club.id, catalogId: "history-live", status: "Withdrawn", householdId: "H2", exhibitorId: "H2-1", rabbits: [{ ear: "C" }] },
-  );
-  const html = App.views.showhistory().html;
-  assert.match(html, /data-sort-value="2026-10-17">Oct 17, 2026<\/td><td>MRBC<\/td><td class="num" data-sort-value="2">2<\/td><td class="num" data-sort-value="1">1<\/td><td class="num" data-sort-value="1">1<\/td><td>Not received/);
-  assert.match(html, /Jul 11, 2026<\/td><td>RRCA<\/td>/);
-  assert.match(html, /Jul 11, 2026<\/td><td>MRBC<\/td>/);
-  assert.match(html, /data-sort-table="show-history-totals"/);
-  assert.equal((html.match(/data-act="sortTable"/g) || []).length, 6);
-  App.ui.historyRange = 3;
-  const chart = App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0];
-  assert.match(chart, /Oct 17, 2026/);
-  assert.doesNotMatch(chart, /Jul 11, 2026/);
-  assert.match(App.views.showhistory().html, /Jul 11, 2026<\/td><td>MRBC/);
-  App.ui.historyRange = 6;
-  assert.match(App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0], /Jul 11, 2026/);
-  App.ui.historyRange = 12;
-  assert.match(App.views.showhistory().html.split('<div class="history-charts">')[1].split("</section>")[0], /Mar 14, 2026/);
 });
 
 test("judging views and show sorting retain their requested controls", () => {
@@ -574,17 +529,6 @@ test("breed email all opens a draft directly for active members without a modal"
   App.actions.emailAllBreedMembers();
   assert.equal(drafts.length, 1);
   assert.match(message, /invalid email/i);
-});
-
-test("a simulated exhibitor payment appears in the host entry and totals", () => {
-  const App = browser(), row = App.db.registrations.find((r) => r.householdId === "H1" && r.showClubId === App.db.showClubs.find((c) => c.name === "Golden Bear Rabbit Fanciers").id);
-  App.ui.showClubId = row.showClubId;
-  assert.match(App.views.registershows().html, /Record card payment/);
-  App.render = () => {};
-  App.actions.simulateStripeEntryPayment({ dataset: { id: row.id } });
-  const host = App.views.showentries().html;
-  assert.match(host, /Payment entry saved/);
-  assert.match(App.views.registershows().html, /Payment entry saved/);
 });
 
 test("payment forms prefill names and fixed example card fields", () => {
@@ -746,12 +690,12 @@ test("published events appear before entries open and prefill breed sanction req
   assert.equal(App.ui.ms.secEmail, event.secEmail);
   assert.match(App.views.newsanction().html, /Date Paid \/ Mailed/);
   App.ui.ms.shows.splice(1, 1);
-  Object.assign(App.ui.ms, { requestedBy: "Jordan Avery", requesterEmail: App.household("H1").email, payStatus: "not received yet", method: "Card (demo)" });
+  Object.assign(App.ui.ms, { requestedBy: "Jordan Avery", requesterEmail: App.household("H1").email, payStatus: "not received yet", method: "Card" });
   App.actions.saveManual();
   const request = App.db.events.find((row) => row.catalogId === event.id);
   assert.deepEqual(Array.from(request.shows, (show) => show.name), ["A", "C"]);
   assert.equal(request.city, event.city);
-  assert.equal(request.paymentMethod, "Card (demo)");
+  assert.equal(request.paymentMethod, "Card");
   assert.match(App.views.mysanctions().html, /Record card payment/);
   assert.match(App.views.requests().html, /Card payment/);
   assert.doesNotMatch(App.views.requests().html, /Stripe is not connected/);
@@ -823,14 +767,14 @@ test("member sanction search distinguishes events and rejects changed published 
 
 test("breed card controls are simulated and payment does not approve the request", () => {
   const App = browser();
-  const input = { ...application(App.db), payment: "Card (demo)" };
+  const input = { ...application(App.db), payment: "Card" };
   const applicationRecord = B.submitMembership(App.db, input, App.today());
   assert.match(App.views.reviewapplications().html, /Record card payment/);
   B.simulateCardPayment(App.db, "Membership", applicationRecord.id, "Jordan Avery", input.people[0].name, App.today());
   assert.equal(applicationRecord.status, "Pending review");
   const row = App.views.reviewapplications().html.split("<tr").find((part) => part.includes(`data-id="${applicationRecord.id}"`));
   assert.doesNotMatch(row, /Record card payment/);
-  assert.equal(App.db.payments.find((payment) => payment.applicationId === applicationRecord.id).method, "Card (demo)");
+  assert.equal(App.db.payments.find((payment) => payment.applicationId === applicationRecord.id).method, "Card");
 });
 
 test("sanction approval opens a confirmation draft without recording it as sent", () => {
@@ -888,7 +832,7 @@ test("payment settings and demo payment options appear where applicable", () => 
   B.savePaymentSettings(db, { PayPal: "https://paypal.example/rrca", Venmo: "", Zelle: "pay@rrca.example", checkTo: "RRCA", mail: "PO Box 100, Logan, UT 84321" });
   assert.deepEqual(B.paymentMethods(db.club), ["PayPal", "Zelle", "Check"]);
   assert.throws(() => B.savePaymentSettings(db, { PayPal: "http://insecure.example", checkTo: "RRCA", mail: "PO Box 1" }), /HTTPS/);
-  assert.deepEqual(B.payOptions(db.club), ["Card (demo)", "Check", "PayPal", "Zelle"]);
+  assert.deepEqual(B.payOptions(db.club), ["Card", "Check", "PayPal", "Zelle"]);
   assert.throws(() => B.savePaymentSettings(db, { Zelle: "not a contact", checkTo: "RRCA", mail: "PO Box 1" }), /Zelle/);
   assert.match(App.payInstructions("Zelle", "x"), /pay@rrca\.example/);
   assert.match(App.payInstructions("Venmo"), /isn't set up/);
@@ -898,7 +842,7 @@ test("payment settings and demo payment options appear where applicable", () => 
     App.testLocation.hash = route;
     if (route === "#join/breed") { App.ui.join = App.newJoin("breed"); App.ui.join.recipientChoice = "self"; }
     App.render();
-    assert.match(App.$("#app").innerHTML, /Card \(demo\)/, route);
+    assert.match(App.$("#app").innerHTML, /Credit card/, route);
     assert.match(App.$("#app").innerHTML, /Check/, route);
     assert.doesNotMatch(App.$("#app").innerHTML, /Pay with PayPal/, route);
     assert.doesNotMatch(App.$("#app").innerHTML, /Venmo/, route);
@@ -978,7 +922,6 @@ test("member account contact updates preserve existing email-linked sanctions", 
   assert.equal(household.phone, "202-555-0199");
   assert.equal(request.requesterHouseholdId, "H1");
   assert.ok(App.views.mysanctions().html.includes(request.club));
-  assert.match(App.views.signin("member").html, /updated@example\.com/);
 });
 
 test("all portal routes render, links are wired, and host sanctions omit exhibitor payment status", () => {
@@ -1076,7 +1019,7 @@ test("each available page keeps instructions in a help dialog, not on the page",
   const openShow = B.openEntryEvents(App.db, B.TODAY)[0];
   assert.ok(openShow);
   const accountPages = ["createaccount", "checkemail", "resetpassword", "adminsignin", "createadmin", "accountapprovals", "changepassword", "showoutcomes", "unlistedoutcomes", "chooseclub", "choosehostclub", "requestunlistedclub", "clubaccess", "showreports", "myresults", "hostbreedclubs", "hostclubs", "clubs"];
-  for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome", ...accountPages].includes(route))) {
+  for (const name of Object.keys(App.views).filter((route) => !["pricing", "welcome", "signin", ...accountPages].includes(route))) {
     const arg = name === "m" ? "/H1" : name === "registershow" ? "/" + openShow.id : "";
     App.testLocation.hash = "#" + name + arg;
     App.render();

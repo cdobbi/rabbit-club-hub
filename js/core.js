@@ -2,29 +2,20 @@
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH;
-  const serverBacked = document.querySelector?.('meta[name="rch-server"]')?.content === "1";
-  const hostedPreview = (location.protocol === "http:" || location.protocol === "https:") &&
-    location.hostname !== "localhost" && location.hostname !== "127.0.0.1" && !serverBacked;
-  const sampleMode = hostedPreview || new URLSearchParams(location.search).get("sample") === "1";
-  const KEY = sampleMode ? "bch-sample-empty-v1" : "bch-empty-v1";
+  const KEY = "bch-empty-v1";
   let loadError;
 
   function load() {
     try {
       const s = localStorage.getItem(KEY);
-      if (s) {
-        const records = B.ensureWorkspaces(JSON.parse(s));
-        return sampleMode ? B.populateClubSamples(records) : records;
-      }
+      if (s) return B.ensureWorkspaces(JSON.parse(s));
     } catch (e) { loadError = e; }
-    return sampleMode ? B.buildSampleSeed() : B.buildSeed();
+    return B.buildSeed();
   }
 
   const initialUi = () => ({ memberTab: "all", sTab: "waiting", meWho: 0, ds: "sanctions", dsSearch: "", highlight: [], steps: {} });
   const App = {
     db: load(),
-    sampleMode,
-    hostedPreview,
     demoSessions: {},
     views: {},
     ui: initialUi(),
@@ -36,7 +27,6 @@
 
   App.memberId = () => App.auth?.enabled ? App.auth.session?.member_id : App.demoSessions.memberId;
   App.save = () => localStorage.setItem(KEY, JSON.stringify(App.db));
-  App.reset = () => { App.db = B.resetDemoRecords(App.db); App.save(); };
   App.audit = (action, detail, actor) => {
     const showClub = App.workspace === "show" ? App.db.showClubs.find((c) => c.id === App.ui.showClubId) || App.db.showClubs[0] : null;
     App.db.audit.unshift({ at: new Date().toISOString(), who: actor || (showClub ? showClub.secretary : App.db.club.adminName), action, detail });
@@ -233,19 +223,18 @@ ${navigation(nav, on)}
 
   const demoGuides = {
     welcome: "Choose the workspace for your role. HostClubHub manages shows and entries; BreedClubHub manages memberships and sanctions; MemberClubHub brings together memberships, entries and results.",
-    signin: "Sign-in and email verification are simulated. No email is sent and the account is not authenticated.",
     home: "Choose a section to explore shows, memberships, sanctions or points.",
     events: "Choose Upcoming, Results or Report status, and filter by state.",
     standings: "Choose a category, then Open or Youth, to see the ranked standings.",
     breeders: "Search the directory by name, rabbitry, city or state.",
-    host: "Find a show, enter the requested details and submit a sanction request. Card payments are simulated; no money is collected.",
-    join: "Choose a club and membership plan, then complete and save the application. To identify another member, enter a first and last name, or a first name with an email, phone number, or membership number. Card payments are simulated; no money is collected.",
+    host: "Find a show, enter the requested details and submit a sanction request.",
+    join: "Choose a club and membership plan, then complete and save the application. To identify another member, enter a first and last name, or a first name with an email, phone number, or membership number.",
     applications: "Choose a club to apply, or review your membership applications.",
-    memberships: "Choose a club to apply, or review memberships and applications. Card payments are simulated; no money is collected.",
+    memberships: "Choose a club to apply, or review memberships and applications.",
     joinclub: "Choose who the membership is for and a club type, then select a club to join.",
     me: "Use the account links to explore memberships, show entries, sanctions and points.",
     rabbits: "Add, edit or remove rabbits here. Rabbits entered in a show are also saved here.",
-    mysanctions: "Review linked sanctions, or select Request a breed sanction. Card payments are simulated; no money is collected.",
+    mysanctions: "Review linked sanctions, or select Request a breed sanction.",
     points: "Choose a points category and use the filters to explore the results.",
     results: "Choose a points category and use the filters to explore the results.",
     registershows: "Choose an open show to enter rabbits, or expand an existing registration. The host club records your entry fee when it receives it.",
@@ -254,27 +243,27 @@ ${navigation(nav, on)}
     showpublish: "Enter the show details and ARBA numbers, then publish.",
     showworkflow: "Follow the links in the table to explore the available show workflows.",
     showentries: "Search and expand an exhibitor to review entries or record a receipt.",
-    secretarydesk: "Choose a show and print populated control sheets or remark cards. The writer records placements and specials. After the show, Read photo / review results reads photos locally; review every rabbit before posting. Confirmed results fill the sheets, remark cards, show awards and exhibitor reports. Save the printable reports and watermarked demo leg certificates from Exhibitor reports. Exhibitor numbers stay reserved after withdrawals; the exhibitor key is secretary-only.",
-    sheetreview: "Photograph one sheet at a time with the ear number and exhibitor number clearly visible. Local OCR suggests rows; it may miss handwriting. Add more photos or edit the results, mark absences, record the judge and writer, and select each breed's report recipient. Confirm only after reviewing the entire show. Specials are recorded by the judge, not inferred from points. Display points use ARBA's class multipliers; each club's saved rules control its own sweepstakes points, using its highest matching award per rabbit. Demo legs are not official ARBA certificates. Display award eligibility and ties must be decided by the host.",
+    secretarydesk: "Choose a show and print populated control sheets or remark cards. The writer records placements and specials. After the show, Read photo / review results reads photos locally; review every rabbit before posting. Confirmed results fill the sheets, remark cards, show awards and exhibitor reports. Save the printable reports and watermarked leg certificates from Exhibitor reports. Exhibitor numbers stay reserved after withdrawals; the exhibitor key is secretary-only.",
+    sheetreview: "Photograph one sheet at a time with the ear number and exhibitor number clearly visible. Local OCR suggests rows; it may miss handwriting. Add more photos or edit the results, mark absences, record the judge and writer, and select each breed's report recipient. Confirm only after reviewing the entire show. Specials are recorded by the judge, not inferred from points. Display points use ARBA's class multipliers; each club's saved rules control its own sweepstakes points, using its highest matching award per rabbit. Leg certificates are not official ARBA certificates. Display award eligibility and ties must be decided by the host.",
     showmembers: "Search your club's members, or open Review applications. Group email drafts put recipients after the first in BCC.",
     showapplications: "Expand a pending application to review it.",
     hostcontacts: "Choose Judges or Officers & directors to view, add or edit contacts. Recording verification only marks the email as verified; no message is sent. Group email drafts put recipients after the first in BCC.",
     judgehistory: "View judging dates or add an assignment for your host club.",
     hostsettings: "Enter your club's dues and optional voting link, then save.",
     showhistory: "View your host club's recorded shows and registration totals.",
-    admin: "Use the dashboard links to explore applications, members, sanctions and points. Card payment records are simulated; no money is collected.",
+    admin: "Use the dashboard links to explore applications, members, sanctions and points.",
     members: "Search or filter memberships, then select a row to open its details. Group email drafts put recipients after the first in BCC.",
-    m: "Review the membership details and use the available actions to edit or renew. Card payment records are simulated; no money is collected.",
+    m: "Review the membership details and use the available actions to edit or renew.",
     addmember: "Complete the membership and contact fields to add a member.",
     match: "Review each show name, choose its breed-club membership, or mark it as not a member.",
     sanctions: "Choose a tab to review reports, upcoming shows or issued sanctions. Show reports sent by host clubs appear under Reports waiting: open the report or download the file, then mark it processed.",
-    requests: "Open a request and record the payment before approving or declining it. Card payments are simulated; no money is collected.",
+    requests: "Open a request and record the payment before approving or declining it.",
     newsanction: "Enter the request, show and sanction details, then save the record.",
     payments: "Search payments, select a payment method to filter them, or open Payment options.",
     comms: "Explore the communication examples.",
     settings: "Review club settings and use the Save button to update sanction settings.",
-    records: "Choose a dataset to search or download, or review the records check. Card payment entries are simulated; no money is collected.",
-    reviewapplications: "Expand a pending application to record a decision and receipt. Card payments are simulated; no money is collected.",
+    records: "Choose a dataset to search or download, or review the records check.",
+    reviewapplications: "Expand a pending application to record a decision and receipt.",
     clubpoints: "Choose a points category and filters, or select Enter score-sheet points.",
     pointentry: "Choose the exhibitor and sanction, enter the awarded points, then save.",
     sanctionhistory: "Search the issued sanctions and review their report status.",
@@ -314,7 +303,6 @@ ${navigation(nav, on)}
       return;
     }
     const signinWorkspace = ["member", "show", "breed"].includes(arg) ? arg : "member";
-    if (App.ui.signinVerification && (name !== "signin" || signinWorkspace !== App.ui.signinVerification.workspace)) delete App.ui.signinVerification;
     if (["secretary", "showsecretary", "clubminutes"].includes(name)) {
       App.$("#app").innerHTML = '<h1>Page unavailable</h1><p>Minutes and inquiries are hidden for now.</p><a href="#welcome" data-go="welcome">Choose a workspace</a>';
       document.title = "Page unavailable · Club Hub";
@@ -353,12 +341,6 @@ ${navigation(nav, on)}
       App.ui.signinNext = { workspace, route: hash };
       App.go("signin/" + workspace);
       return;
-    }
-    if (App.sampleMode && B.sampleUI && !App.ui.samplePrepared?.[hash]) {
-      B.sampleUI(App, name, arg);
-      (App.ui.samplePrepared || (App.ui.samplePrepared = {}))[hash] = true;
-      const prepared = view(arg);
-      Object.assign(result, prepared);
     }
     document.body.dataset.workspace = workspace;
     App.syncBackdrop?.(name === "opening" || (App.auth?.enabled && ["signin", "createaccount", "welcome"].includes(name)), name === "welcome" || name === "opening");
@@ -543,32 +525,10 @@ ${navigation(nav, on)}
       App.ui.stepFocus = true;
       App.render();
     },
-    demoSignOut(el) {
-      if (App.auth?.enabled) return App.actions.signOutAccount();
-      delete App.demoSessions[el.dataset.workspace];
-      if (el.dataset.workspace === "member") delete App.demoSessions.memberId;
-      if (el.dataset.workspace === "show") {
-        delete App.ui.showClubId;
-        delete App.ui.hostBreedClubId;
-        App.ui.publish = null;
-        App.ui.hostContact = null;
-      }
-      App.ui.signinNext = null;
-      delete App.ui.signinVerification;
-      App.go("signin/" + el.dataset.workspace);
-    },
+    demoSignOut() { return App.actions.signOutAccount(); },
     toggleNav(el) {
       const open = App.$("#hdr").classList.toggle("nav-open");
       el.setAttribute("aria-expanded", String(open));
-    },
-    resetDemo() {
-      if (App.db.registrations.length) { App.toast("Reset disabled while show registrations exist. Export a backup and use a separate data file."); return; }
-      if (!confirm("Reset member, show and payment records to the starting sample data? Imported breeders and saved office records are kept, including their referenced club settings and rosters. Other added records will be erased; download a backup first.")) return;
-      try {
-        App.reset();
-        App.toast("Data reset");
-        App.render();
-      } catch (error) { App.reportError(error); App.toast(error.message); }
     },
     placeholder() { App.toast("Not available yet"); },
   };

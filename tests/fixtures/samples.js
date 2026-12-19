@@ -65,7 +65,7 @@
         const row = B.submitRegistration(db, event.id, { householdId: household.id, exhibitorId: person.id,
           email: `${ear.toLowerCase()}@example.com`,
           rabbits: Array.from({ length: i + 1 }, (_, index) => rabbit(index)) }, B.TODAY);
-        if (i === 1) B.reviewRegistration(db, event.showClubId, row.id, "Reviewed (demo)", "");
+        if (i === 1) B.reviewRegistration(db, event.showClubId, row.id, "Reviewed", "");
         if (i === 2) B.reviewRegistration(db, event.showClubId, row.id, "Needs correction", "Please confirm the rabbit's variety.");
       }
     }
@@ -112,7 +112,7 @@
         recipientChoice: "other", recipientExisting: "no", recipientName: "Jamie Sample", action: "new", plan: "Individual",
         years: 1, region: "Domestic", people: [{ name: "Jamie Sample", division: "Adult", dob: "" }],
         email: "jamie.sample@example.com", phone: "202-555-0182", address: "100 Sample Lane, Logan, UT 84321",
-        state: "UT", country: "USA", rabbitry: "", payment: "Card (demo)", consent: true }, B.TODAY);
+        state: "UT", country: "USA", rabbitry: "", payment: "Card", consent: true }, B.TODAY);
     }
 
     const event = B.openEntryEvents(db, B.TODAY).find((e) => e.id === "CATD2");
@@ -124,7 +124,7 @@
         email: "member.preview@example.com", rabbits: ears.map((ear, i) => ({ ear, breed: "Rhinelander",
           variety: i ? "Blue" : "Black", sex: i ? "Buck" : "Doe", className: "Senior", shows: event.shows.map((show) => show.arba) })) }, B.TODAY);
 
-      for (const [index, method] of [[0, "Card (demo)"], [1, "Check"]]) {
+      for (const [index, method] of [[0, "Card"], [1, "Check"]]) {
         const show = event.shows[index];
         const taken = db.sanctions.some((s) => s.arba === show.arba) ||
           db.events.some((e) => e.status === "requested" && e.shows.some((s) => s.arba === show.arba));

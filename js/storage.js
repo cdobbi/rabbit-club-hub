@@ -1,13 +1,13 @@
-/* File-backed local demo mode, with explicit save/error status.
+/* File-backed local mode, with explicit save/error status.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
-  const browserSave = App.save, start = App.start;
+  const start = App.start;
   let revision, token, pending = null, active = null, blocked = false;
   let activityTrackingStarted = false, activityActive = false, activityErrorShown = false;
   let activityRequest = Promise.resolve();
   let lastActivityAt = Date.now();
   let recordsRequest = 0, workflowsInProgress = 0, memberPageDirty = false;
-  let resultUpdatesStarted = false, refreshingResults = false, refreshErrorShown = false, browserSnapshot = null;
+  let resultUpdatesStarted = false, refreshingResults = false, refreshErrorShown = false;
   const resultRefreshPages = new Set(["secretarydesk", "showreports", "myresults", "points", "showadmin", "showentries"]);
   const memberRefreshPages = new Set(["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "rabbits", "clubs"]);
   const claimCode = new URLSearchParams(location.search).get("claim");
@@ -132,24 +132,9 @@
       }
     } finally { refreshingResults = false; }
   };
-  const applyBrowserResults = () => {
-    if (!browserSnapshot || memberPageDirty || workflowsInProgress || document.visibilityState !== "visible") return;
-    try {
-      const data = BCH.validateDatabase(JSON.parse(browserSnapshot));
-      const changed = resultState(data) !== resultState();
-      App.db = data;
-      browserSnapshot = null;
-      if (changed && resultRefreshPages.has(location.hash.slice(1).split("/")[0]) && document.visibilityState === "visible") App.render();
-    } catch (error) {
-      browserSnapshot = null;
-      App.reportError(error);
-      App.toast("Could not refresh demo results: " + error.message);
-    }
-  };
   const refreshResults = async () => {
     if (document.visibilityState !== "visible") return;
     if (App.auth?.enabled) return refreshMemberPage(true);
-    if (App.sampleMode || location.protocol === "file:") return applyBrowserResults();
     const route = location.hash;
     if (!resultRefreshPages.has(route.slice(1).split("/")[0]) || memberPageDirty || workflowsInProgress ||
         refreshingResults || pending !== null || active || blocked) return;
@@ -178,12 +163,6 @@
   App.startResultUpdates = () => {
     if (resultUpdatesStarted) return;
     resultUpdatesStarted = true;
-    window.addEventListener("storage", (event) => {
-      if (App.auth?.enabled || !App.sampleMode && location.protocol !== "file:" ||
-          event.key !== (App.sampleMode ? "bch-sample-empty-v1" : "bch-empty-v1") || !event.newValue) return;
-      browserSnapshot = event.newValue;
-      applyBrowserResults();
-    });
     ["input", "change"].forEach((event) => document.addEventListener(event, markPageDirty));
     window.addEventListener("hashchange", () => {
       if (App.auth?.enabled) return;
@@ -278,16 +257,6 @@
     }
   };
   App.start = async () => {
-    if (App.sampleMode || location.protocol === "file:") {
-      status("");
-      App.save = () => {
-        try { browserSave(); browserSnapshot = null; }
-        catch (error) { fail(error); }
-      };
-      App.startResultUpdates();
-      start();
-      return;
-    }
     try {
       const response = await fetch("/api/data", { cache: "no-store" });
       const result = await response.json();

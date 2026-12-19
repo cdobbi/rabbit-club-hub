@@ -21,7 +21,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     URLSearchParams,
     MutationObserver: class { observe() {} },
     location: { search: sampleMode ? "?sample=1" : "", protocol, hostname, hash: "#welcome" },
-    localStorage: { getItem: (key) => isolated && key === "bch-empty-v1" ? assert.fail("read working key") : saved.get(key), setItem: (key, value) => saved.set(key, value) },
+    localStorage: { getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) },
     sessionStorage: { getItem: (key) => sessionSaved.get(key), setItem: (key, value) => sessionSaved.set(key, value) },
     document: { querySelector: element, getElementById: (id) => element("#" + id), querySelectorAll: () => [], addEventListener() {}, body: { dataset: {} } },
     scrollTo() {},
@@ -34,7 +34,8 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
   context.window = context;
   vm.createContext(context);
   for (const file of ["core", "public", "storage"]) vm.runInContext(fs.readFileSync(require.resolve("../js/" + file + ".js"), "utf8"), context);
-  context.App.views.welcome = () => ({ workspace: "entry", html: "Sample welcome" });
+  context.App.db = context.BCH.buildSampleSeed();
+  context.App.views.welcome = () => ({ workspace: "entry", html: "Welcome" });
   return { context, element, saved, sessionSaved, listeners, fetches: () => fetches };
 }
 
@@ -63,12 +64,12 @@ test("recent pages menu tracks five other pages in tab session storage", () => {
   assert.match(menu, /Page 2 · BreedClubHub/);
   assert.doesNotMatch(menu, /Page 7 ·|Page 1 ·/);
   assert.equal((menu.match(/data-go=/g) || []).length, 5);
-  const stored = JSON.parse(sessionSaved.get("bch-sample-empty-v1-recent-pages"));
+  const stored = JSON.parse(sessionSaved.get("bch-empty-v1-recent-pages"));
   assert.equal(stored.length, 6);
   assert.equal(stored[0].route, "recent7");
   context.location.hash = "#recent4";
   App.render();
-  assert.equal(JSON.parse(sessionSaved.get("bch-sample-empty-v1-recent-pages"))[0].route, "recent4");
+  assert.equal(JSON.parse(sessionSaved.get("bch-empty-v1-recent-pages"))[0].route, "recent4");
   assert.doesNotMatch(element("#recent-pages").innerHTML, /Page 4 ·/);
 });
 
@@ -91,7 +92,7 @@ test("member examples support simulated payments and host review without replaci
   assert.equal(application.paymentStatus, "Recorded");
   assert.equal(application.status, "Pending review");
 
-  const request = db.events.find((e) => e.catalogId === "CATD2" && e.paymentMethod === "Card (demo)");
+  const request = db.events.find((e) => e.catalogId === "CATD2" && e.paymentMethod === "Card");
   B.simulateCardPayment(db, "Sanction", request.id, "Jordan Avery", request.beneficiary, B.TODAY);
   assert.equal(request.paid, true);
   assert.equal(request.status, "requested");
@@ -210,8 +211,8 @@ test("sample Great Lakes entries are added once without replacing existing regis
   assert.equal(rows.length, 4);
   assert.equal(new Set(rows.map((r) => r.exhibitorId)).size, 4);
   assert.deepEqual(rows.map((r) => r.rabbits.length), [1, 2, 3, 4]);
-  assert.deepEqual(rows.map((r) => r.status), ["Pending review", "Reviewed (demo)", "Needs correction", "Pending review"]);
-  B.reviewRegistration(db, event.showClubId, rows[0].id, "Reviewed (demo)", "Checked.");
+  assert.deepEqual(rows.map((r) => r.status), ["Pending review", "Reviewed", "Needs correction", "Pending review"]);
+  B.reviewRegistration(db, event.showClubId, rows[0].id, "Reviewed", "Checked.");
   samples.populateClubSamples(db);
   assert.equal(db.registrations.filter((r) => r.catalogId === event.id).length, 4);
   assert.equal(rows[0].reviewNote, "Checked.");
@@ -262,49 +263,10 @@ test("sample judge migration does not add fictional assignments to existing judg
   assert.equal(club.judgingHistory.length, 0);
 });
 
-test("sample mode loads/saves only its separate browser key and never requests the data API", async () => {
-  const { context, saved, fetches, element } = browser();
-  const before = saved.get("bch-empty-v1");
-  await context.App.start();
-  context.App.db.households[0].notes = "Sample edit";
-  context.App.save();
-  assert.equal(saved.get("bch-empty-v1"), before);
-  assert.equal(JSON.parse(saved.get("bch-sample-empty-v1")).households[0].notes, "Sample edit");
-  assert.equal(fetches(), 0);
-  assert.equal(element("#storage-state").textContent, "");
-});
-
-test("hosted previews default to isolated sample data without contacting a data service", async () => {
-  for (const hostname of ["example.github.io", "demo.example.com"]) {
-    const { context, saved, fetches, element } = browser(false, hostname, "https:");
-    await context.App.start();
-    assert.equal(context.App.sampleMode, true);
-    assert.equal(context.App.hostedPreview, true);
-    assert.ok(context.App.db.applications.length > 0);
-    context.App.db.households[0].notes = "Browser-only hosted edit";
-    context.App.save();
-    assert.equal(JSON.parse(saved.get("bch-sample-empty-v1")).households[0].notes, "Browser-only hosted edit");
-    assert.equal(saved.get("bch-empty-v1"), JSON.stringify({ working: "untouched" }));
-    assert.equal(fetches(), 0);
-    assert.equal(element("#storage-state").textContent, "");
-  }
-});
-
 test("the entry page loads the hosted-preview scripts using fresh asset URLs", () => {
   const html = fs.readFileSync(require.resolve("../index.html"), "utf8");
   assert.match(html, /src="js\/core\.js\?v=[\w-]+"/);
   assert.match(html, /src="js\/storage\.js\?v=[\w-]+"/);
-});
-
-test("local working mode still reports data service failures instead of switching to samples", async () => {
-  for (const hostname of ["localhost", "127.0.0.1"]) {
-    const { context, element, fetches } = browser(false, hostname);
-    await context.App.start();
-    assert.equal(context.App.sampleMode, false);
-    assert.equal(fetches(), 1);
-    assert.match(element("#app").innerHTML, /Cannot open the data file/);
-    assert.match(element("#storage-state").textContent, /NOT SAVED.*Data service unavailable/);
-  }
 });
 
 test("local working mode saves without routine storage messages", async () => {
@@ -318,131 +280,6 @@ test("local working mode saves without routine storage messages", async () => {
   context.App.save();
   await context.App.flushData();
   assert.equal(element("#storage-state").textContent, "");
-});
-
-test("direct file previews retain their existing browser-only mode", async () => {
-  const { context, element, fetches } = browser(false, "", "file:");
-  await context.App.start();
-  assert.equal(context.App.sampleMode, false);
-  assert.equal(fetches(), 0);
-  assert.equal(element("#storage-state").textContent, "");
-});
-
-test("workspace previews continue to the right dashboard, sign out and guard direct routes", () => {
-  const { context, element } = browser();
-  const { App } = context;
-  for (const [workspace, dashboard] of [["member", "me"], ["show", "showadmin"], ["breed", "admin"]]) {
-    const preview = App.views.signin(workspace);
-    assert.equal(preview.workspace, workspace);
-    assert.equal(preview.signin, true);
-    assert.match(preview.html, /Sign in/);
-    assert.match(preview.html, /<label for="signin-email">Email<\/label>/);
-    assert.match(preview.html, /id="signin-email" type="email"[^>]*required value="[^"]*"/);
-    assert.match(preview.html, /id="signin-password" type="password"[^>]*required/);
-    assert.match(preview.html, /Continue/);
-    if (workspace === "show") assert.match(preview.html, /HostClubHub/);
-    assert.doesNotMatch(preview.html, /Email me a sign-in link/);
-    context.location.hash = "#signin/" + workspace;
-    element("#demo-signin").dataset.workspace = workspace;
-    element("#signin-email").value = workspace === "show" ? "glrcc.secretary@example.com" : "avery.family@example.com";
-    element("#signin-password").value = "sample-password";
-    App.actions.demoSignIn();
-    assert.ok(!App.demoSessions[workspace]);
-    assert.match(App.views.signin(workspace).html, /data-act="completeDemoSignIn">Continue/);
-    assert.doesNotMatch(App.views.signin(workspace).html, /No email was sent/);
-    App.actions.completeDemoSignIn();
-    assert.equal(context.location.hash, dashboard);
-    assert.equal(App.demoSessions[workspace], true);
-    App.actions.demoSignOut(element("#demo-signin"));
-    assert.equal(context.location.hash, "signin/" + workspace);
-    assert.ok(!App.demoSessions[workspace]);
-    App.views[dashboard] = () => ({ workspace, html: "protected" });
-    context.location.hash = "#" + dashboard;
-    App.render();
-    assert.equal(context.location.hash, "signin/" + workspace);
-    assert.equal(App.ui.signinNext.route, dashboard);
-    context.location.hash = "#signin/" + workspace;
-    App.actions.demoSignIn();
-    App.actions.completeDemoSignIn();
-    assert.equal(context.location.hash, dashboard);
-  }
-});
-
-test("leaving sign-in clears the pending simulated verification", () => {
-  const { context, element } = browser();
-  const { App } = context;
-  context.location.hash = "#signin/member";
-  element("#demo-signin").dataset.workspace = "member";
-  element("#signin-email").value = "avery.family@example.com";
-  element("#signin-password").value = "sample-password";
-  App.actions.demoSignIn();
-  assert.ok(App.ui.signinVerification);
-  context.location.hash = "#welcome";
-  App.render();
-  assert.equal(App.ui.signinVerification, undefined);
-  assert.ok(!App.demoSessions.member);
-});
-
-test("host mock accounts show their own club and an available report handoff", () => {
-  const { context, element } = browser();
-  const { App } = context;
-  vm.runInContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), context);
-  element("#demo-signin").dataset.workspace = "show";
-  element("#signin-password").value = "sample-password";
-  for (const [email, name, other] of [
-    ["glrcc.secretary@example.com", "Great Lakes Rabbit &amp; Cavy Club", "Golden Bear Rabbit Fanciers"],
-    ["goldenbear.rf@example.com", "Golden Bear Rabbit Fanciers", "Great Lakes Rabbit &amp; Cavy Club"],
-  ]) {
-    context.location.hash = "#signin/show";
-    element("#signin-email").value = email;
-    App.actions.demoSignIn();
-    App.actions.completeDemoSignIn();
-    let html = App.views.showadmin().html;
-    assert.match(html, new RegExp(name));
-    assert.doesNotMatch(html, new RegExp(other));
-    assert.doesNotMatch(html, /id="show-club"/);
-    assert.match(html, /<option value="" selected>Choose a BreedClub<\/option>/);
-    assert.doesNotMatch(html, /Upload report/);
-    App.ui.hostBreedClubId = "breed";
-    html = App.views.showadmin().html;
-    assert.match(html, /Upload report/);
-    assert.doesNotMatch(html, /Choose report|data-act="handoffReport"/);
-    App.actions.demoSignOut(element("#demo-signin"));
-  }
-  element("#signin-email").value = "unknown@example.com";
-  App.actions.demoSignIn();
-  assert.ok(!App.demoSessions.show);
-  assert.match(element("#toast").textContent, /listed host-club email/);
-});
-
-test("sign-in requires a password and visibility controls preserve field values", () => {
-  const { context, element } = browser(), { App } = context;
-  context.location.hash = "#signin/member";
-  element("#demo-signin").dataset.workspace = "member";
-  element("#signin-email").value = "avery.family@example.com";
-  element("#signin-password").value = "";
-  App.actions.demoSignIn();
-  assert.equal(App.ui.signinVerification, undefined);
-  assert.match(element("#toast").textContent, /password/i);
-
-  const input = element("#signin-password"), attributes = {};
-  input.type = "password";
-  input.value = "sample-password";
-  const button = { dataset: { target: "signin-password", label: "Password" }, setAttribute: (name, value) => { attributes[name] = value; } };
-  App.actions.togglePasswordVisibility(button);
-  assert.equal(input.type, "text");
-  assert.equal(input.value, "sample-password");
-  assert.equal(attributes["aria-pressed"], "true");
-  App.actions.togglePasswordVisibility(button);
-  assert.equal(input.type, "password");
-  assert.ok(!/id="signin-email"[^>]*visibility|data-field="email"/.test(App.views.signin("member").html));
-  App.actions.demoSignIn();
-  const verification = App.views.signin("member").html;
-  assert.match(verification, /avery\.family@example\.com/);
-  assert.doesNotMatch(verification, /Change email|different email/);
-  App.actions.completeDemoSignIn();
-  assert.equal(App.demoSessions.member, true);
-  assert.equal(App.ui.signinVerification, undefined);
 });
 
 test("host handoff status follows validation, saving and simulated delivery", async () => {

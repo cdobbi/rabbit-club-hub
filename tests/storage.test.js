@@ -186,38 +186,6 @@ test("open host, breed and member result pages refresh without rerendering uncha
   }
 });
 
-test("demo result events update immediately and defer while hidden or editing without saving back", async () => {
-  const documentEvents = {}, windowEvents = {};
-  let renders = 0;
-  const App = { actions: {}, sampleMode: true, db: B.buildSeed(), render: () => { renders++; },
-    reportError: (error) => { throw error; }, toast() {}, save() { throw new Error("A receiving tab must not save the incoming snapshot."); } };
-  const context = { App, BCH: B, URLSearchParams, location: { search: "", hash: "#myresults", protocol: "http:" },
-    document: { visibilityState: "visible", addEventListener(name, fn) { documentEvents[name] = fn; } },
-    window: { addEventListener(name, fn) { windowEvents[name] = fn; } }, setInterval() {} };
-  vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
-  App.startResultUpdates();
-  const send = (ear) => {
-    const data = B.buildSeed();
-    data.showResults = [{ id: "R1", ear, award: "BOB" }];
-    windowEvents.storage({ key: "bch-sample-empty-v1", newValue: JSON.stringify(data) });
-  };
-  send("FIRST");
-  assert.equal(App.db.showResults[0].ear, "FIRST");
-  assert.equal(renders, 1);
-  context.document.visibilityState = "hidden";
-  send("SECOND");
-  assert.equal(App.db.showResults[0].ear, "FIRST");
-  context.document.visibilityState = "visible";
-  documentEvents.visibilitychange();
-  assert.equal(App.db.showResults[0].ear, "SECOND");
-  documentEvents.input({ target: { closest: () => ({}) } });
-  send("THIRD");
-  assert.equal(App.db.showResults[0].ear, "SECOND");
-  windowEvents.hashchange();
-  assert.equal(App.db.showResults[0].ear, "THIRD");
-  assert.equal(renders, 3);
-});
-
 test("activity updates do not retry on every pointer movement after a connection failure", async () => {
   const documentEvents = {}, windowEvents = {}, errors = [], requests = [];
   let interval, offline = true;

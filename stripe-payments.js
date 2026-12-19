@@ -78,7 +78,7 @@ function createStripePayments(pool, workflow, ErrorClass, options = {}) {
            WHERE a.id = $1 AND a.member_id = $2 AND c.workspace = 'breed' FOR UPDATE OF a`,
           [body.id, account.member_id],
         );
-        if (!row?.is_test || row.data.status !== "Pending review" || row.data.payment !== "Card (demo)" ||
+        if (!row?.is_test || row.data.status !== "Pending review" || row.data.payment !== "Card" ||
             row.data.paymentStatus === "Recorded") fail("This application cannot receive a Stripe payment.");
         record = { clubId: row.club_id, name: row.name, amount: row.data.amount };
       } else {
@@ -88,7 +88,7 @@ function createStripePayments(pool, workflow, ErrorClass, options = {}) {
            WHERE r.id = $1 AND r.requester_member_id = $2 AND c.workspace = 'breed' FOR UPDATE OF r`,
           [body.id, account.member_id],
         );
-        if (!row?.is_test || row.status !== "requested" || row.paid || row.payment_method !== "Card (demo)") {
+        if (!row?.is_test || row.status !== "requested" || row.paid || row.payment_method !== "Card") {
           fail("This sanction cannot receive a Stripe payment.");
         }
         const fees = { open: Number(row.settings?.fees?.open) || 0, youth: Number(row.settings?.fees?.youth) || 0 };

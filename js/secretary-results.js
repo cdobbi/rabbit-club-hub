@@ -191,11 +191,11 @@ ${R.report(b, own)}${own.filter((r) => r.demoLeg).map((r) => R.leg(b, r)).join("
     if (!rows?.length) return App.toast("Show report not found.");
     const legs = button.dataset.kind === "legs";
     const html = legs ? rows.filter((r) => r.demoLeg).map((r) => R.leg(b, r)).join("") : R.report(b, rows);
-    if (!html) return App.toast("No demo leg certificates for this registration.");
+    if (!html) return App.toast("No leg certificates for this registration.");
     try {
       const logo = legs ? await loadDocumentLogo() : undefined;
       App.download((legs ? "demo-legs-" : "show-report-") + b.arba.replace(/[^A-Za-z0-9]/g, "") + ".html",
-        R.documentHtml(legs ? "Demo leg certificates" : "Show report", html, logo), "text/html");
+        R.documentHtml(legs ? "Leg certificates" : "Show report", html, logo), "text/html");
     } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   const myresults = App.views.myresults;

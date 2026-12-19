@@ -1,4 +1,4 @@
-/* Connected demo workspaces. No authentication or email delivery.
+/* Connected workspaces.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function () {
   const B = window.BCH, V = App.views, esc = App.esc;
@@ -253,7 +253,7 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
     const minimumTime = new Promise((resolve) => setTimeout(resolve, 5000));
     let failed = false;
     try {
-      if (delivery) App.audit("Simulated report handoff", `${c.name} → ${delivery.toClub} · ${delivery.filename || (delivery.kind === "csv" ? "CSV selected" : "OCR selected")}`);
+      if (delivery) App.audit("Report handoff", `${c.name} → ${delivery.toClub} · ${delivery.filename || (delivery.kind === "csv" ? "CSV selected" : "OCR selected")}`);
       await Promise.all([delivery ? App.flushData() : Promise.resolve(), minimumTime]);
     } catch (error) {
       App.reportError(error);

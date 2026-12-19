@@ -33,7 +33,7 @@
     if (!result) return;
     App.ui.rq = null;
     delete App.ui.steps["rq-steps"];
-    App.toast(r.pay === "Card (demo)" ? "Request saved. Payment form available under My sanctions." : "Request saved. Waiting for the check.");
+    App.toast(r.pay === "Card" ? "Request saved. Payment form available under My sanctions." : "Request saved. Waiting for the check.");
     App.go("mysanctions");
   });
 

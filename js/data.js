@@ -1,11 +1,11 @@
-/* Rabbit Club Hub: fictional seed data and shared record rules.
+/* Rabbit Club Hub: seed data and shared record rules.
    © 2026 HopNcode and Warren Ledger. All rights reserved. */
 (function (root) {
   function today() {
     const date = new Date();
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
   }
-  const PAYMENT_METHODS = ["PayPal", "Venmo", "Zelle", "Check", "Card (demo)"];
+  const PAYMENT_METHODS = ["PayPal", "Venmo", "Zelle", "Check", "Card"];
   function personName(value, optional = false) {
     const name = officeText(value ?? "", "a person's name", 200, optional);
     if (name && (!/[\p{L}]/u.test(name) || !/^[\p{L}\p{M}\s.'’\-]+$/u.test(name))) throw new Error("Enter a person's name using letters, spaces, apostrophes, hyphens or periods; no numbers.");
@@ -264,20 +264,20 @@
     beneficiary = officeText(beneficiary, "who the payment is for", 200);
     if (kind === "Membership") {
       const a = clubApplications(db, "breed").find((row) => row.id === id);
-      if (!a || a.status !== "Pending review" || a.payment !== "Card (demo)" || a.paymentStatus === "Recorded" || db.payments.some((p) => p.applicationId === id)) throw new Error("This application cannot receive a card payment entry.");
+      if (!a || a.status !== "Pending review" || a.payment !== "Card" || a.paymentStatus === "Recorded" || db.payments.some((p) => p.applicationId === id)) throw new Error("This application cannot receive a card payment entry.");
       if (!Number.isFinite(a.amount) || a.amount <= 0) throw new Error("This application has no amount to pay.");
       if (!a.people.some((p) => p.name.trim().toLowerCase() === beneficiary.toLowerCase())) throw new Error("The person must match someone covered by this application. Choose the correct application or contact the secretary.");
-      const payment = addPayment(db, { date, kind, householdId: a.householdId, clubKey: "breed", applicationId: id, amount: a.amount, method: "Card (demo)", ref: "Demo-" + id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary });
+      const payment = addPayment(db, { date, kind, householdId: a.householdId, clubKey: "breed", applicationId: id, amount: a.amount, method: "Card", ref: "Pay-" + id, payer, beneficiary, note: "Payment by " + payer + " for " + beneficiary });
       Object.assign(a, { paymentStatus: "Recorded", paymentRef: payment.ref });
       return payment;
     }
     if (kind === "Sanction") {
       const e = db.events.find((row) => row.id === id);
-      if (!e || e.status !== "requested" || e.paid || e.paymentMethod !== "Card (demo)" || db.payments.some((p) => p.eventId === id)) throw new Error("This request cannot receive a card payment entry.");
+      if (!e || e.status !== "requested" || e.paid || e.paymentMethod !== "Card" || db.payments.some((p) => p.eventId === id)) throw new Error("This request cannot receive a card payment entry.");
       if (e.beneficiary && e.beneficiary.trim().toLowerCase() !== beneficiary.toLowerCase()) throw new Error("The name must match who this request is for. Choose the correct request or contact the secretary.");
       const amount = eventTotal(db.club, e);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error("This request has no amount to pay.");
-      const payment = addPayment(db, { date, kind, eventId: id, amount, method: "Card (demo)", ref: "Demo-" + id, payer, beneficiary, note: "Simulated payment by " + payer + " for " + beneficiary });
+      const payment = addPayment(db, { date, kind, eventId: id, amount, method: "Card", ref: "Pay-" + id, payer, beneficiary, note: "Payment by " + payer + " for " + beneficiary });
       e.paid = true;
       return payment;
     }
@@ -424,7 +424,7 @@
   }
   function paymentMethods(club) { return PAYMENT_METHODS.filter((m) => m === "Check" || club.payLinks?.[m]); }
   /* Credit card and check are always offered; PayPal, Venmo and Zelle only when the club has set them up. */
-  function payOptions(club) { return ["Card (demo)", "Check", ...OPTIONAL_PAYMENTS.filter((m) => club?.payLinks?.[m])]; }
+  function payOptions(club) { return ["Card", "Check", ...OPTIONAL_PAYMENTS.filter((m) => club?.payLinks?.[m])]; }
   function saveHostSettings(db, key, input) {
     const c = db.showClubs.find((r) => r.id === key);
     if (!c) throw new Error("Choose a host club.");
@@ -467,7 +467,7 @@
     if (r.entryPayment) throw new Error("Payment is already recorded for this entry.");
     const balance = entryBalance(db, r);
     if (!balance || balance.due <= 0) throw new Error("There is no entry fee due for this registration.");
-    r.entryPayment = { date: officeDate(date), amount: balance.due, method: "Stripe (demo)", ref: "Demo-" + r.id };
+    r.entryPayment = { date: officeDate(date), amount: balance.due, method: "Stripe", ref: "Pay-" + r.id };
     return r;
   }
 
@@ -522,7 +522,22 @@
     return null;
   }
 
+  // Saved data from earlier versions may still carry the old "(demo)" labels.
+  function renameOldLabels(node) {
+    if (!node || typeof node !== "object") return node;
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (typeof value !== "string") renameOldLabels(value);
+      else if (value === "Card (demo)") node[key] = "Card";
+      else if (value === "Stripe (demo)") node[key] = "Stripe";
+      else if (value === "Reviewed (demo)") node[key] = "Reviewed";
+      else node[key] = value.replace(/^Simulated payment by /, "Payment by ").replace(/^Demo-/, "Pay-");
+    }
+    return node;
+  }
+
   function ensureWorkspaces(db) {
+    db = renameOldLabels(db);
     if (db.club && !db.club.payLinks) Object.assign(db.club, { payLinks: {}, checkTo: db.club.name });
     if (db.demoBreedClubs === undefined) db.demoBreedClubs = [];
     if (!db.showClubs) db.showClubs = [];
@@ -545,6 +560,7 @@
   }
 
   function validateDatabase(db) {
+    db = renameOldLabels(db);
     const arrays = ["households", "payments", "events", "sanctions", "exhibitors", "orphanReports", "audit"];
     if (!db || db.version !== 1 || !Number.isSafeInteger(db.seq) || db.seq < 0 || !db.club || typeof db.club.adminName !== "string" ||
         typeof db.club.abbr !== "string" || !db.club.secretary || !db.club.fees ||
@@ -567,7 +583,7 @@
         typeof e.city !== "string" || typeof e.state !== "string" || !Array.isArray(e.shows) ||
         e.shows.some((s) => !s || typeof s.name !== "string" || typeof s.type !== "string" || typeof s.arba !== "string")) ||
       c.sanctions.some((s) => !s || typeof s.eventId !== "string" || typeof s.arba !== "string" || typeof s.number !== "string" ||
-        !c.events.some((e) => e.id === s.eventId && e.shows.some((show) => show.arba === s.arba)))))) throw new Error("Invalid fictional breed-club show records.");
+        !c.events.some((e) => e.id === s.eventId && e.shows.some((show) => show.arba === s.arba)))))) throw new Error("Invalid breed-club show records.");
     if (db.breeders !== undefined && (!Array.isArray(db.breeders) || db.breeders.some((b) => !b ||
         ["id", "name", "rabbitry", "city", "state", "email", "phone", "source", "importedOn"].some((k) => typeof b[k] !== "string") ||
         b.origin !== "actual-public" || !b.name.trim() || !/^\S+@\S+\.\S+$/.test(b.email)) ||
@@ -650,7 +666,7 @@
           if (!r || typeof r.id !== "string") throw new Error("Invalid host contact.");
           for (const field of ["name", "email", "phone", "bio"]) officeText(r[field], "host contact details", field === "bio" ? 1000 : 254, field === "bio" || field === "phone");
           if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(r.email)) throw new Error("Invalid host contact email.");
-          if (r.demoEmailVerified !== undefined && typeof r.demoEmailVerified !== "boolean") throw new Error("Invalid demo email verification status.");
+          if (r.demoEmailVerified !== undefined && typeof r.demoEmailVerified !== "boolean") throw new Error("Invalid judge email verification status.");
         }
       }
       for (const r of c.judgingHistory) {
@@ -751,7 +767,7 @@
   function resetDemoRecords(db) {
     if (db.registrations?.length) throw new Error("Data reset is disabled while show registrations exist. Export a full backup and use a separate data file to avoid losing linked entries.");
     if (db.applications?.length || db.pointEntries?.length || db.clubPayments?.length ||
-        db.showClubs?.some((c) => c.judges?.length || c.officers?.length || c.judgingHistory?.length || c.dues || c.votingUrl)) throw new Error("Data reset is disabled while club applications, points or host duty records exist. Export a backup and use a separate demo file.");
+        db.showClubs?.some((c) => c.judges?.length || c.officers?.length || c.judgingHistory?.length || c.dues || c.votingUrl)) throw new Error("Data reset is disabled while club applications, points or host duty records exist. Export a backup and use a separate data file.");
     const seed = buildSeed();
     seed.breeders = structuredClone(db.breeders || []);
     if (db.breederSource) seed.breederSource = structuredClone(db.breederSource);
@@ -843,7 +859,7 @@
   function reviewRegistration(db, clubId, id, status, note) {
     const row = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
     if (!row) throw new Error("That registration does not belong to this host club.");
-    if (row.status === "Withdrawn" || !["Reviewed (demo)", "Needs correction"].includes(status)) throw new Error("Choose a review status for a non-withdrawn registration.");
+    if (row.status === "Withdrawn" || !["Reviewed", "Needs correction"].includes(status)) throw new Error("Choose a review status for a non-withdrawn registration.");
     const reviewNote = officeText(note, "a review note", 2000, status !== "Needs correction");
     row.status = status;
     row.reviewNote = reviewNote;
@@ -898,7 +914,7 @@
       if (!r || typeof r.id !== "string" || !r.id || ids.has(r.id)) throw new Error("Show registrations need unique IDs.");
       ids.add(r.id);
       const event = entryEvent(db, r.catalogId);
-      if (event.showClubId !== r.showClubId || !["Pending review", "Reviewed (demo)", "Needs correction", "Withdrawn"].includes(r.status)) throw new Error("Invalid show registration club or status.");
+      if (event.showClubId !== r.showClubId || !["Pending review", "Reviewed", "Needs correction", "Withdrawn"].includes(r.status)) throw new Error("Invalid show registration club or status.");
       const fields = registrationFields(db, event, r);
       if (r.status !== "Withdrawn") {
         for (const rabbit of fields.rabbits) for (const number of rabbit.shows) {
@@ -913,7 +929,7 @@
       if (r.checkIn !== undefined) checkInFields(r, r.checkIn);
       if (r.entryPayment !== undefined) {
         const p = r.entryPayment;
-        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle", "Stripe (demo)"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
+        if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle", "Stripe"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
         officeDate(p.date);
         officeText(p.ref, "a payment reference", 200);
       }

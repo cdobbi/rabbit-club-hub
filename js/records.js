@@ -19,7 +19,7 @@
       ["ID", (r) => r.id], ["Published event", (r) => r.catalogId], ["Host club ID", (r) => r.showClubId],
       ["Household ID", (r) => r.householdId], ["Exhibitor", (r) => r.exhibitor], ["Email", (r) => r.email], ["Submitted", (r) => r.date], ["Status", (r) => r.status],
       ["Review note", (r) => r.reviewNote], ["Rabbits / selected shows", (r) => JSON.stringify(r.rabbits)]] },
-    breeders: { label: App.sampleMode ? "Sample breeders" : "Actual public breeders", rows: () => App.sampleMode ? B.SAMPLE_BREEDERS : db().breeders, cols: [
+    breeders: { label: "Actual public breeders", rows: () => db().breeders, cols: [
       ["ID", (b) => b.id], ["Name", (b) => b.name], ["Rabbitry", (b) => b.rabbitry], ["City", (b) => b.city], ["State", (b) => b.state],
       ["Email", (b) => b.email], ["Phone", (b) => b.phone], ["Data origin", (b) => b.origin], ["Source", (b) => b.source], ["Imported", (b) => b.importedOn]] },
     households: { label: "Memberships", rows: () => db().households, cols: [
@@ -33,7 +33,7 @@
     events: { label: "Shows & requests", rows: () => db().events.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), cols: [
       ["ID", (e) => e.id], ["Show date", (e) => e.date], ["Host club", (e) => e.club], ["City", (e) => e.city], ["State", (e) => e.state], ["Show secretary", (e) => e.secretary], ["Secretary email", (e) => e.secEmail],
       ["Requested by", (e) => e.requestedBy], ["For", (e) => e.beneficiary], ["Came in by", (e) => e.source], ["Received", (e) => e.receivedOn], ["Status", (e) => e.status], ["Paid", (e) => (e.paid ? "Yes" : "No")],
-      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Handoff date", (e) => e.reportDelivery?.on || ""], ["Demo report filename", (e) => e.reportDelivery?.filename || ""], ["Manual handoff status", (e) => e.reportHandoffOverride?.status || ""], ["Manual handoff source", (e) => e.reportHandoffOverride?.source || ""], ["Manual handoff by", (e) => e.reportHandoffOverride?.by || ""], ["Manual handoff date", (e) => e.reportHandoffOverride?.on || ""], ["Manual handoff note", (e) => e.reportHandoffOverride?.note || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
+      ["Total fees", (e) => App.total(e).toFixed(2)], ["Show report", (e) => e.report], ["Report processed", (e) => e.reportOn || ""], ["Handoff date", (e) => e.reportDelivery?.on || ""], ["Report filename", (e) => e.reportDelivery?.filename || ""], ["Manual handoff status", (e) => e.reportHandoffOverride?.status || ""], ["Manual handoff source", (e) => e.reportHandoffOverride?.source || ""], ["Manual handoff by", (e) => e.reportHandoffOverride?.by || ""], ["Manual handoff date", (e) => e.reportHandoffOverride?.on || ""], ["Manual handoff note", (e) => e.reportHandoffOverride?.note || ""], ["Reminders sent", (e) => (e.reminders || []).map((r) => r.on + " (" + r.by + ")").join("; ")], ["Shows", (e) => e.shows.map((s) => s.name + " (" + s.arba + ")").join("; ")]] },
     sanctions: { label: "Sanctions", rows: () => db().sanctions, cols: [
       ["Sanction #", (s) => s.number], ["ARBA #", (s) => s.arba], ["Prefix", (s) => s.prefix], ["Show", (s) => s.show], ["Type", (s) => s.type], ["Fee", (s) => s.fee.toFixed(2)],
       ["Host club", (s) => eClub(s.eventId)], ["Show date", (s) => (App.event(s.eventId) || {}).date], ["Came in by", (s) => (App.event(s.eventId) || {}).source], ["Issued", (s) => s.issuedOn], ["Show record", (s) => s.eventId]] },
@@ -78,7 +78,7 @@
 
 <div class="tabs ds-tabs no-print">${Object.entries(DATASETS).map(([key, d]) => `<a class="${k === key ? "on" : ""}" data-go="records/${key}">${d.label} (${d.rows().length})</a>`).join("")}</div>
 <div class="toolbar no-print"><input placeholder="Search ${esc(ds.label.toLowerCase())}…" oninput="App.filterRows('#dsrows', this.value)"><a class="btn ghost" data-act="dlOne" data-key="${k}">⬇ Download ${esc(ds.label)} (CSV)</a></div>
-<div class="card scroll" style="padding:0 10px"><table><thead><tr>${ds.cols.map((c) => `<th>${esc(c[0] === "Demo report filename" ? "Report filename" : c[0])}</th>`).join("")}</tr></thead><tbody id="dsrows">
+<div class="card scroll" style="padding:0 10px"><table><thead><tr>${ds.cols.map((c) => `<th>${esc(c[0])}</th>`).join("")}</tr></thead><tbody id="dsrows">
 ${rows.map((r) => `<tr>${ds.cols.map((c) => `<td>${esc(c[1](r))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${ds.cols.length}" class="sub">Nothing on file.</td></tr>`}
 </tbody></table></div>
 <p class="sub" style="font-size:13px;margin-top:12px">${rows.length} ${esc(ds.label.toLowerCase())} on file.</p><p class="demo-instruction">Downloads open in Excel or Google Sheets.</p>` };
