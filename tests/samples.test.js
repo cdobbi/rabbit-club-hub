@@ -27,6 +27,7 @@ function browser(sampleMode = true, hostname = "127.0.0.1", protocol = "http:") 
     scrollTo() {},
     setTimeout(callback, delay) { if (delay === 5000) context.finishTransfer = callback; },
     clearTimeout() {},
+    setInterval() {},
     addEventListener(name, callback) { listeners[name] = callback; },
     fetch: () => { fetches++; throw new Error("Data service unavailable"); },
   };
