@@ -248,6 +248,34 @@ function createAccounts(databaseUrl, options = {}) {
       await sendVerification(row.email, "", token, origin);
     }
   }
+  // A breed club account whose email is the club's directory contact, or a host club's first account, is approved
+  // and made secretary when its email is verified. Everything else waits for the club's officers or the administrator.
+  async function autoApproveClubAccess(client, accountId, workspace) {
+    if (!["show", "breed"].includes(workspace)) return;
+    const { rows: pending } = await client.query(
+      `SELECT ca.club_id, c.national_directory_id, lower(trim(n.email)) = lower(trim(a.email)) AS contact_match
+       FROM rch_club_access ca JOIN rch_clubs c ON c.id = ca.club_id
+       JOIN rch_accounts a ON a.id = ca.account_id
+       LEFT JOIN rch_national_clubs n ON n.id = c.national_directory_id
+       WHERE ca.account_id = $1 AND ca.status = 'pending' AND c.workspace = $2
+         AND a.locked_at IS NULL AND a.archived_at IS NULL`,
+      [accountId, workspace],
+    );
+    for (const row of pending) {
+      await client.query("SELECT id FROM rch_clubs WHERE id = $1 FOR UPDATE", [row.club_id]);
+      const { rows: [state] } = await client.query(
+        `SELECT EXISTS (SELECT 1 FROM rch_club_access WHERE club_id = $1 AND status = 'approved') AS has_approved,
+                EXISTS (SELECT 1 FROM rch_club_access WHERE club_id = $1 AND status = 'approved' AND is_secretary) AS has_secretary`,
+        [row.club_id],
+      );
+      if (!(workspace === "show" ? !state.has_approved : row.contact_match)) continue;
+      await client.query(
+        "UPDATE rch_club_access SET status = 'approved', is_secretary = $3 WHERE club_id = $1 AND account_id = $2",
+        [row.club_id, accountId, !state.has_secretary],
+      );
+      if (row.national_directory_id) await claimNationalClub(client, row.club_id, row.national_directory_id);
+    }
+  }
   // Marks the email confirmed and signs the person in, so the link takes them straight into their hub.
   async function verifyEmail(rawToken) {
     const hash = typeof rawToken === "string" && /^[0-9a-f]{64}$/.test(rawToken) ? sessionHash(rawToken) : null;
@@ -261,6 +289,7 @@ function createAccounts(databaseUrl, options = {}) {
       if (!row) { await client.query("ROLLBACK"); return null; }
       await client.query("UPDATE rch_accounts SET email_verified = true WHERE id = $1", [row.account_id]);
       await client.query("DELETE FROM rch_email_tokens WHERE account_id = $1", [row.account_id]);
+      await autoApproveClubAccess(client, row.account_id, row.workspace);
       const token = await createSession(client, row.account_id);
       await client.query("COMMIT");
       return { token, workspace: row.workspace };
