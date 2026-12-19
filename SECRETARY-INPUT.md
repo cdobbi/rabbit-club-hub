@@ -31,6 +31,12 @@ Applied: control sheets follow each breed's structure (no varieties, varieties, 
 
 ## Still to confirm with a secretary
 
+**Document presentation (December 19, 2026):** the Secretary desk, control sheets, class counts, remark cards and exhibitor documents use a spreadsheet-leaning hybrid: fine gridlines, shaded headers, aligned values and understated panels, while retaining club headings and the demo-leg watermark. Matching MemberClubHub reports and downloadable documents share this presentation; photo review is unchanged.
+
+- The new photo-review and result-document workflow uses the supplied leg/report examples for information requirements, not their logos or proprietary artwork. Leg examples are watermarked **FOR DEMO PURPOSES ONLY** until ARBA's e-leg requirements are confirmed.
+- The starter points table uses ARBA display class multipliers as an editable proposal. Each breed club must review and save its own rules before automatic points posting.
+- Confirm OCR readability using clear photos of completed control sheets. The secretary must correct and confirm every result; unmatched handwriting is not treated as a successful extraction.
+
 - A real, current control sheet and remark card, to match their exact columns and wording.
 - Whether "registered" and "cancelled" counts should be rabbits (current) or exhibitors.
 - Whether Mini Rex is shown by groups at local shows as at the convention, since the ARBA Breed ID Guide lists it by variety.

@@ -761,6 +761,25 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
 }
 
 /* Control sheets and remark cards */
+.ocr-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+.result-handwriting{font-family:"Courier New",monospace;font-style:italic}
+.result-comments{white-space:pre-wrap}
+.sd-report-list{display:block;width:100%}
+.result-document{position:relative;isolation:isolate;border:1px solid #c8cbd0;border-radius:4px;background:#fff;padding:14px;margin:12px 0;overflow:hidden;break-inside:avoid}
+.result-document>h2{margin:0 0 8px;padding-bottom:8px;border-bottom:2px solid var(--brand)}
+.result-document>p{margin:6px 0;line-height:1.4}
+.result-document table{width:100%;border-collapse:collapse}
+.result-document th,.result-document td{border:1px solid #c8cbd0;padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;line-height:1.4}
+.result-document th{background:#eef0f2;color:var(--ink);font-weight:600;text-transform:none;letter-spacing:normal}
+.result-document tbody tr:nth-child(even){background:#f8f9fa}
+.result-document td.num{text-align:right;font-variant-numeric:tabular-nums}
+.show-report table{min-width:760px}
+main .card:has(>.result-document){border-radius:4px;background:#fff;box-shadow:none;padding:14px}
+main .card:has(>.result-document)>h2{margin:0 0 6px}
+main .card:has(>.result-document)>p{margin:6px 0}
+.demo-watermark{position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-20deg);font:bold clamp(22px,5vw,48px) Arial,sans-serif;color:#888;opacity:.3;pointer-events:none;z-index:-1;text-align:center}
+@media screen{.result-document{overflow-x:auto}}
+@media print{.demo-leg{break-inside:avoid;break-after:page}.result-document{background:#fff;color:#000;border-color:#888;border-radius:0}.result-document th,.result-document td{border-color:#888;font-size:10px;padding:4px;print-color-adjust:exact}.show-report table{min-width:0;table-layout:fixed}.result-document>h2{border-color:#000}body:has(.result-document) :is(header,h1,.workspace-links){display:none}}
 .ctl-breed,.rc-breed{margin-bottom:16px;break-after:page}
 .ctl-breed{padding:10px}
 .sd-show{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;text-align:left;line-height:1.35}
@@ -819,10 +838,49 @@ body[data-workspace=member] .club-info div span{width:70px;font-size:12px}
 @page desk{margin:12mm 12mm 18mm;@bottom-center{content:"A product of RabbitClubHub.com\2122  and Warren-Ledger.com\2122  \B7  \A9  2026";font:9px system-ui,sans-serif;color:#000}}
 @media print{body:has(.sd-print){page:desk}}
 @media print{body:has(.ctl-breed,.rc-breed,.cc-report,.sd-key){background:#fff}body:has(.ctl-breed,.rc-breed,.cc-report,.sd-key) :is(header,h1,.workspace-links){display:none}.sd-clubbox:not(.has){display:none}.sd-foot{display:none}.sd-split{display:block}body:not(.print-one) .sd-off{display:block}body.print-one .sd-off{display:none}.cc-report{font-size:11px}.cc-grid{column-count:3}.ctl-breed{border:0;box-shadow:none;padding:0;background:none}.ctl-breed:last-child,.rc-breed:last-child{break-after:auto}}
-/* Screen only: soften the remark cards and class counts. The control sheet keeps its full grid. */
 @media screen{
 .ctl-blank{border-color:var(--muted)}
-.rc-card{border-color:var(--line);border-radius:12px;box-shadow:0 3px 12px #0000000d}
+.rc-card{border-color:#c8cbd0;border-radius:4px;box-shadow:none}
 .rc-comments i{border-color:var(--line)}
 .cc-breed{border-bottom-color:var(--brand)}
+.ctl-breed{background:#fff;border:1px solid #c8cbd0;border-radius:4px;box-shadow:none}
+.ctl-sheet td{border-color:#c8cbd0;padding:5px 8px}
+.ctl-sheet .ctl-cols td{background:#eef0f2}
+.ctl-sheet .ctl-group td{background:#e2e5e8}
+.ctl-sheet .ctl-variety td{background:#eceef0}
+.ctl-sheet .ctl-band td{background:#f3f4f5}
+.ctl-sheet .ctl-class tr:not(.ctl-band,.ctl-group,.ctl-variety):nth-child(even){background:#f8f9fa}
+.ctl-sheet td:nth-child(2){font-variant-numeric:tabular-nums}
+.rc-ident{gap:0;border-top:1px solid #c8cbd0;border-left:1px solid #c8cbd0}
+.rc-ident>span{padding:5px 6px;border-right:1px solid #c8cbd0;border-bottom:1px solid #c8cbd0}
+.rc-ident>span:nth-child(-n+2){background:#eef0f2}
+.rc-line{margin:0;padding:6px;border-bottom:1px solid #c8cbd0}
+.cc-head{padding:12px;background:#fff;border:1px solid #c8cbd0;border-radius:4px}
+.cc-block{background:#fff;border:1px solid #c8cbd0}
+.cc-block>div{padding:4px 8px;border-bottom:1px solid #c8cbd0}
+.cc-block>div:last-child{border-bottom:0}
+.cc-block>div>b{min-width:90px;padding-left:8px;text-align:right;font-variant-numeric:tabular-nums}
+.cc-breed{background:#eef0f2;border-bottom-width:1px}
+.cc-group{background:#e2e5e8}
+.cc-variety{background:#f3f4f5}
+main:has(>.sd-bar)>.tabs{gap:0;border-bottom:1px solid #c8cbd0}
+main:has(>.sd-bar)>.tabs a{padding:7px 12px;border:1px solid #c8cbd0;border-bottom:0;border-radius:4px 4px 0 0;background:#eef0f2}
+main:has(>.sd-bar)>.tabs a.on{background:#fff;color:var(--brand);box-shadow:inset 0 3px var(--brand)}
+.sd-bar{padding:10px;background:#f3f4f5;border:1px solid #c8cbd0;border-radius:4px}
+.sd-breeds{border:1px solid #c8cbd0;border-radius:4px;background:#fff}
+.sd-breeds a{border-bottom:1px solid #c8cbd0}
+.sd-breeds a:last-child{border-bottom:0}
+.sd-breeds a small{font-variant-numeric:tabular-nums}
+main:has(>.sd-bar) .sd-print>.card{border-radius:4px;background:#fff;box-shadow:none}
+main:has(>.sd-bar) .sd-print :is(.sd-key, .card) table{width:100%;border-collapse:collapse}
+main:has(>.sd-bar) .sd-print :is(.sd-key, .card) :is(th,td){border:1px solid #c8cbd0;padding:6px 8px;line-height:1.4}
+main:has(>.sd-bar) .sd-print :is(.sd-key, .card) th{background:#eef0f2;text-transform:none;letter-spacing:normal}
+main:has(>.sd-bar) .sd-print :is(.sd-key, .card) tbody tr:nth-child(even){background:#f8f9fa}
+.sd-key :is(th,td):first-child,.sd-key :is(th,td):last-child,.sd-report-list>.card>table :is(th,td){text-align:right;font-variant-numeric:tabular-nums}
+}
+@media(max-width:760px){
+.rc-grid{grid-template-columns:1fr}
+.sd-breeds a{border-bottom:0}
+.sd-print>.sd-key{min-width:0;overflow-x:auto}
+.sd-key table{min-width:360px}
 }

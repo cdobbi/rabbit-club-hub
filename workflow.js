@@ -2,6 +2,7 @@
 
 const crypto = require("node:crypto");
 const B = require("./js/data.js");
+const Results = require("./js/show-results.js");
 
 const LOCK = 1484751363;
 const AFTER_COMMIT = Symbol("afterCommit");
@@ -56,6 +57,14 @@ async function migrateWorkflow(client) {
     CREATE INDEX IF NOT EXISTS rch_show_results_breed_idx ON rch_show_results(breed_club_id);
     CREATE INDEX IF NOT EXISTS rch_show_results_member_idx ON rch_show_results(member_id);
     CREATE INDEX IF NOT EXISTS rch_show_results_host_idx ON rch_show_results(host_club_id);
+    ALTER TABLE rch_show_results ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}';
+    CREATE TABLE IF NOT EXISTS rch_sheet_results (
+      show_id uuid NOT NULL REFERENCES rch_shows(id),
+      arba text NOT NULL,
+      host_club_id uuid NOT NULL REFERENCES rch_clubs(id),
+      data jsonb NOT NULL,
+      PRIMARY KEY (show_id, arba)
+    );
     CREATE TABLE IF NOT EXISTS rch_point_entries (
       id text PRIMARY KEY,
       breed_club_id uuid NOT NULL REFERENCES rch_clubs(id),
@@ -333,7 +342,7 @@ const RESULT_SQL = `
   SELECT x.id, x.request_id, x.host_club_id, x.breed_club_id, x.unlisted_id, x.member_id, x.arba, x.show_name, x.division, x.variety,
          x.ear, x.award, x.rabbit_count, x.exhibitor_count, to_char(x.entered_on, 'YYYY-MM-DD') AS entered_on,
          m.name AS member_name, h.name AS host_name, COALESCE(b.name, u.name) AS breed_name, b.settings AS breed_settings, n.logo_url AS breed_logo,
-         r.sanctions AS request_sanctions, s.city, s.state, to_char(s.show_date, 'YYYY-MM-DD') AS show_date
+         x.details, r.sanctions AS request_sanctions, s.city, s.state, to_char(s.show_date, 'YYYY-MM-DD') AS show_date
   FROM rch_show_results x
   JOIN rch_members m ON m.id = x.member_id
   JOIN rch_clubs h ON h.id = x.host_club_id
@@ -375,22 +384,15 @@ function reportLooksValid(type, data) {
 
 // A breed club's sweeps points table: each award earns a base amount plus an amount for every rabbit shown in the breed.
 function cleanPointsTable(list) {
-  if (!Array.isArray(list) || list.length > 40) throw new Error("Enter up to 40 awards in the sweeps points table.");
-  const seen = new Set();
-  return list.map((row) => {
-    const award = typeof row?.award === "string" ? row.award.trim() : "";
-    const base = Number(row?.base), perRabbit = Number(row?.perRabbit);
-    if (!award || award.length > 40 || /[\u0000-\u001f\u007f]/.test(award)) throw new Error("Each row needs an award of at most 40 characters, such as BOB or 1st.");
-    if (!Number.isFinite(base) || base < -1000 || base > 1000 || !Number.isFinite(perRabbit) || perRabbit < 0 || perRabbit > 100) throw new Error(`Check the points for ${award}.`);
-    if (seen.has(award.toLowerCase())) throw new Error(`${award} is listed twice.`);
-    seen.add(award.toLowerCase());
-    return { award, base: Math.round(base * 100) / 100, perRabbit: Math.round(perRabbit * 100) / 100 };
-  });
+  return Results.cleanPointsTable(list);
 }
 
-function sweepsPointsFor(table, award, rabbitCount) {
+function sweepsPointsFor(table, award, rabbitCount, classCount, awardCount) {
   const rule = (Array.isArray(table) ? table : []).find((t) => t.award.toLowerCase() === String(award).trim().toLowerCase());
-  return rule ? Math.max(0, Math.round((rule.base + rule.perRabbit * rabbitCount) * 100) / 100) : null;
+  if (!rule) return null;
+  const count = rule.basis === "class" ? classCount : rule.basis === "award" ? awardCount : rabbitCount;
+  if (!Number.isSafeInteger(count) || count < 0) return null;
+  return Math.max(0, Math.round((rule.base + rule.perRabbit * count) * 100) / 100);
 }
 
 const householdOf = (m, member = true) => ({
@@ -426,7 +428,7 @@ function resultOf(x) {
     breedClub: x.breed_name, breedLogo: x.breed_logo || "", breedAbbr: x.breed_settings?.abbr || "", memberId: x.member_id, member: x.member_name,
     arba: x.arba, show: x.show_name, division: x.division, variety: x.variety, ear: x.ear, award: x.award,
     rabbitCount: x.rabbit_count, exhibitorCount: x.exhibitor_count, enteredOn: x.entered_on, date: x.show_date,
-    city: x.city, state: x.state, sanctionNumber: (x.request_sanctions || []).find((s) => s.arba === x.arba)?.number || "",
+    city: x.city, state: x.state, ...(x.details || {}), sanctionNumber: (x.request_sanctions || []).find((s) => s.arba === x.arba)?.number || "",
   };
 }
 
@@ -550,6 +552,9 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
   const registrationRows = async (client, where, params) => (await client.query(
     `SELECT id, show_id, host_club_id, member_id, data FROM rch_show_registrations WHERE ${where} ORDER BY id`, params,
   )).rows.map(registrationOf);
+  const sheetResultRows = async (client, where, params) => (await client.query(
+    `SELECT data FROM rch_sheet_results WHERE ${where} ORDER BY show_id, arba`, params,
+  )).rows.map((r) => r.data);
   const saveRegistration = (client, row) => {
     const { id, catalogId, showClubId, householdId, ...data } = row;
     return client.query("UPDATE rch_show_registrations SET data = $2 WHERE id = $1", [id, JSON.stringify(data)]);
@@ -642,6 +647,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
         data.showCatalog = await publishedShows(client, "s.host_club_id = $1", [account.club_id]);
         data.registrations = await registrationRows(client, "host_club_id = $1", [account.club_id]);
         data.showResults = await resultRows(client, "x.host_club_id = $1", [account.club_id]);
+        data.sheetResults = await sheetResultRows(client, "host_club_id = $1", [account.club_id]);
         const exhibitors = new Map();
         for (const id of breedIds) for (const m of await clubMembers(client, id)) exhibitors.set(m.id, { id: m.id, name: m.name });
         for (const r of requests) if (r.requester_member_id) exhibitors.set(r.requester_member_id, { id: r.requester_member_id, name: r.requested_by });
@@ -675,6 +681,9 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
           payments: [...requests.flatMap((r) => r.payments), ...apps.flatMap((a) => a.payments)], pointEntries: await pointRows(client, "member_id = $1", [account.member_id]),
           showCatalog: (await publishedShows(client, "h.is_test = $1", [!!account.is_test])).filter((s) => s.shows.length), breedClubs: breeds.map(clubObject),
           showResults: await resultRows(client, "x.member_id = $1", [account.member_id]),
+          sheetResults: (await sheetResultRows(client,
+            "EXISTS (SELECT 1 FROM jsonb_array_elements(data->'rows') AS r WHERE r->>'householdId' = $1)", [account.member_id]))
+            .map((r) => ({ ...r, rows: r.rows.filter((x) => x.householdId === account.member_id) })),
           memberships, allApplications: apps.map(applicationOf), applications: apps.map(applicationOf), clubPayments: [],
           registrations: await registrationRows(client, "member_id = $1", [account.member_id]),
           rabbits: await rabbitRows(client, account.member_id),
@@ -717,7 +726,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
   async function autoPostSweeps(client, request, part, memberId, row) {
     const table = request.breed_settings?.pointsTable;
     if (!Array.isArray(table) || !table.length) return "off";
-    const points = sweepsPointsFor(table, row.award, row.rabbitCount);
+    const points = sweepsPointsFor(table, row.award, row.rabbitCount, row.classCount, row.awardCount);
     const issued = (request.sanctions || []).find((s) => s.arba === part.arba);
     if (points === null || !issued) return "review";
     const date = request.show_date;
@@ -1007,6 +1016,100 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       const handoff = { status: body.status, source: host ? "host" : "breed", on: B.today(), by, note: text(body.note, "a handoff note", 1000) };
       await client.query("UPDATE rch_sanction_requests SET handoff = $2 WHERE id = $1", [r.id, JSON.stringify(handoff)]);
       return {};
+    },
+
+    async confirmSheetResults(client, account, body) {
+      role(account, "show");
+      const [event] = UUID.test(body.showId || "") ? await publishedShows(client, "s.id = $1 AND s.host_club_id = $2", [body.showId, account.club_id]) : [];
+      const show = event?.shows.find((s) => s.arba === body.arba);
+      if (!event || !show) fail("Choose one of your published shows.");
+      if (event.date > B.today()) fail("Results can be confirmed after the show date.");
+      if ((await client.query("SELECT 1 FROM rch_sheet_results WHERE show_id = $1 AND arba = $2", [event.id, show.arba])).rows.length) fail("Results for this show are already confirmed.");
+      if ((await client.query(
+        `SELECT 1 FROM rch_show_results x LEFT JOIN rch_sanction_requests r ON r.id = x.request_id
+         WHERE x.host_club_id = $1 AND x.arba = $2 AND COALESCE(x.show_id, r.show_id) = $3 LIMIT 1`,
+        [account.club_id, show.arba, event.id],
+      )).rows.length) fail("Outcomes for this show were already entered. Review those records before importing another control sheet.");
+      const registrations = await registrationRows(client, "show_id = $1 AND host_club_id = $2", [event.id, account.club_id]);
+      const entries = Results.lineup(registrations, event, show);
+      let confirmed;
+      try { confirmed = Results.confirm(entries, body.rows, body); }
+      catch (error) { fail(error.message); }
+      const host = await clubRow(client, account.club_id, "show");
+      const requests = await requestRows(client, "r.show_id = $1 AND r.host_club_id = $2", [event.id, account.club_id]);
+      const routes = body.routes && typeof body.routes === "object" ? body.routes : {};
+      const savedOn = B.today();
+      const bundle = { ...confirmed, showId: event.id, hostClubId: account.club_id, hostClub: host.name, show: show.name,
+        arba: show.arba, division: show.type, date: event.date, city: event.city, state: event.state,
+        secretary: host.settings?.secretary?.name || event.secretary || "", secretaryEmail: host.settings?.secretary?.email || event.secEmail || "", savedOn };
+      let pointsPosted = 0, pointsForReview = 0, unrouted = 0;
+      for (const breed of new Set(confirmed.rows.map((r) => r.breed))) {
+        const selected = routes[breed];
+        if (!selected) { unrouted++; continue; }
+        const request = requests.find((r) => r.id === selected && r.status === "sanctioned" && r.paid && r.shows.some((s) => s.arba === show.arba));
+        if (!request) fail(`Choose a paid, issued breed sanction for ${breed}.`);
+        const part = request.shows.find((s) => s.arba === show.arba);
+        for (const row of confirmed.rows.filter((r) => r.breed === breed && r.status === "Shown")) {
+          const breedRows = confirmed.rows.filter((r) => r.breed === breed && r.status !== "NS");
+          const resultAwards = [`${row.placement}${row.placement === 1 ? "st" : row.placement === 2 ? "nd" : row.placement === 3 ? "rd" : "th"} Place`, ...row.specials];
+          const candidates = resultAwards.map((award) => {
+            const win = row.wins.find((w) => w.award === award);
+            return { ...row, award, rabbitCount: breedRows.length,
+              exhibitorCount: new Set(breedRows.map((x) => x.householdId + "|" + x.memberId)).size,
+              awardCount: win?.rabbitCount || row.classCount };
+          });
+          for (const result of candidates) await client.query(
+            `INSERT INTO rch_show_results (id, request_id, host_club_id, breed_club_id, member_id, arba, show_name, division,
+             variety, ear, award, rabbit_count, exhibitor_count, entered_on, details)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+            [await nextId(client, "R"), request.id, account.club_id, request.breed_club_id, row.memberId, show.arba, show.name, show.type,
+              row.variety, row.ear, result.award, result.rabbitCount, result.exhibitorCount, savedOn,
+              JSON.stringify({ classCount: row.classCount, awardCount: result.awardCount, placement: row.placement,
+                className: row.className, sex: row.sex, judge: confirmed.judge, comments: row.comments })],
+          );
+          const table = request.breed_settings?.pointsTable || [];
+          const ranked = candidates.map((r) => ({ row: r, points: sweepsPointsFor(table, r.award, r.rabbitCount, r.classCount, r.awardCount) }))
+            .filter((r) => r.points !== null).sort((a, b) => b.points - a.points);
+          const outcome = await autoPostSweeps(client, request, part, row.memberId, ranked[0]?.row || candidates[0]);
+          row.clubPoints = [{ club: request.breed_name, points: outcome === "posted" ? ranked[0]?.points : null,
+            status: outcome === "posted" ? "Posted" : outcome === "off" ? "Rules not configured" : "Needs club review" }];
+          if (outcome === "posted") pointsPosted++;
+          else pointsForReview++;
+        }
+        await client.query("UPDATE rch_sanction_requests SET report_received_on = COALESCE(report_received_on, $2), report_by = COALESCE(report_by, $3) WHERE id = $1",
+          [request.id, savedOn, bundle.secretary || host.name]);
+        await addAlert(client, request.breed_club_id, "show-results", `${host.name} sent confirmed ${breed} results for ${show.name}.`, { requestId: request.id });
+      }
+      await client.query("INSERT INTO rch_sheet_results (show_id, arba, host_club_id, data) VALUES ($1,$2,$3,$4)", [event.id, show.arba, account.club_id, JSON.stringify(bundle)]);
+      for (const registrationId of new Set(confirmed.rows.map((r) => r.registrationId))) {
+        const row = confirmed.rows.find((r) => r.registrationId === registrationId);
+        await addMemberAlert(client, row.householdId, "show-results", `${host.name} posted ${show.name} results. Your show report and any demo leg certificates are ready in My show reports.`, { registrationId });
+      }
+      const result = { saved: confirmed.rows.length, pointsPosted, pointsForReview, unrouted };
+      result[AFTER_COMMIT] = async () => {
+        let sent = 0, failed = 0, unconfigured = 0;
+        for (const registrationId of new Set(confirmed.rows.map((r) => r.registrationId))) {
+          const rows = confirmed.rows.filter((r) => r.registrationId === registrationId);
+          const registration = registrations.find((r) => r.id === registrationId);
+          if (!registration.email) { failed++; console.error("Show results email not sent: registration has no contact email."); continue; }
+          const suffix = show.arba.replace(/[^A-Za-z0-9]/g, "");
+          const attachments = [{
+            filename: "show-report-" + suffix + ".html", content: Results.documentHtml("Show report", Results.report(bundle, rows)), contentType: "text/html",
+          }];
+          const legs = rows.filter((r) => r.demoLeg);
+          if (legs.length) attachments.push({
+            filename: "demo-legs-" + suffix + ".html", content: Results.documentHtml("Demo leg certificates", legs.map((r) => Results.leg(bundle, r)).join("")), contentType: "text/html",
+          });
+          const delivery = await mailer.send({ to: registration.email, subject: `${host.name}: ${show.name} results`,
+            text: `${host.name} posted your ${show.name} results. Your report is attached and stored in MemberClubHub. Any attached leg certificates are for demo purposes only, not official ARBA certificates.`,
+            attachments });
+          if (delivery.status === "sent") sent++;
+          else if (delivery.status === "not-configured") unconfigured++;
+          else { failed++; console.error("Show results email not sent:", delivery.error || delivery.status); }
+        }
+        return { sent, failed, unconfigured };
+      };
+      return result;
     },
 
     async uploadReport(client, account, body) {
@@ -1598,7 +1701,7 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
     }
     if (result && result[AFTER_COMMIT]) {
       let email = "failed";
-      try { email = await result[AFTER_COMMIT](); } catch (error) { console.error("Entry review email not sent:", error.message || error); }
+      try { email = await result[AFTER_COMMIT](); } catch (error) { console.error("Workflow follow-up email not sent:", error.message || error); }
       return { ...result, email };
     }
     return result;

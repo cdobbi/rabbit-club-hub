@@ -10,10 +10,10 @@ function createMailer(env = process.env) {
     : null;
   return {
     configured,
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, attachments = [] }) {
       if (!transporter) return { status: "not-configured" };
       try {
-        await transporter.sendMail({ from: env.SMTP_FROM, replyTo: env.SMTP_REPLY_TO || "HopNcode@gmail.com", to, subject, text });
+        await transporter.sendMail({ from: env.SMTP_FROM, replyTo: env.SMTP_REPLY_TO || "HopNcode@gmail.com", to, subject, text, attachments });
         return { status: "sent" };
       } catch (error) {
         return { status: "failed", error: String(error.message || error).slice(0, 300) };

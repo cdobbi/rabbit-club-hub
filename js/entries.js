@@ -256,30 +256,37 @@ ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preve
   // The heading rows sit in a thead of td cells so they repeat on every printed page without the app turning the grid into stacked cards.
   const controlSheets = (c, event, show, breeds, picked) => breeds.map((b) => {
     const cols = b.withColor ? 5 : 4;
+    const confirmed = App.sheetDetails?.(event, show);
     let group = null, variety = null;
     const body = b.classes.map((cls) => {
       const bands = (cls.group && cls.group !== group ? `<tr class="ctl-group"><td colspan="${cols}">${cls.groupNo ? `Group ${cls.groupNo} · ` : ""}${esc(cls.group)}</td></tr>` : "")
         + (cls.variety && (cls.variety !== variety || cls.group !== group) ? `<tr class="ctl-variety"><td colspan="${cols}">${esc(cls.variety)}</td></tr>` : "");
       group = cls.group; variety = cls.variety;
-      return `<tbody class="ctl-class">${bands}<tr class="ctl-band"><td colspan="${cols}">${classCounts(cls)}</td></tr>${cls.rows.map((r) => `<tr><td class="mono">${esc(r.ear)}</td><td>${r.number}</td>${b.withColor ? `<td>${esc(r.variety)}</td>` : ""}<td></td><td></td></tr>`).join("")}</tbody>`;
+      return `<tbody class="ctl-class">${bands}<tr class="ctl-band"><td colspan="${cols}">${classCounts(cls)}</td></tr>${cls.rows.map((r) => {
+        const result = App.sheetResult?.(event, show, r);
+        return `<tr><td class="mono">${esc(r.ear)}</td><td>${r.number}</td>${b.withColor ? `<td>${esc(r.variety)}</td>` : ""}<td class="result-handwriting">${result ? result.placement || esc(result.status) : ""}</td><td class="result-handwriting">${esc(result?.specials.join(", ") || "")}</td></tr>`;
+      }).join("")}</tbody>`;
     }).join("");
     return `<section class="card ctl-breed${offScreen(b, picked)}"><table class="ctl-sheet">
 <colgroup>${(b.withColor ? [20, 15, 25, 20, 20] : [30, 30, 20, 20]).map((w) => `<col style="width:${w}%">`).join("")}</colgroup>
 <thead>
 <tr><td colspan="${cols}" class="ctl-title">${sheetHeading(c, event, show)}</td></tr>
 <tr><td colspan="${cols}" class="ctl-breed-name">${esc(b.breed)}</td></tr>
-<tr><td colspan="${cols - 2}">Judge: <i class="ctl-blank"></i></td><td colspan="2">Writer: <i class="ctl-blank"></i></td></tr>
+<tr><td colspan="${cols - 2}">Judge: ${confirmed ? esc(confirmed.judge) : '<i class="ctl-blank"></i>'}</td><td colspan="2">Writer: ${confirmed ? esc(confirmed.writer) : '<i class="ctl-blank"></i>'}</td></tr>
 <tr class="ctl-cols"><td>Ear #</td><td>Exhibitor #</td>${b.withColor ? "<td>Color</td>" : ""}<td>Placement</td><td>Specials</td></tr>
 </thead>
 ${body}
 </table></section>`;
   }).join("");
-  const remarkCards = (c, event, show, breeds, picked) => breeds.map((b) => `<section class="rc-breed${offScreen(b, picked)}"><div class="rc-grid">${b.classes.flatMap((cls) => cls.rows.map((r) => `<div class="rc-card">
+  const remarkCards = (c, event, show, breeds, picked) => breeds.map((b) => `<section class="rc-breed${offScreen(b, picked)}"><div class="rc-grid">${b.classes.flatMap((cls) => cls.rows.map((r) => {
+    const result = App.sheetResult?.(event, show, r), confirmed = App.sheetDetails?.(event, show);
+    return `<div class="rc-card">
 ${sheetHeading(c, event, show, true)}
 <div class="rc-ident"><span>Exhibitor #: <b>${r.number}</b></span><span>Ear #: <b class="mono">${esc(r.ear)}</b></span><span>${esc(cls.breed)} · ${cls.group ? esc(cls.group) + " · " : ""}${esc(r.variety)}</span><span>Class: ${esc(cls.label)}</span></div>
-<div class="rc-line"><span>Placement <i class="ctl-blank short"></i> of ${cls.rows.length}</span><span>Specials <i class="ctl-blank"></i></span></div>
-<div class="rc-line"><span>Judge <i class="ctl-blank"></i></span></div>
-<div class="rc-comments"><span>Comments</span><i></i><i></i><i></i><i></i><i></i></div></div>`)).join("")}</div></section>`).join("");
+<div class="rc-line"><span>Placement ${result ? result.placement || esc(result.status) : '<i class="ctl-blank short"></i>'} of ${result?.classCount ?? cls.rows.length}</span><span>Specials ${result ? esc(result.specials.join(", ")) : '<i class="ctl-blank"></i>'}</span></div>
+<div class="rc-line"><span>Judge ${confirmed ? esc(confirmed.judge) : '<i class="ctl-blank"></i>'}</span></div>
+<div class="rc-comments"><span>Comments</span>${result?.comments ? `<p class="result-comments">${esc(result.comments)}</p>` : "<i></i><i></i><i></i><i></i><i></i>"}</div></div>`;
+  })).join("")}</div></section>`).join("");
   // Same breed → group → variety → class order as the sheets, with totals, laid out like ShowPro's class counts report.
   const classCountsReport = (c, event, show, breeds, stats) => {
     const total = (list) => list.reduce((n, cls) => n + cls.rows.length, 0);
@@ -295,13 +302,14 @@ ${sheetHeading(c, event, show, true)}
       }).join("")}</div>`;
     }).join("")}</div></section>`;
   };
-  const deskTabs = [["key", "Exhibitor key"], ["counts", "Class counts"], ["control", "Control sheets"], ["remark", "Remark cards"]];
+  const deskTabs = [["key", "Exhibitor key"], ["counts", "Class counts"], ["control", "Control sheets"], ["remark", "Remark cards"], ["awards", "Show awards"], ["reports", "Exhibitor reports"]];
   V.secretarydesk = (arg) => {
     const c = club();
     if (!c) return errorView("No host clubs on file.", "show");
     const options = sheetOptions(c);
     const today = App.today();
     const chosen = options.find((o) => o.key === App.ui.sheetShow) || options.find((o) => o.event.date >= today) || options[options.length - 1];
+    if (chosen) App.ui.sheetShow = chosen.key;
     const tab = deskTabs.some(([key]) => key === arg) ? arg : "control";
     const numbers = chosen ? exhibitorNumbers(chosen.event) : new Map();
     const stats = chosen ? sheetStats(chosen.event, chosen.show, numbers) : null;
@@ -312,6 +320,8 @@ ${sheetHeading(c, event, show, true)}
     const empty = "<p>No rabbits are registered for this show yet.</p>";
     const body = !chosen ? "<p>No published shows for this club yet.</p>"
       : !breeds.length ? empty
+      : tab === "awards" ? App.showAwardSummary(chosen.event, chosen.show)
+      : tab === "reports" ? App.resultDocuments(false, chosen.event.id, chosen.show.arba) || "<p>No confirmed show results yet.</p>"
       : tab === "key" ? `<div class="sd-key"><table><thead><tr><th>Exhibitor #</th><th>Exhibitor</th><th>Rabbits entered</th></tr></thead><tbody>${stats.key.map((e) => `<tr><td>${e.number}</td><td>${esc(e.name)}</td><td>${e.active || "Cancelled"}</td></tr>`).join("")}</tbody></table></div>`
       : tab === "counts" ? classCountsReport(c, chosen.event, chosen.show, breeds, stats)
       : `<div class="sd-split"><div class="sd-breeds no-print" role="navigation" aria-label="Breeds">${breeds.map((b) => `<a class="${b === picked ? "on" : ""}" data-act="deskBreed" data-breed="${esc(b.breed)}">${esc(b.breed)} <small>${breedTotal(b)}</small></a>`).join("")}</div>
@@ -320,8 +330,9 @@ ${sheetHeading(c, event, show, true)}
 <div class="tabs no-print">${deskTabs.map(([key, label]) => `<a class="${tab === key ? "on" : ""}" href="#secretarydesk/${key}" data-go="secretarydesk/${key}">${label}</a>`).join("")}</div>
 ${chosen ? `<div class="sd-bar no-print"><label>Show<select aria-label="Show" onchange="App.ui.sheetShow=this.value;App.render()">${options.map((o) => `<option value="${esc(o.key)}" ${o.key === chosen.key ? "selected" : ""}>${App.fmt(o.event.date)} · ${esc(o.show.name)} (${esc(o.show.type)}) · ${esc(o.show.arba)}</option>`).join("")}</select></label>
 <span><b>${stats.registered}</b> registered · <b>${stats.cancelled}</b> cancelled or deregistered</span>
+${chosen.event.date <= today ? '<a class="btn sm" href="#sheetreview" data-go="sheetreview">Read photo / review results</a>' : ""}
 <span class="sd-print">${perBreed ? `<button class="btn sm ghost" type="button" data-act="printDesk" data-scope="one">Print this breed</button><button class="btn sm ghost" type="button" data-act="printDesk" data-scope="all">Print all breeds</button>` : `<button class="btn sm ghost" type="button" data-act="printDesk" data-scope="all">Print</button>`}</span></div>` : ""}
-<div class="sd-print">${body}</div>
+<div class="sd-print${["reports", "awards"].includes(tab) ? " sd-report-list" : ""}">${body}</div>
 <div class="sd-foot">A product of RabbitClubHub.com™ and Warren-Ledger.com™ · © 2026</div>` };
   };
   App.actions.deskBreed = (el) => { App.ui.deskBreed = el.dataset.breed; App.render(); };

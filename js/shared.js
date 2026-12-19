@@ -708,19 +708,29 @@ ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #
 
   /* ---------- Breed club settings: automatic approval and the sweeps points table ---------- */
   const sweepRows = () => {
-    if (!App.ui.sweepRows) App.ui.sweepRows = (db().club.pointsTable?.length ? db().club.pointsTable : [{ award: "", base: 0, perRabbit: 0 }]).map((r) => ({ ...r }));
+    if (!App.ui.sweepRows) App.ui.sweepRows = (db().club.pointsTable?.length ? db().club.pointsTable : window.RCHResults.starterPoints()).map((r) => ({ ...r }));
     return App.ui.sweepRows;
   };
-  App.automationCard = () => live() ? `<div class="card"><h2>Automation</h2>
+  App.automationCard = () => `<div class="card"><h2>Automation</h2>
 <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input id="setAutoApprove" type="checkbox" style="width:auto" ${(App.ui.autoApprove ?? db().club.autoApprove) ? "checked" : ""} onchange="App.ui.autoApprove=this.checked"> Approve sanctions automatically</label>
 <h3>Sweeps points table</h3>
-<table><thead><tr><th scope="col">Award</th><th scope="col">Base points</th><th scope="col">Points per rabbit shown</th><th></th></tr></thead><tbody>${sweepRows().map((r, i) => `<tr><td><input aria-label="Award" value="${esc(r.award)}" maxlength="40" placeholder="BOB" oninput="App.ui.sweepRows[${i}].award=this.value"></td><td><input aria-label="Base points" type="number" step="0.01" value="${esc(r.base)}" oninput="App.ui.sweepRows[${i}].base=this.value"></td><td><input aria-label="Points per rabbit shown" type="number" min="0" step="0.01" value="${esc(r.perRabbit)}" oninput="App.ui.sweepRows[${i}].perRabbit=this.value"></td><td><button type="button" class="btn sm ghost" data-act="removeSweepRow" data-index="${i}">Remove</button></td></tr>`).join("")}</tbody></table>
-<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addSweepRow">+ Add award</button><button type="button" class="btn" data-act="saveAutomation">Save automation</button></div></div>` : "";
+<table><thead><tr><th scope="col">Award</th><th scope="col">Base points</th><th scope="col">Points per rabbit shown</th><th scope="col">Count basis</th><th></th></tr></thead><tbody>${sweepRows().map((r, i) => `<tr><td><input aria-label="Award" value="${esc(r.award)}" maxlength="40" placeholder="BOB" oninput="App.ui.sweepRows[${i}].award=this.value"></td><td><input aria-label="Base points" type="number" step="0.01" value="${esc(r.base)}" oninput="App.ui.sweepRows[${i}].base=this.value"></td><td><input aria-label="Points per rabbit shown" type="number" min="0" step="0.01" value="${esc(r.perRabbit)}" oninput="App.ui.sweepRows[${i}].perRabbit=this.value"></td><td><select aria-label="Count basis" onchange="App.ui.sweepRows[${i}].basis=this.value">${[["breed", "Breed"], ["class", "Class"], ["award", "Award group"]].map(([id, label]) => `<option value="${id}" ${(r.basis || "breed") === id ? "selected" : ""}>${label}</option>`).join("")}</select></td><td><button type="button" class="btn sm ghost" data-act="removeSweepRow" data-index="${i}">Remove</button></td></tr>`).join("")}</tbody></table>
+${!db().club.pointsTable?.length ? '<label><input id="setPointsReviewed" type="checkbox"> I reviewed these starter rules for this club; use the highest matching award per rabbit.</label>' : ""}
+<div class="quick-actions"><button type="button" class="btn sm ghost" data-act="addSweepRow">+ Add award</button><button type="button" class="btn" data-act="saveAutomation">Save automation</button></div></div>`;
   App.actions.addSweepRow = () => { sweepRows().push({ award: "", base: 0, perRabbit: 0 }); App.render(); };
   App.actions.removeSweepRow = (el) => { sweepRows().splice(Number(el.dataset.index), 1); App.render(); };
   App.actions.saveAutomation = async () => {
-    const result = await App.workflow("saveSettings", { automation: { autoApprove: App.$("#setAutoApprove").checked, pointsTable: sweepRows().filter((r) => String(r.award).trim()) } });
-    if (!result) return;
+    if (App.$("#setPointsReviewed") && !App.$("#setPointsReviewed").checked) return App.toast("Review the starter rules and confirm they are appropriate for this club before saving.");
+    const automation = { autoApprove: App.$("#setAutoApprove").checked, pointsTable: sweepRows().filter((r) => String(r.award).trim()) };
+    if (live()) {
+      const result = await App.workflow("saveSettings", { automation });
+      if (!result) return;
+    } else {
+      try { db().club.pointsTable = window.RCHResults.cleanPointsTable(automation.pointsTable); }
+      catch (error) { App.reportError(error); return App.toast(error.message); }
+      db().club.autoApprove = automation.autoApprove;
+      App.audit("Club points rules saved", db().club.name);
+    }
     App.ui.sweepRows = null;
     App.ui.autoApprove = undefined;
     App.toast("Automation saved");

@@ -574,6 +574,21 @@
         new Set(db.breeders.map((b) => b.id)).size !== db.breeders.length)) throw new Error("Breeders must be valid, uniquely identified actual public listings; breeder seed data is not accepted.");
     if ((db.memberResults !== undefined && (!Array.isArray(db.memberResults) || db.memberResults.some((r) => !r || typeof r.ex !== "string" || !Array.isArray(r.list) || !Array.isArray(r.rabbits)))) ||
         (db.clubBusiness !== undefined && (!Array.isArray(db.clubBusiness) || db.clubBusiness.some((r) => !r || typeof r.title !== "string" || typeof r.detail !== "string")))) throw new Error("Invalid member result or club business records.");
+    if (db.sheetResults !== undefined) {
+      if (!Array.isArray(db.sheetResults)) throw new Error("Invalid confirmed control sheet results.");
+      const seen = new Set();
+      for (const sheet of db.sheetResults) {
+        if (!sheet || !["showId", "arba", "hostClubId", "hostClub", "show", "division", "date", "judge", "writer"].every((key) => typeof sheet[key] === "string") ||
+          !Array.isArray(sheet.rows) || !sheet.rows.length || seen.has(sheet.showId + "|" + sheet.arba)) throw new Error("Invalid or duplicate confirmed show results.");
+        seen.add(sheet.showId + "|" + sheet.arba);
+        for (const row of sheet.rows) {
+          if (!row || !["key", "registrationId", "memberId", "householdId", "ear", "breed", "variety", "className", "sex", "comments"].every((key) => typeof row[key] === "string") ||
+            !["Shown", "NS", "DQ", "UWA"].includes(row.status) || !Array.isArray(row.specials) || row.specials.some((s) => typeof s !== "string") ||
+            !Array.isArray(row.wins) || !Number.isSafeInteger(row.number) || row.number < 1 || typeof row.demoLeg !== "boolean" ||
+            !["classCount", "classExhibitors", "displayPoints"].every((key) => Number.isSafeInteger(row[key]) && row[key] >= 0)) throw new Error("Invalid confirmed rabbit result.");
+        }
+      }
+    }
     ensureWorkspaces(db);
     const reportClubs = reportBreedClubs(db);
     const exampleEvents = db.demoBreedClubs.flatMap((c) => c.events);

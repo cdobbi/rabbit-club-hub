@@ -9,6 +9,7 @@ const B = require("./js/data.js");
 const { AccountError, ADMIN_EMAIL, createAccounts } = require("./accounts.js");
 const { hostClubSection } = require("./workflow.js");
 const presentationSlides = require("./presentation/slides.js");
+const { readPhoto } = require("./ocr.js");
 
 const ROOT = __dirname;
 const MAX_DATA_BYTES = 10 * 1024 * 1024;
@@ -24,7 +25,7 @@ const STATIC_FILES = new Map([
   ...[["presentation.css", "text/css"], ["presentation.js", "text/javascript"], ["slides.js", "text/javascript"]].map(([file, type]) =>
     ["/presentation/" + file, [path.join("presentation", file), type]]),
   ...presentationSlides.map((slide) => ["/presentation/" + slide.image, [path.join("presentation", "screenshots", path.basename(slide.image)), "image/png"]]),
-  ...["data", "breeds", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
+  ...["data", "breeds", "show-results", "secretary-results", "integrity", "samples", "core", "email", "admin", "records", "public", "workspaces", "entries", "portal", "shared", "opening", "storage"].map((name) =>
     ["/js/" + name + ".js", [path.join("js", name + ".js"), "text/javascript"]]),
 ]);
 // The page builds its screens with inline handlers, so inline scripts stay allowed; everything else is limited to this site (club logos load from https).
@@ -147,6 +148,35 @@ async function createLocalServer(options = {}) {
         }
         return reply(200, { received: true });
       }
+      if (url.pathname === "/api/ocr") {
+        if (accounts) {
+          const account = await accounts.getSession(sessionToken);
+          if (!account || account.workspace !== "show" || !account.club_id) return reply(403, { error: "Sign in to a host club to read control sheets." });
+          if (req.method === "POST" && (req.headers["x-rch-account"] !== account.id || req.headers["x-rch-club"] !== account.club_id)) {
+            return reply(409, { error: "Your session changed. Reload before reading another sheet." });
+          }
+        }
+        if (req.method === "GET") return reply(200, { token });
+        if (req.method !== "POST") return reply(405, { error: "Method not allowed." });
+        if (req.headers["x-club-hub-token"] !== token) return reply(403, { error: "Reload before reading the sheet." });
+        if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Expected JSON." });
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 14 * 1024 * 1024) return reply(413, { error: "Choose a photo of at most 10 MB." });
+          chunks.push(chunk);
+        }
+        let body;
+        try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch { return reply(400, { error: "Invalid photo request." }); }
+        if (!body || typeof body.data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.data)) return reply(400, { error: "Choose a valid photo." });
+        try { return reply(200, await readPhoto(Buffer.from(body.data, "base64"))); }
+        catch (error) {
+          console.error("Local control sheet OCR failed:", error.message);
+          return reply(400, { error: "The photo could not be read: " + error.message });
+        }
+      }
       if (url.pathname.startsWith("/api/accounts/")) {
         if (!accounts) return reply(503, { error: "Account service is not configured." });
         try {
@@ -214,7 +244,7 @@ async function createLocalServer(options = {}) {
           if (req.headers["content-type"] !== "application/json") return reply(415, { error: "Expected JSON." });
           const chunks = [];
           let size = 0;
-          const limit = url.pathname === "/api/accounts/action/uploadReport" ? 15 * 1024 * 1024 : url.pathname.startsWith("/api/accounts/action/") ? 262144 : 8192;
+          const limit = url.pathname === "/api/accounts/action/uploadReport" ? 15 * 1024 * 1024 : url.pathname === "/api/accounts/action/confirmSheetResults" ? 2 * 1024 * 1024 : url.pathname.startsWith("/api/accounts/action/") ? 262144 : 8192;
           for await (const chunk of req) {
             size += chunk.length;
             if (size > limit) return reply(413, { error: "Account request is too large." });
