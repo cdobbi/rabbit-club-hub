@@ -582,8 +582,8 @@ function createAccounts(databaseUrl, options = {}) {
 
   async function manageClubAccess(token, { clubId, accountId, action, position }) {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuid.test(clubId || "") || !uuid.test(accountId || "") || !["approve", "remove", "designate"].includes(action)) throw new AccountError("Choose a valid club and account.");
-    if (action === "designate" && !["secretary", "president"].includes(position)) throw new AccountError("Choose a valid position.");
+    if (!uuid.test(clubId || "") || !uuid.test(accountId || "") || !["approve", "remove", "designate", "release"].includes(action)) throw new AccountError("Choose a valid club and account.");
+    if (["designate", "release"].includes(action) && !["secretary", "president"].includes(position)) throw new AccountError("Choose a valid position.");
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -618,14 +618,14 @@ function createAccounts(databaseUrl, options = {}) {
       } else if (action === "remove") {
         if (!officer) throw new AccountError("Only the secretary or president can remove access.");
         await client.query("UPDATE rch_club_access SET status = 'revoked', is_secretary = false, is_president = false WHERE club_id = $1 AND account_id = $2", [clubId, accountId]);
+      } else if (action === "release") {
+        if (!officer && !administrator) throw new AccountError("Only the secretary, president or administrator can update positions.");
+        const column = position === "secretary" ? "is_secretary" : "is_president";
+        await client.query(`UPDATE rch_club_access SET ${column} = false WHERE club_id = $1 AND account_id = $2`, [clubId, accountId]);
       } else {
         if (target.status !== "approved" || !target.email_verified || target.locked_at || target.archived_at) throw new AccountError("Approve this verified account before assigning a position.");
         const column = position === "secretary" ? "is_secretary" : "is_president";
-        if (!officer) {
-          if (!administrator) throw new AccountError("Only the secretary or president can update positions.");
-          const { rows: [assigned] } = await client.query(`SELECT 1 FROM rch_club_access WHERE club_id = $1 AND status = 'approved' AND ${column} LIMIT 1`, [clubId]);
-          if (assigned) throw new AccountError("Only the secretary or president can change an assigned position.");
-        }
+        if (!officer && !administrator) throw new AccountError("Only the secretary, president or administrator can update positions.");
         await client.query(`UPDATE rch_club_access SET ${column} = false WHERE club_id = $1 AND ${column}`, [clubId]);
         await client.query(`UPDATE rch_club_access SET ${column} = true WHERE club_id = $1 AND account_id = $2`, [clubId, accountId]);
       }
