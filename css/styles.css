@@ -643,6 +643,8 @@ body[data-workspace=member] main .stepper #rq-recipient input[type="radio"]{widt
 #join-who .join-other label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 #join-who .join-other input,#join-who .join-other select{margin-top:3px;padding:6px 10px;font-size:13px;text-transform:none;letter-spacing:0;font-weight:500}
 #join-who .err{flex-basis:100%;order:4;margin:0 0 8px;padding:8px 12px;font-size:13px}
+#join-who #recipient-status{flex-basis:100%;order:4;margin:0 0 8px;font-size:13px}
+#join-who>button[type=submit]{order:5}
 .toolbar:has(+ [data-join-list]){margin:2px 0 8px}
 .toolbar:has(+ [data-join-list]) input{max-width:360px;padding:7px 12px;font-size:14px}
 [data-join-list] .club-cards{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin:8px 0 18px}
