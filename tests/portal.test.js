@@ -364,7 +364,7 @@ test("club signup offers searchable host cards and already-listed breed clubs", 
   assert.equal(route, "createaccount/breed");
   assert.match(App.views.createaccount("breed").html, /Unlisted Breed Club/);
   App.ui.verifyEmail = { email: "test@example.com", workspace: "show" };
-  assert.match(App.views.checkemail().html, /Club access requires approval/);
+  assert.match(App.views.checkemail().html, /select the verification link\. The link expires after 24 hours/);
 });
 
 test("the sample tour signs out the previous hub when another hub opens", () => {

@@ -231,6 +231,12 @@ test("club access requires verification and approval, supports switching, and pr
     await assert.rejects(() => accounts.manageClubAccess(second.token, { clubId, accountId: first.account.id, action: "remove" }), /secretary or president/i);
     await accounts.manageClubAccess(first.token, { clubId, accountId: second.account.id, action: "designate", position: "president" });
     assert.equal((await accounts.getSession(second.token)).is_president, true);
+    await accounts.manageClubAccess(admin.token, { clubId, accountId: second.account.id, action: "designate", position: "secretary" });
+    assert.equal((await accounts.getSession(first.token)).is_secretary, false);
+    assert.equal((await accounts.getSession(second.token)).is_secretary, true);
+    await accounts.manageClubAccess(admin.token, { clubId, accountId: second.account.id, action: "release", position: "secretary" });
+    assert.equal((await accounts.getSession(second.token)).is_secretary, false);
+    await accounts.manageClubAccess(admin.token, { clubId, accountId: first.account.id, action: "designate", position: "secretary" });
 
     const third = await signup("third@example.com", "breed", { clubName: "Another breed club" });
     const otherClub = (await accounts.listClubRequests(admin.token)).requests.find((row) => row.account_id === third.account.id).club_id;
@@ -266,9 +272,17 @@ test("club access requires verification and approval, supports switching, and pr
 
     const host = await signup("first@example.com", "show", { hostClubId: hostId });
     const hostRequest = (await accounts.listClubRequests(admin.token)).requests.find((row) => row.account_id === host.account.id);
-    await accounts.manageClubAccess(admin.token, { clubId: hostRequest.club_id, accountId: host.account.id, action: "approve" });
+    assert.equal(hostRequest.status, "approved");
+    assert.equal(hostRequest.is_secretary, true);
     await accounts.selectClub(host.token, hostRequest.club_id);
     await accounts.records(host.token);
+
+    const contactNational = randomUUID();
+    await pool.query("INSERT INTO rch_national_clubs (id, name, email) VALUES ($1, 'Contact breed club', 'contact@example.com')", [contactNational]);
+    const contact = await signup("Contact@Example.com", "breed", { nationalClubId: contactNational });
+    const contactAccess = (await accounts.listClubRequests(admin.token)).requests.find((row) => row.account_id === contact.account.id);
+    assert.equal(contactAccess.status, "approved");
+    assert.equal(contactAccess.is_secretary, true);
 
     const member = await signup("first@example.com", "member", { memberName: "Test exhibitor" });
     const memberAccount = await accounts.getSession(member.token);

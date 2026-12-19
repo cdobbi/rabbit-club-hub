@@ -347,7 +347,7 @@ ${passwordField("signin-password", "Password", "current-password")}
     return { workspace: v.workspace, signin: true, title: "Check your email", html: `<div class="login card">
 <h1>Verify your email</h1><p class="sub">One more step</p>
 <p>${v.failed ? "Your account is created, but the verification email could not be sent." : "We sent a verification link to"} <b>${esc(v.email)}</b>.</p>
-<p>${v.failed ? "Use the button below to send the link again." : v.workspace === "member" ? "Open the email and select the verification link. It takes you straight into your hub and expires after 24 hours." : "Open the email and select the verification link. Club access requires approval. The link expires after 24 hours."}</p>
+<p>${v.failed ? "Use the button below to send the link again." : v.workspace === "member" ? "Open the email and select the verification link. It takes you straight into your hub and expires after 24 hours." : "Open the email and select the verification link. The link expires after 24 hours."}</p>
 <p id="resend-note" class="access-help" hidden></p>
 <button class="btn block" type="button" data-act="resendVerification">${v.failed ? "Try sending the email again" : "Resend verification email"}</button>
 <p style="font-size:13px"><a href="#signin/${esc(v.workspace)}" data-go="signin/${esc(v.workspace)}">Back to sign in</a></p></div>` };
@@ -624,6 +624,8 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
   };
   const accessButton = (clubId, accountId, action, label, position = "") =>
     `<button type="button" class="btn sm ghost" data-act="manageClubAccess" data-club="${esc(clubId)}" data-id="${esc(accountId)}" data-action="${action}" data-position="${position}">${label}</button>`;
+  const positionButtons = (clubId, accountId, held) => ["secretary", "president"].map((position) =>
+    held[position] ? accessButton(clubId, accountId, "release", `Clear ${position}`, position) : accessButton(clubId, accountId, "designate", `Make ${position}`, position)).join("");
   V.clubaccess = () => {
     const account = App.auth?.session, access = App.ui.clubAccess;
     const allowed = account && !account.is_admin && ["show", "breed"].includes(account.workspace);
@@ -633,7 +635,7 @@ ${passwordField("account-confirm-password", "Confirm password", "new-password")}
     else {
       const clubs = access.clubs.map((club) => `<li>${esc(club.name)} — ${club.status === "approved" ? `Approved ${club.id === account.club_id ? "(current)" : ""} <button class="btn sm" data-act="selectAccessClub" data-club="${esc(club.id)}">Open</button>` : "Awaiting approval"}</li>`).join("");
       const choices = access.available.map((club) => `<option value="${esc(club.id)}">${esc(club.name)}</option>`).join("");
-      const members = access.members.map((member) => `<tr><td>${esc(member.email)}</td><td>${esc(member.status)}${member.is_secretary ? " · Secretary" : ""}${member.is_president ? " · President" : ""}${!member.email_verified ? " · Email unverified" : ""}</td><td>${member.status === "pending" && member.email_verified ? accessButton(account.club_id, member.id, "approve", "Approve") : ""}${member.status === "approved" ? accessButton(account.club_id, member.id, "designate", "Make secretary", "secretary") + accessButton(account.club_id, member.id, "designate", "Make president", "president") : ""}${accessButton(account.club_id, member.id, "remove", "Remove")}</td></tr>`).join("");
+      const members = access.members.map((member) => `<tr><td>${esc(member.email)}</td><td>${esc(member.status)}${member.is_secretary ? " · Secretary" : ""}${member.is_president ? " · President" : ""}${!member.email_verified ? " · Email unverified" : ""}</td><td>${member.status === "pending" && member.email_verified ? accessButton(account.club_id, member.id, "approve", "Approve") : ""}${member.status === "approved" ? positionButtons(account.club_id, member.id, { secretary: member.is_secretary, president: member.is_president }) : ""}${accessButton(account.club_id, member.id, "remove", "Remove")}</td></tr>`).join("");
       content = `<h2>Your clubs</h2><ul>${clubs || "<li>No club access yet.</li>"}</ul>
 ${choices ? `<label for="access-club">Request access to another club</label><select id="access-club"><option value="">Choose a club</option>${choices}</select><button class="btn sm" data-act="requestAccessClub">Request access</button>` : ""}
 <p><button class="btn sm ghost" data-act="requestOtherClub">Choose another club</button></p>
@@ -685,7 +687,7 @@ ${account.is_secretary || account.is_president ? `<h2>Club access</h2><div class
   const adminClubAccessView = (rows, clubs) => `<label for="admin-open-club">Open a club</label><select id="admin-open-club"><option value="">Choose a club</option>${[["show", "HostClubHub"], ["breed", "BreedClubHub"]].map(([workspace, label]) => `<optgroup label="${label}">${clubs.filter((club) => club.workspace === workspace).map((club) => `<option value="${esc(club.id)}">${esc(club.name)}${club.is_test ? " (test)" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn sm" data-act="openAdminClub">Open</button>
 <p><button class="btn sm ghost" data-act="loadAdminClubAccess">Refresh</button></p>
 <div class="card scroll sheet"><table><thead><tr><th>Club</th><th>Account</th><th>Access</th><th>Actions</th></tr></thead><tbody>${rows.map((row) =>
-    `<tr><td>${esc(row.name)} (${row.workspace === "show" ? "Host" : "Breed"})</td><td>${esc(row.email)}</td><td>${esc(row.status)}${row.is_secretary ? " · Secretary" : ""}${row.is_president ? " · President" : ""}${!row.email_verified ? " · Email unverified" : ""}</td><td>${row.status === "pending" && !row.has_approved && row.email_verified ? accessButton(row.club_id, row.account_id, "approve", "Approve first account") : ""}${row.status === "approved" && !row.has_secretary ? accessButton(row.club_id, row.account_id, "designate", "Make secretary", "secretary") : ""}${row.status === "approved" && !row.has_president ? accessButton(row.club_id, row.account_id, "designate", "Make president", "president") : ""}</td></tr>`).join("") || '<tr><td colspan="4">No club accounts.</td></tr>'}</tbody></table></div>`;
+    `<tr><td>${esc(row.name)} (${row.workspace === "show" ? "Host" : "Breed"})</td><td>${esc(row.email)}</td><td>${esc(row.status)}${row.is_secretary ? " · Secretary" : ""}${row.is_president ? " · President" : ""}${!row.email_verified ? " · Email unverified" : ""}</td><td>${row.status === "pending" && !row.has_approved && row.email_verified ? accessButton(row.club_id, row.account_id, "approve", "Approve first account") : ""}${row.status === "approved" ? positionButtons(row.club_id, row.account_id, { secretary: row.is_secretary, president: row.is_president }) : ""}</td></tr>`).join("") || '<tr><td colspan="4">No club accounts.</td></tr>'}</tbody></table></div>`;
   App.actions.loadAdminAccounts = async () => {
     if (App.ui.adminAccountsLoading) return;
     App.ui.adminAccountsLoading = true;
