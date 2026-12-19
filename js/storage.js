@@ -7,6 +7,8 @@
   let activityRequest = Promise.resolve();
   let lastActivityAt = Date.now();
   let recordsRequest = 0, workflowsInProgress = 0, memberPageDirty = false;
+  let resultUpdatesStarted = false, refreshingResults = false, refreshErrorShown = false, browserSnapshot = null;
+  const resultRefreshPages = new Set(["secretarydesk", "showreports", "myresults", "points"]);
   const memberRefreshPages = new Set(["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "rabbits", "clubs"]);
   const claimCode = new URLSearchParams(location.search).get("claim");
   if (/^[0-9a-f]{32}$/.test(claimCode || "")) {
@@ -102,17 +104,93 @@
     return activityRequest;
   };
   App.flushAccountActivity = () => activityRequest;
-  const refreshMemberPage = async () => {
+  const resultState = () => JSON.stringify([App.db.sheetResults, App.db.showResults, App.db.pointEntries]);
+  const markPageDirty = (event) => {
+    if (resultRefreshPages.has(location.hash.slice(1).split("/")[0]) && event?.target && !event.target.closest("form")) return;
+    memberPageDirty = true;
+  };
+  const refreshMemberPage = async (resultsOnly = false) => {
     const account = App.auth?.session, route = location.hash;
-    if (!App.auth?.enabled || account?.workspace !== "member" || account.is_admin ||
-        !memberRefreshPages.has(route.slice(1).split("/")[0]) || memberPageDirty || workflowsInProgress) return;
+    const page = route.slice(1).split("/")[0];
+    if (!App.auth?.enabled || !account || account.is_admin && !account.club_id ||
+        !(resultRefreshPages.has(page) || !resultsOnly && account.workspace === "member" && memberRefreshPages.has(page)) ||
+        memberPageDirty || workflowsInProgress || refreshingResults) return;
+    refreshingResults = true;
     try {
+      const before = resultsOnly ? resultState() : null;
       const applied = await App.loadRecords();
-      if (applied && App.auth.session === account && location.hash === route && !memberPageDirty) App.render();
+      if (applied && App.auth.session === account && location.hash === route && !memberPageDirty &&
+          (!resultsOnly || before !== resultState())) App.render();
+      refreshErrorShown = false;
     } catch (error) {
+      if (!refreshErrorShown) {
+        refreshErrorShown = true;
+        App.reportError(error);
+        App.toast("Could not refresh club updates: " + error.message);
+      }
+    } finally { refreshingResults = false; }
+  };
+  const applyBrowserResults = () => {
+    if (!browserSnapshot || memberPageDirty || workflowsInProgress || document.visibilityState !== "visible") return;
+    try {
+      const data = BCH.validateDatabase(JSON.parse(browserSnapshot));
+      const changed = JSON.stringify([data.sheetResults, data.showResults, data.pointEntries]) !== resultState();
+      App.db = data;
+      browserSnapshot = null;
+      if (changed && resultRefreshPages.has(location.hash.slice(1).split("/")[0]) && document.visibilityState === "visible") App.render();
+    } catch (error) {
+      browserSnapshot = null;
       App.reportError(error);
-      App.toast("Could not refresh club updates: " + error.message);
+      App.toast("Could not refresh demo results: " + error.message);
     }
+  };
+  const refreshResults = async () => {
+    if (document.visibilityState !== "visible") return;
+    if (App.auth?.enabled) return refreshMemberPage(true);
+    if (App.sampleMode || location.protocol === "file:") return applyBrowserResults();
+    const route = location.hash;
+    if (!resultRefreshPages.has(route.slice(1).split("/")[0]) || memberPageDirty || workflowsInProgress ||
+        refreshingResults || pending !== null || active || blocked) return;
+    refreshingResults = true;
+    try {
+      const response = await fetch("/api/data", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Cannot refresh the local results.");
+      if (result.revision !== revision && location.hash === route && !memberPageDirty &&
+          pending === null && !active && !blocked && !workflowsInProgress) {
+        const data = BCH.validateDatabase(result.data);
+        const changed = JSON.stringify([data.sheetResults, data.showResults, data.pointEntries]) !== resultState();
+        App.db = data;
+        revision = result.revision;
+        if (changed) App.render();
+      }
+      refreshErrorShown = false;
+    } catch (error) {
+      if (!refreshErrorShown) {
+        refreshErrorShown = true;
+        App.reportError(error);
+        App.toast("Could not refresh show results: " + error.message);
+      }
+    } finally { refreshingResults = false; }
+  };
+  App.startResultUpdates = () => {
+    if (resultUpdatesStarted) return;
+    resultUpdatesStarted = true;
+    window.addEventListener("storage", (event) => {
+      if (App.auth?.enabled || !App.sampleMode && location.protocol !== "file:" ||
+          event.key !== (App.sampleMode ? "bch-sample-empty-v1" : "bch-empty-v1") || !event.newValue) return;
+      browserSnapshot = event.newValue;
+      applyBrowserResults();
+    });
+    ["input", "change"].forEach((event) => document.addEventListener(event, markPageDirty));
+    window.addEventListener("hashchange", () => {
+      if (App.auth?.enabled) return;
+      memberPageDirty = false;
+      refreshResults();
+    });
+    document.addEventListener("visibilitychange", () => { if (!App.auth?.enabled) refreshResults(); });
+    window.addEventListener("online", refreshResults);
+    setInterval(refreshResults, 2000);
   };
   App.startAccountActivityTracking = () => {
     lastActivityAt = Date.now();
@@ -125,7 +203,7 @@
       ["pointerdown", "pointermove", "keydown", "input", "touchstart", "scroll"].forEach((event) => {
         document.addEventListener(event, noteActivity, { passive: true });
       });
-      ["input", "change"].forEach((event) => document.addEventListener(event, () => { memberPageDirty = true; }));
+      ["input", "change"].forEach((event) => document.addEventListener(event, markPageDirty));
       window.addEventListener("hashchange", () => {
         memberPageDirty = false;
         refreshMemberPage();
@@ -201,9 +279,10 @@
     if (App.sampleMode || location.protocol === "file:") {
       status("");
       App.save = () => {
-        try { browserSave(); }
+        try { browserSave(); browserSnapshot = null; }
         catch (error) { fail(error); }
       };
+      App.startResultUpdates();
       start();
       return;
     }
@@ -234,6 +313,7 @@
         }
       };
       status("");
+      App.startResultUpdates();
       window.addEventListener("beforeunload", (event) => {
         if (pending !== null || active || blocked) {
           event.preventDefault();

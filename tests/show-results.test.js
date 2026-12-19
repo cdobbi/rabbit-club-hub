@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const R = require("../js/show-results.js");
 const { sweepsPointsFor } = require("../workflow.js");
 const { createWorkflow } = require("../workflow.js");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
 
 const event = { id: "event", date: "2026-12-01" }, show = { arba: "ZOA1234" };
 const registrations = () => Array.from({ length: 5 }, (_, i) => ({
@@ -42,6 +45,9 @@ test("confirmation derives counts, display points and one watermarked leg exampl
   assert.match(html, /FOR DEMO PURPOSES ONLY/);
   assert.match(html, /NOT AN OFFICIAL ARBA CERTIFICATE/);
   assert.match(html, /Test &lt;club&gt;/);
+  assert.match(html, /RabbitClubHub · RCH/);
+  assert.match(html, /src="data:image\/png;base64,/);
+  assert.doesNotMatch(html, /src="assets\//);
   assert.doesNotMatch(html, /barcode|ShowPro|Easy2Show/i);
 });
 
@@ -54,6 +60,27 @@ test("absence changes counts and does not silently award a leg", () => {
   assert.equal(result.rows[0].displayPoints, 24);
   assert.equal(result.rows[0].demoLeg, false);
   assert.equal(result.rows[4].displayPoints, 0);
+});
+
+test("printable reports group every rabbit by breed without changing results or losing point-review details", () => {
+  const { entries, input } = prepared();
+  const rows = R.confirm(entries, input, details).rows.slice(0, 3);
+  rows[1].breed = "Dutch";
+  rows[0].comments = "Judge <note>";
+  rows[0].clubPoints = [{ club: "Breed club", points: null, status: "Needs club review" }];
+  const before = JSON.stringify(rows);
+  const html = R.documentHtml("Show report", R.report({
+    hostClub: "Test <club>", show: "Open A", division: "Open", arba: "ZOA1234",
+    date: "2026-12-01", city: "Test City", state: "UT", judge: "Test Judge", secretary: "Test Secretary",
+  }, rows));
+  assert.equal((html.match(/class="report-group"/g) || []).length, 2);
+  assert.equal((html.match(/class="report-row"/g) || []).length, 3);
+  for (const row of rows) assert.match(html, new RegExp(row.ear));
+  assert.match(html, /Test &lt;club&gt;/);
+  assert.match(html, /Judge &lt;note&gt;/);
+  assert.match(html, /Breed club: Needs club review/);
+  assert.match(html, /Test Secretary/);
+  assert.equal(JSON.stringify(rows), before);
 });
 
 test("confirmation rejects missing reviews, duplicate placements and contradictory specials", () => {
@@ -75,6 +102,18 @@ test("starter rules are reviewable and use class counts without changing legacy 
   assert.equal(sweepsPointsFor(table, "1st Place", 20), null);
   assert.equal(sweepsPointsFor([{ award: "BOB", base: 2, perRabbit: 1 }], "BOB", 20), 22);
   assert.throws(() => R.cleanPointsTable([{ award: "BOB", base: 0, perRabbit: 1, basis: "guess" }]), /basis/);
+});
+
+test("member result tables show only the signed-in demo household after shared updates", () => {
+  const App = { views: {}, actions: {}, clubInfoBound: true, esc: (value) => String(value ?? ""), fmt: (value) => value,
+    memberId: () => "H1", household: () => ({ people: [{ id: "P1" }] }), memberNav: () => "",
+    db: { showResults: [{ memberId: "P1", ear: "OWN", award: "BOB", variety: "Black" },
+      { memberId: "P2", ear: "OTHER", award: "BOB", variety: "Black" }], pointEntries: [], sanctions: [] } };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/shared.js"), "utf8"),
+    { App, window: { BCH: {}, addEventListener() {} } });
+  const html = App.views.myresults().html;
+  assert.match(html, /OWN/);
+  assert.doesNotMatch(html, /OTHER/);
 });
 
 test("confirmed sheets post to the selected breed club and email only each registration's results after commit", async () => {

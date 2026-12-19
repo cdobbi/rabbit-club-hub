@@ -31,7 +31,13 @@ Applied: control sheets follow each breed's structure (no varieties, varieties, 
 
 ## Still to confirm with a secretary
 
-**Document presentation (December 19, 2026):** the Secretary desk, control sheets, class counts, remark cards and exhibitor documents use a spreadsheet-leaning hybrid: fine gridlines, shaded headers, aligned values and understated panels, while retaining club headings and the demo-leg watermark. Matching MemberClubHub reports and downloadable documents share this presentation; photo review is unchanged.
+**Document presentation (December 19, 2026):** the Secretary desk, control sheets, class counts, remark cards and exhibitor documents use a compact spreadsheet-leaning layout: fine gridlines, shaded headers, tight rows, small headings, square corners and no nested report-card framing. All existing information, club identification and the demo-leg watermark are retained. Matching MemberClubHub reports and downloadable documents share this presentation; photo review is unchanged.
+
+**Certificate branding and report updates:** demo legs include the program logo with a compact purple-and-gold RabbitClubHub · RCH heading. Reports populate from secretary-confirmed results, not unreviewed OCR. Saved demo records update other open tabs immediately; authorized account report pages check for changes every two seconds without replacing edited forms. Demonstrations use fictional records.
+
+**Global data presentation:** MemberClubHub, HostClubHub and BreedClubHub share compact spreadsheet-style report, results, financial and points tables. Column headers remain visible on phones, with horizontal scrolling instead of stacked cards. Rabbit-entry and saved-rabbit forms use compact grid cells while retaining their existing fields, steps and controls. Unrelated page styling and certificate branding are unchanged.
+
+**Printed show reports:** an original traditional show-program layout uses a compact show header, exhibitor/judge/secretary details, breed-grouped rabbit rows and all existing result fields. Reports use landscape Letter pages, repeating column headings and intact result rows. Data grids alternate white and pale green, including saved HTML reports; printing retains those colors when background graphics are enabled.
 
 - The new photo-review and result-document workflow uses the supplied leg/report examples for information requirements, not their logos or proprietary artwork. Leg examples are watermarked **FOR DEMO PURPOSES ONLY** until ARBA's e-leg requirements are confirmed.
 - The starter points table uses ARBA display class multipliers as an editable proposal. Each breed club must review and save its own rules before automatic points posting.

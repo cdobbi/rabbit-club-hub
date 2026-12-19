@@ -684,7 +684,7 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
     const keyOf = (r) => r.requestId || `${r.hostClubId}|${r.date}`;
     const groups = [...new Set(results.map(keyOf))].map((key) => results.filter((r) => keyOf(r) === key));
     return { admin: true, area: "showreports", title: "Show reports", html: `<h1>Show reports</h1><p class="sub">Outcomes entered by host clubs.</p>
-${groups.map((rows) => `<div class="card"><h2>${mark(rows[0].breedLogo)}${esc(rows[0].hostClub)} · ${App.fmt(rows[0].date)}</h2><p class="sub">${esc(rows[0].city)}, ${esc(rows[0].state)} · received ${App.fmt(rows[0].enteredOn)}</p>
+${groups.map((rows) => `<div class="card club-show-report"><h2>${mark(rows[0].breedLogo)}${esc(rows[0].hostClub)} · ${App.fmt(rows[0].date)}</h2><p class="sub">${esc(rows[0].city)}, ${esc(rows[0].state)} · received ${App.fmt(rows[0].enteredOn)}</p>
 ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points", ""], rows.map((r) => `<tr><td>${esc(r.member)}</td>${resultCells(r)}<td><a data-act="pointsFromResult" data-id="${esc(r.id)}">Enter points</a></td></tr>`).join(""), "")}</div>`).join("") || exampleReport}` };
   };
   App.actions.pointsFromResult = (el) => {
@@ -699,7 +699,8 @@ ${sheet(["Exhibitor", "Show / division", "Sanction #", "Variety", "Ear #", "Awar
 
   /* ---------- Member: my show reports ---------- */
   V.myresults = () => {
-    const results = db().showResults || [];
+    const members = new Set([App.memberId(), ...(App.household(App.memberId())?.people || []).map((p) => p.id)]);
+    const results = (db().showResults || []).filter((r) => live() || members.has(r.memberId));
     return { admin: false, area: "myresults", title: "Show reports", html: `<h1>My show reports</h1>${App.memberNav("myresults")}
 ${sheet(["Date", "Host club", "Show / division", "Sanction #", "Variety", "Ear #", "Award", "Rabbits / exhibitors", "Points"],
       results.map((r) => `<tr><td>${App.fmt(r.date)}</td><td>${esc(r.hostClub)}<br><small>${mark(r.breedLogo)}${esc(r.breedClub)}</small></td>${resultCells(r)}</tr>`).join(""), "No show reports yet.")}

@@ -167,7 +167,24 @@ ${own.some((r) => r.demoLeg) ? `<button class="btn sm ghost" data-act="downloadS
 ${R.report(b, own)}${own.filter((r) => r.demoLeg).map((r) => R.leg(b, r)).join("")}</div>`;
     });
   }).join("");
-  App.actions.downloadShowDocument = (button) => {
+  let documentLogo;
+  const loadDocumentLogo = async () => {
+    if (documentLogo) return documentLogo;
+    const response = await fetch("assets/rabbitclubhub-logo.png");
+    if (!response.ok) throw new Error("Cannot load the certificate program logo.");
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== "string") return reject(new Error("Cannot embed the certificate program logo."));
+        documentLogo = reader.result;
+        resolve(documentLogo);
+      };
+      reader.onerror = () => reject(reader.error || new Error("Cannot read the certificate program logo."));
+      reader.readAsDataURL(blob);
+    });
+  };
+  App.actions.downloadShowDocument = async (button) => {
     const b = bundles()[Number(button.dataset.bundle)];
     const permitted = App.workspace === "show" ? b?.rows : b && memberRows(b);
     const rows = permitted?.filter((r) => r.registrationId === button.dataset.registration);
@@ -175,7 +192,11 @@ ${R.report(b, own)}${own.filter((r) => r.demoLeg).map((r) => R.leg(b, r)).join("
     const legs = button.dataset.kind === "legs";
     const html = legs ? rows.filter((r) => r.demoLeg).map((r) => R.leg(b, r)).join("") : R.report(b, rows);
     if (!html) return App.toast("No demo leg certificates for this registration.");
-    App.download((legs ? "demo-legs-" : "show-report-") + b.arba.replace(/[^A-Za-z0-9]/g, "") + ".html", R.documentHtml(legs ? "Demo leg certificates" : "Show report", html), "text/html");
+    try {
+      const logo = legs ? await loadDocumentLogo() : undefined;
+      App.download((legs ? "demo-legs-" : "show-report-") + b.arba.replace(/[^A-Za-z0-9]/g, "") + ".html",
+        R.documentHtml(legs ? "Demo leg certificates" : "Show report", html, logo), "text/html");
+    } catch (error) { App.reportError(error); App.toast(error.message); }
   };
   const myresults = App.views.myresults;
   App.views.myresults = () => {
