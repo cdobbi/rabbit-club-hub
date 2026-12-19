@@ -8,7 +8,7 @@
   let lastActivityAt = Date.now();
   let recordsRequest = 0, workflowsInProgress = 0, memberPageDirty = false;
   let resultUpdatesStarted = false, refreshingResults = false, refreshErrorShown = false, browserSnapshot = null;
-  const resultRefreshPages = new Set(["secretarydesk", "showreports", "myresults", "points"]);
+  const resultRefreshPages = new Set(["secretarydesk", "showreports", "myresults", "points", "showadmin", "showentries"]);
   const memberRefreshPages = new Set(["me", "memberships", "applications", "mysanctions", "myresults", "points", "registershows", "rabbits", "clubs"]);
   const claimCode = new URLSearchParams(location.search).get("claim");
   if (/^[0-9a-f]{32}$/.test(claimCode || "")) {
@@ -104,7 +104,9 @@
     return activityRequest;
   };
   App.flushAccountActivity = () => activityRequest;
-  const resultState = () => JSON.stringify([App.db.sheetResults, App.db.showResults, App.db.pointEntries]);
+  const resultState = (data = App.db) => JSON.stringify(["showadmin", "showentries"].includes(location.hash.slice(1).split("/")[0])
+    ? [data.registrations, data.applications, data.showCatalog, data.showClubs, data.events, data.demoBreedClubs, data.sheetResults, data.showResults, data.alerts]
+    : [data.sheetResults, data.showResults, data.pointEntries]);
   const markPageDirty = (event) => {
     if (resultRefreshPages.has(location.hash.slice(1).split("/")[0]) && event?.target && !event.target.closest("form")) return;
     memberPageDirty = true;
@@ -134,7 +136,7 @@
     if (!browserSnapshot || memberPageDirty || workflowsInProgress || document.visibilityState !== "visible") return;
     try {
       const data = BCH.validateDatabase(JSON.parse(browserSnapshot));
-      const changed = JSON.stringify([data.sheetResults, data.showResults, data.pointEntries]) !== resultState();
+      const changed = resultState(data) !== resultState();
       App.db = data;
       browserSnapshot = null;
       if (changed && resultRefreshPages.has(location.hash.slice(1).split("/")[0]) && document.visibilityState === "visible") App.render();
@@ -159,7 +161,7 @@
       if (result.revision !== revision && location.hash === route && !memberPageDirty &&
           pending === null && !active && !blocked && !workflowsInProgress) {
         const data = BCH.validateDatabase(result.data);
-        const changed = JSON.stringify([data.sheetResults, data.showResults, data.pointEntries]) !== resultState();
+        const changed = resultState(data) !== resultState();
         App.db = data;
         revision = result.revision;
         if (changed) App.render();

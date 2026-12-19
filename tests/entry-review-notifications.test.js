@@ -12,6 +12,7 @@ function fakePool(log) {
   const client = {
     async query(sql, params) {
       log.push({ sql, params });
+      if (sql.includes("SELECT show_id FROM rch_show_registrations")) return { rows: params[1] === HOST ? [{ show_id: SHOW }] : [] };
       if (sql.includes("SELECT show_id, member_id FROM rch_show_registrations")) return { rows: [{ show_id: SHOW, member_id: MEMBER }] };
       if (sql.includes("FROM rch_shows s JOIN rch_clubs h")) {
         return { rows: [{ id: SHOW, host_club_id: HOST, city: "Rhinelander", state: "WI", shows: [], entries_open: true, show_date: "2027-03-06", host_name: "Great Lakes Host", host_settings: null }] };
@@ -78,6 +79,23 @@ test("a workflow without a mailer reports email as not configured", async () => 
     console.error = original;
   }
   assert.ok(log.some((entry) => entry.sql === "COMMIT"));
+});
+
+test("host check-in persists in the locked registration without sending a review email", async () => {
+  const log = [];
+  const result = await createWorkflow(fakePool(log), AccountError).operate(host, "saveEntryCheckIn", { id: "R1", exhibitor: true, rabbits: [] });
+  assert.deepEqual(result, {});
+  const locked = queries(log, "SELECT show_id FROM rch_show_registrations")[0];
+  assert.match(locked.sql, /host_club_id = \$2 FOR UPDATE/);
+  assert.deepEqual(locked.params, ["R1", HOST]);
+  const saved = queries(log, "UPDATE rch_show_registrations SET data")[0];
+  assert.deepEqual(JSON.parse(saved.params[1]).checkIn, { exhibitor: true, rabbits: [] });
+  assert.equal(queries(log, "INSERT INTO rch_alerts").length, 0);
+  assert.ok(log.some((entry) => entry.sql === "COMMIT"));
+  await assert.rejects(() => createWorkflow(fakePool([]), AccountError).operate({ ...host, club_id: OTHER }, "saveEntryCheckIn",
+    { id: "R1", exhibitor: true, rabbits: [] }), /belonging/);
+  await assert.rejects(() => createWorkflow(fakePool([]), AccountError).operate({ workspace: "member", member_id: MEMBER, is_admin: false }, "saveEntryCheckIn",
+    { id: "R1", exhibitor: true, rabbits: [] }), /cannot do that/i);
 });
 
 test("alert dismissal is scoped to the signed-in member or club", async () => {

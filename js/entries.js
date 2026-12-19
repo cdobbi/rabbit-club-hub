@@ -167,6 +167,10 @@ ${exhibitor.rows.map((r) => {
         return `<section class="host-registration"><h2>${esc(event?.date)} · ${esc(event?.city)}</h2><p>${esc(r.id)} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a> · <a href="${esc(App.mailTo(r.email, `Your entry for ${event?.club || "our show"}`, [`Hi ${r.exhibitor},`, "", `Your entry for the ${event ? App.fmt(event.date) : ""} show has been reviewed. Status: ${shown(r.status)}.`, ...(r.reviewNote ? ["", `Note from the club: ${r.reviewNote}`] : []), "", `Thank you,`, `${event?.club || ""}`]))}">Email about this entry</a><br>Review: ${esc(shown(r.status))}<br>Entry payment: ${payment(r)}</p>
 ${!r.entryPayment && r.status !== "Withdrawn" ? `<details><summary>Record received payment</summary><form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.recordEntryPayment(this)"><label>Received amount (USD)<input name="amount" type="number" step="0.01" min="0.01" required></label><label>Method<select name="method"><option>Cash</option><option>Check</option><option>PayPal</option><option>Venmo</option><option>Zelle</option></select></label><label>Reference<input name="ref" maxlength="200" required></label><button class="btn sm" type="submit">Record receipt</button></form></details>` : ""}
 ${details(r)}${r.reviewNote ? `<p class="office-text">${esc(r.reviewNote)}</p>` : ""}
+${r.status !== "Withdrawn" ? `<form class="entry-checkin" data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.saveEntryCheckIn(this)">
+<label><input name="exhibitor" type="checkbox" ${r.checkIn?.exhibitor ? "checked" : ""}>Exhibitor checked in</label>
+${r.rabbits.map((rabbit) => `<label><input name="rabbit" type="checkbox" value="${esc(rabbit.ear)}" ${r.checkIn?.rabbits.includes(rabbit.ear) ? "checked" : ""}>Rabbit ${esc(rabbit.ear)} checked in</label>`).join("")}
+<button class="btn sm ghost" type="submit">Save check-in</button></form>` : ""}
 ${r.status !== "Withdrawn" ? `<form data-id="${esc(r.id)}" onsubmit="event.preventDefault();App.actions.reviewEntry(this)"><label>Review status<select name="status"><option ${r.status === "Reviewed (demo)" ? "selected" : ""} value="Reviewed (demo)">Reviewed</option><option ${r.status === "Needs correction" ? "selected" : ""}>Needs correction</option></select></label><label>Note to exhibitor<textarea name="note" rows="2" maxlength="2000">${esc(r.reviewNote)}</textarea></label><button class="btn sm ghost" type="submit">Save review</button></form>` : ""}</section>`;
       }).join("")}</details>`;
     }).join("") || '<p>No exhibitor registrations received for this club yet.</p>'}</div>` };
@@ -358,6 +362,22 @@ ${chosen.event.date <= today ? '<a class="btn sm" href="#sheetreview" data-go="s
     if (exhibitor) exhibitor.open = true;
   };
   App.refreshHostEntry = refreshHostEntry;
+  App.actions.saveEntryCheckIn = async (form) => {
+    const fields = new FormData(form);
+    const input = { id: form.dataset.id, exhibitor: fields.has("exhibitor"), rabbits: fields.getAll("rabbit") };
+    if (App.auth?.enabled) {
+      if (!(await App.workflow("saveEntryCheckIn", input))) return;
+    } else {
+      try {
+        B.saveEntryCheckIn(App.db, club().id, input.id, input);
+        App.audit("Entry check-in saved", input.id);
+        await App.flushData?.();
+        if (App.dataSaveFailed?.()) return;
+      } catch (error) { App.reportError(error); App.toast(error.message); return; }
+    }
+    App.toast("Check-in saved.");
+    refreshHostEntry(form);
+  };
   App.actions.recordEntryPayment = (form) => {
     try {
       const f = Object.fromEntries(new FormData(form));

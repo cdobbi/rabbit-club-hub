@@ -1602,6 +1602,17 @@ function createWorkflow(pool, ErrorClass, mailer = { send: async () => ({ status
       return {};
     },
 
+    async saveEntryCheckIn(client, account, body) {
+      role(account, "show");
+      const { rows: [reg] } = await client.query("SELECT show_id FROM rch_show_registrations WHERE id = $1 AND host_club_id = $2 FOR UPDATE", [body.id, account.club_id]);
+      if (!reg) fail("Choose an active registration belonging to this host club.");
+      const { db } = await entriesDb(client, reg.show_id, null);
+      let row;
+      try { row = B.saveEntryCheckIn(db, account.club_id, body.id, body); } catch (error) { fail(error.message); }
+      await saveRegistration(client, row);
+      return {};
+    },
+
     async reviewRegistration(client, account, body) {
       role(account, "show");
       const { rows: [reg] } = await client.query("SELECT show_id, member_id FROM rch_show_registrations WHERE id = $1 AND host_club_id = $2 FOR UPDATE", [body.id, account.club_id]);

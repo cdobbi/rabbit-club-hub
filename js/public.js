@@ -71,50 +71,44 @@
     } else draft.beneficiary = name;
     return true;
   };
-  App.promptRecipient = (kind) => {
-    const draft = kind === "join" ? App.ui.join : App.ui.rq;
-    if (draft.recipientChoice) return;
-    const dialog = App.$("#recipient-dialog"), form = App.$("#recipient-form");
-    form.reset();
-    App.$("#recipient-other").hidden = true;
-    App.$("#recipient-membership").hidden = kind !== "join";
-    App.$("#recipient-error").hidden = true;
-    const updateRecipient = () => {
-      const other = form.elements.recipient.value === "other";
-      App.$("#recipient-other").hidden = !other;
-      const status = App.$("#recipient-status");
-      status.hidden = true;
-      if (kind !== "join" || !form.elements.recipient.value) return;
-      const name = other ? form.elements.name.value.trim() : App.household(App.memberId()).people[0].name;
-      if (!name) return;
-      const matches = other ? B.findMembershipMatches(db(), draft.clubKey, memberLookup(form)) : [];
-      const match = other ? matches.length === 1 ? matches[0] : null : ownMembership(draft.clubKey);
-      if (match) {
-        status.textContent = !match.expires ? `${other ? "Membership for " + match.person.name : "Your membership"} has no expiration date. Contact the secretary before paying.`
-          : `${other ? match.person.name + "'s membership" : "Your membership"} ${match.expires < App.today() ? "expired" : "expires"} ${App.fmt(match.expires)}.${match.expires >= App.today() ? " An early renewal adds time after that date." : ""}`;
-        status.hidden = false;
-      } else if (other && matches.length > 1) {
-        status.textContent = "More than one membership matches this name. The secretary will confirm the correct record.";
-        status.hidden = false;
-      }
-    };
-    form.onchange = updateRecipient;
-    form.oninput = updateRecipient;
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const showError = (message) => { const el = App.$("#recipient-error"); el.textContent = message; el.hidden = false; };
-      if (!App.applyRecipient(kind, draft, form, showError)) return;
-      dialog.close();
-      App.render();
-    };
-    dialog.oncancel = (event) => { event.preventDefault(); App.actions.cancelRecipient(); };
-    dialog.showModal();
+  /* First step of the Join / renew page: Me (preselected) or another individual, with a live note about any matching membership. */
+  const recipientStep = (club) => `<h1>Join or renew</h1><p class="sub">${esc(club.name)}</p>
+<p class="sub join-back"><a href="#memberships" data-go="memberships">← My memberships</a></p>
+<form id="join-who" onsubmit="event.preventDefault();App.actions.submitRecipient()" oninput="App.updateRecipientForm(this)" onchange="App.updateRecipientForm(this)">
+<fieldset class="join-type"><legend>Who is this for?</legend><label><input type="radio" name="recipient" value="self" checked> Me</label><label><input type="radio" name="recipient" value="other"> Another individual</label></fieldset>
+<div class="join-other" hidden>
+<label>Name<input name="name" maxlength="200" autocomplete="off"></label>
+<label>Member's email (optional)<input name="memberEmail" type="email" maxlength="254"></label>
+<label>Member's phone (optional, 10 digits)<input name="memberPhone" type="tel" maxlength="100"></label>
+<label>Membership number (optional)<input name="number" maxlength="200"></label>
+<label>Already a member?<select name="existing"><option value="">Choose one</option><option value="no">No</option><option value="yes">Yes</option><option value="unknown">Not sure</option></select></label>
+</div>
+<p id="recipient-status" role="status" hidden></p>
+<p id="join-who-error" class="err" role="alert" hidden></p>
+<button class="btn sm" type="submit">Continue</button></form>`;
+  App.updateRecipientForm = (form) => {
+    const draft = App.ui.join, other = form.elements.recipient.value === "other";
+    form.querySelector(".join-other").hidden = !other;
+    const status = App.$("#recipient-status");
+    status.hidden = true;
+    const name = other ? form.elements.name.value.trim() : App.household(App.memberId()).people[0].name;
+    if (!name) return;
+    const matches = other ? B.findMembershipMatches(db(), draft.clubKey, memberLookup(form)) : [];
+    const match = other ? matches.length === 1 ? matches[0] : null : ownMembership(draft.clubKey);
+    if (match) {
+      status.textContent = !match.expires ? `${other ? "Membership for " + match.person.name : "Your membership"} has no expiration date. Contact the secretary before paying.`
+        : `${other ? match.person.name + "'s membership" : "Your membership"} ${match.expires < App.today() ? "expired" : "expires"} ${App.fmt(match.expires)}.${match.expires >= App.today() ? " An early renewal adds time after that date." : ""}`;
+      status.hidden = false;
+    } else if (other && matches.length > 1) {
+      status.textContent = "More than one membership matches this name. The secretary will confirm the correct record.";
+      status.hidden = false;
+    }
   };
-  App.actions.cancelRecipient = () => {
-    App.$("#recipient-dialog").close();
-    App.ui.join = null;
-    App.ui.rq = null;
-    App.go("welcome");
+  App.actions.submitRecipient = () => {
+    const form = App.$("#join-who"), error = App.$("#join-who-error");
+    error.hidden = true;
+    const showError = (message) => { error.textContent = message; error.hidden = false; };
+    if (App.applyRecipient("join", App.ui.join, form, showError)) App.render();
   };
   const typeCounts = (e) => ["Open", "Youth"].map((type) => [type, e.shows.filter((s) => s.type === type).length]).filter(([, n]) => n).map(([type, n]) => `${type}${n > 1 ? " ×" + n : ""}`).join(" · ");
   const payTarget = (club) => club || db().club;
@@ -948,11 +942,10 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
   /* ---------- Join / renew: one page ---------- */
   const newJoin = (clubKey = "breed") => ({ clubKey, householdId: App.memberId(), requesterHouseholdId: App.memberId(), action: "new", plan: "Individual", years: 1, region: "Domestic", people: [{ name: "", division: "Adult", dob: "" }], email: "", phone: "", address: "", state: "", country: "USA", payment: clubKey === "breed" ? "Card (demo)" : "Check", rabbitry: "", committee: false, directoryListing: false, notes: "", consent: false, err: "" });
   App.newJoin = newJoin;
-  /* With the club lists available, "who is this for" is asked at the top of the Join a club page; otherwise the dialog is used. */
+  /* With the club lists available, "who is this for" is asked at the top of the Join a club page; otherwise it is the first step of the join form. */
   App.promptJoin = (key) => {
     if (App.ui.join?.recipientChoice) return;
-    if (App.db.hostClubs) { App.ui.joinType = App.ui.joinTypeOnEntry = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("clubs"); return; }
-    App.promptRecipient("join");
+    if (App.db.hostClubs) { App.ui.joinType = App.ui.joinTypeOnEntry = key === "breed" ? "breed" : "host"; App.ui.join = null; App.go("clubs"); }
   };
   App.actions.startRenewal = (el) => {
     const h = App.household(App.memberId());
@@ -966,6 +959,7 @@ ${passwordField("confirm-new-password", "Confirm new password", "new-password")}
     const club = B.membershipClubs(db()).find((c) => c.key === key);
     if (!club) return pub("join", '<h1>Club not found</h1><a data-go="memberships">Choose a club</a>', "Join / Renew");
     const j = App.ui.join?.clubKey === key ? App.ui.join : (delete App.ui.steps["join-steps"], App.ui.join = newJoin(key));
+    if (!j.recipientChoice) return pub("join", recipientStep(club), "Join / Renew", () => App.promptJoin(key));
     const breed = key === "breed";
     let amount, feeError = "";
     try { amount = B.applicationAmount(db(), Object.assign({}, j, { date: App.today() })); }

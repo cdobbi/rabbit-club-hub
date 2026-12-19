@@ -51,6 +51,56 @@ test("host entry fee drives owed, received and due per registration and rejects 
   assert.equal(B.validateDatabase(JSON.parse(JSON.stringify(db))).showClubs.find((r) => r.id === c.id).entryFee, 4.5);
 });
 
+test("check-in is separate from review and payments, rejects foreign/withdrawn entries and survives backups", () => {
+  const { db, e, c, input } = setup(), row = B.submitRegistration(db, e.id, input, B.TODAY);
+  const before = JSON.stringify({ status: row.status, payments: db.payments });
+  B.saveEntryCheckIn(db, c.id, row.id, { exhibitor: true, rabbits: [] });
+  assert.deepEqual(B.hostEventPreview(db, c.id, e.id), { rabbits: 1, checkedRabbits: 0, exhibitors: 1, checkedExhibitors: 1 });
+  B.saveEntryCheckIn(db, c.id, row.id, { exhibitor: false, rabbits: ["test-1"] });
+  assert.deepEqual(B.hostEventPreview(db, c.id, e.id), { rabbits: 1, checkedRabbits: 1, exhibitors: 1, checkedExhibitors: 0 });
+  assert.equal(JSON.stringify({ status: row.status, payments: db.payments }), before);
+  const snapshot = JSON.stringify(db);
+  for (const checkIn of [{ exhibitor: "false", rabbits: [] }, { exhibitor: true, rabbits: ["UNKNOWN"] }, { exhibitor: true, rabbits: ["TEST-1", "test-1"] }]) {
+    assert.throws(() => B.saveEntryCheckIn(db, c.id, row.id, checkIn), /check.in|rabbits/i);
+    assert.equal(JSON.stringify(db), snapshot);
+  }
+  assert.throws(() => B.saveEntryCheckIn(db, "other-club", row.id, { exhibitor: true, rabbits: [] }), /belonging/);
+  const restored = B.validateDatabase(JSON.parse(snapshot));
+  assert.deepEqual(restored.registrations[0].checkIn, row.checkIn);
+  restored.registrations[0].checkIn.rabbits = ["UNKNOWN"];
+  assert.throws(() => B.validateDatabase(restored), /registered|registration/);
+  B.withdrawRegistration(db, row.householdId, row.id);
+  assert.throws(() => B.saveEntryCheckIn(db, c.id, row.id, { exhibitor: true, rabbits: [] }), /active registration/);
+  assert.deepEqual(B.hostEventPreview(db, c.id, e.id), { rabbits: 0, checkedRabbits: 0, exhibitors: 0, checkedExhibitors: 0 });
+});
+
+test("event preview counts 367 rabbits and 98 exhibitors once across multiple shows, with independent attendance totals", () => {
+  const { db, e, c, input } = setup(), original = db.households[0];
+  e.shows = [e.shows[0], { ...e.shows[0], name: "Open B", arba: "ZOB1234" }];
+  db.households = Array.from({ length: 98 }, (_, i) => ({ ...structuredClone(original), id: "H" + i,
+    people: [{ ...original.people[0], id: "P" + i, name: "Exhibitor " + i }] }));
+  let remaining = 303;
+  for (const [i, household] of db.households.entries()) {
+    const rabbits = Array.from({ length: i < 73 ? 4 : 3 }, (_, j) => ({ ...input.rabbits[0], ear: `EAR${i}-${j}`, shows: e.shows.map((show) => show.arba) }));
+    const row = B.submitRegistration(db, e.id, { ...input, householdId: household.id, exhibitorId: household.people[0].id, rabbits }, B.TODAY);
+    const checked = row.rabbits.slice(0, remaining).map((rabbit) => rabbit.ear);
+    remaining -= checked.length;
+    B.saveEntryCheckIn(db, c.id, row.id, { exhibitor: i < 92, rabbits: checked });
+  }
+  assert.deepEqual(B.hostEventPreview(db, c.id, e.id), { rabbits: 367, checkedRabbits: 303, exhibitors: 98, checkedExhibitors: 92 });
+  assert.doesNotThrow(() => B.validateDatabase(JSON.parse(JSON.stringify(db))));
+  assert.throws(() => B.hostEventPreview(db, "other-club", e.id), /belonging/);
+});
+
+test("editing registrations removes obsolete rabbit check-ins and clears attendance when the exhibitor changes", () => {
+  const { db, e, c, h, input } = setup(), row = B.submitRegistration(db, e.id, input, B.TODAY);
+  B.saveEntryCheckIn(db, c.id, row.id, { exhibitor: true, rabbits: ["TEST-1"] });
+  B.updateRegistration(db, h.id, row.id, { ...input, rabbits: [{ ...input.rabbits[0], ear: "NEW" }] }, B.TODAY);
+  assert.deepEqual(row.checkIn, { exhibitor: true, rabbits: [] });
+  B.updateRegistration(db, h.id, row.id, { ...input, exhibitorId: h.people[1].id }, B.TODAY);
+  assert.equal(row.checkIn, undefined);
+});
+
 test("simulated Stripe payments track the correct registration and cannot be duplicated", () => {
   const { db, e, c, h, input } = setup();
   c.entryFee = 4.5;

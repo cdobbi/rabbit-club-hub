@@ -55,10 +55,6 @@ header{background:repeating-radial-gradient(circle at 80% 22%,transparent 0 86px
 .pricing-details p{font-size:14px}
 #email-dialog{width:min(560px,calc(100% - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:22px;color:var(--ink);background:var(--card)}
 #email-dialog::backdrop{background:#00000070}
-#recipient-dialog{width:min(520px,calc(100% - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:22px;color:var(--ink);background:var(--card)}
-#recipient-dialog::backdrop{background:#00000070}
-#recipient-dialog input[type="radio"],#recipient-dialog input[type="checkbox"]{width:auto;margin-right:8px}
-#recipient-dialog label{display:block;margin:10px 0}
 #email-dialog p{font-size:14px}
 #show-club{max-width:360px}
 .report-link{padding:0;border:0;background:none;color:var(--brand);font:inherit;cursor:pointer;text-decoration:underline}
@@ -994,3 +990,20 @@ body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) ma
 body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .club-show-report :is(th,td){white-space:normal;overflow-wrap:anywhere;font-size:10px;print-color-adjust:exact}
 body:is([data-workspace=member],[data-workspace=breed],[data-workspace=show]) main .club-show-report table :is(th,td):last-child{display:none}
 }
+body[data-workspace=show] main .host-summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:4px;margin:6px 0 12px}
+body[data-workspace=show] main .host-summary-card{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px solid #c8cbd0;background:#fff;color:var(--ink);text-decoration:none}
+body[data-workspace=show] main .host-summary-card:nth-child(even){background:#edf7ef}
+body[data-workspace=show] main .host-summary-card b{font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+body[data-workspace=show] main .host-summary-card span{font-size:12px;line-height:1.25}
+body[data-workspace=show] main .host-summary-card:hover{border-color:var(--brand)}
+body[data-workspace=show] main .host-show-preview{padding:6px 8px;border:1px solid #c8cbd0;background:#fff}
+body[data-workspace=show] main .host-show-preview h2{margin:0 0 4px;font-family:inherit;font-size:14px}
+body[data-workspace=show] main .host-show-preview>label{display:flex;align-items:center;gap:6px;margin:0;min-width:0}
+body[data-workspace=show] main .host-show-preview select{min-width:0;flex:1;padding:3px 5px;font-size:13px;border-radius:0}
+body[data-workspace=show] main .host-show-preview dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:6px 0 0}
+body[data-workspace=show] main .host-show-preview dl>div{padding:4px 6px;border:1px solid #c8cbd0}
+body[data-workspace=show] main .host-show-preview dl>div:nth-child(even){background:#edf7ef}
+body[data-workspace=show] main .host-show-preview dt{font-size:12px;line-height:1.25}
+body[data-workspace=show] main .host-show-preview dd{margin:2px 0 0;font-size:20px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+body[data-workspace=show] main .host-registration .entry-checkin input[type=checkbox]{width:auto}
+@media(max-width:600px){body[data-workspace=show] main .host-show-preview dl{grid-template-columns:repeat(2,minmax(0,1fr))}}

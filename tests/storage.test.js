@@ -154,7 +154,7 @@ test("older record requests cannot overwrite newer records or a signed-out sessi
 });
 
 test("open host, breed and member result pages refresh without rerendering unchanged data or replacing edits", async () => {
-  for (const [workspace, route] of [["show", "#secretarydesk/reports"], ["breed", "#showreports"], ["member", "#myresults"]]) {
+  for (const [workspace, route] of [["show", "#secretarydesk/reports"], ["breed", "#showreports"], ["member", "#myresults"], ["show", "#showadmin"], ["show", "#showentries"]]) {
     const documentEvents = {}, windowEvents = {}, timers = new Map();
     let renders = 0, loads = 0;
     const App = { actions: {}, auth: { enabled: true, session: { workspace, club_id: "club" } },
@@ -165,7 +165,12 @@ test("open host, breed and member result pages refresh without rerendering uncha
       window: { addEventListener(name, fn) { windowEvents[name] = fn; } },
       setInterval(fn, delay) { timers.set(delay, fn); } };
     vm.runInNewContext(await fs.readFile(path.join(__dirname, "..", "js", "storage.js"), "utf8"), context);
-    App.loadRecords = async () => { loads++; App.db.showResults = [{ ear: "TEST", award: "BOB" }]; return true; };
+    App.loadRecords = async () => {
+      loads++;
+      if (route === "#showadmin" || route === "#showentries") App.db.registrations = [{ id: "REG1", checkIn: { exhibitor: true, rabbits: ["TEST"] } }];
+      else App.db.showResults = [{ ear: "TEST", award: "BOB" }];
+      return true;
+    };
     App.startResultUpdates();
     await timers.get(2000)();
     assert.equal(renders, 1, workspace);

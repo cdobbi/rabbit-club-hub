@@ -188,6 +188,10 @@ This is **not authentication or club-level authorization**. Mock accounts do not
 
 ### Exhibitor registration at participating area clubs
 
+**HostClubHub → Shows & sanctions** includes compact clickable work-summary cards and an event-wide **Show preview**. The preview counts each registered rabbit and exhibitor once across that event's individual shows, alongside their separately saved check-in totals. Under **Entries**, the host can check in an exhibitor and select the rabbits present, then **Save check-in**. Check-in records arrival before judging, usually that morning; it does not review an entry, record payment or complete results. Withdrawn registrations are excluded from totals.
+
+Summary cards count pending entry reviews and membership applications, sanction requests awaiting approval, dated-today-or-earlier registered individual shows without confirmed results, distinct show-to-breed-club deliveries, unpaid entry/application balances, and registration corrections/report-handoff issues. Reports sent deduplicates confirmed outcomes and handoffs for the same date, individual ARBA show and recipient club; it is not an email-delivery count. Cards open the related existing pages; sanctions/report links select the first relevant breed club. Visible overview/entry pages refresh through the existing shared-record mechanisms without replacing edited forms.
+
 Reports, results, financial/points ledgers and rabbit-registration screens share a compact spreadsheet style across MemberClubHub, HostClubHub and BreedClubHub. Tables retain their column headers on phones and scroll horizontally rather than becoming stacked cards. Entry forms use tight grid cells without changing their fields, validation or step controls.
 
 Data rows alternate white and pale green. Printed show reports use an original traditional show-program layout: compact show and exhibitor details, breed sections, repeating column headings and landscape Letter pages. Downloaded HTML uses the same layout and colors. Enable background graphics in the browser's print dialog to retain row shading.
@@ -220,7 +224,7 @@ After secretary confirmation, the posting page shows the saved results immediate
 
 Local/sample mode saves confirmed results with the local records and can post eligible points for its primary breed-club workspace. Other example clubs remain points-review cases, and no email is sent in sample mode. Official e-leg issuance awaits ARBA's requirements and approval; complete breed/class eligibility and host-defined display award/tie rules still require confirmation.
 
-**Deferred phase: full show management.** Paid entries, check-in, official class rules, judging, results and show finances remain future work. Local entry submission/review is not a complete show-management engine.
+**Deferred phase: full show management.** Paid entries, official class rules, judging, results and show finances remain future work. Local entry submission/review is not a complete show-management engine.
 
 ### Umbrella-name check
 

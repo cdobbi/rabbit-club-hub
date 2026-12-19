@@ -833,6 +833,10 @@
     const fields = registrationFields(db, event, { ...input, householdId });
     const others = db.registrations.filter((r) => r.catalogId === row.catalogId && r.exhibitorId === fields.exhibitorId && r.householdId === householdId && r.status !== "Withdrawn" && r.id !== id);
     if (fields.rabbits.some((rabbit) => others.some((r) => r.rabbits.some((old) => old.ear.trim().toUpperCase() === rabbit.ear && old.shows.some((s) => rabbit.shows.includes(s)))))) throw new Error("This exhibitor already has that rabbit entered in the same show in another registration.");
+    if (row.checkIn) {
+      if (row.exhibitorId !== fields.exhibitorId) delete row.checkIn;
+      else row.checkIn.rabbits = row.checkIn.rabbits.filter((ear) => fields.rabbits.some((rabbit) => rabbit.ear === ear));
+    }
     Object.assign(row, fields, { status: "Pending review", reviewNote: "" });
     return row;
   }
@@ -850,6 +854,38 @@
     if (!row || row.status === "Withdrawn") throw new Error("Select a current registration for your household.");
     row.status = "Withdrawn";
     return row;
+  }
+  const earKey = (rabbit) => String(rabbit?.ear ?? "").trim().toUpperCase();
+  function checkInFields(row, input) {
+    if (!input || typeof input.exhibitor !== "boolean" || !Array.isArray(input.rabbits) ||
+        input.rabbits.some((ear) => typeof ear !== "string")) throw new Error("Choose an exhibitor check-in status and registered rabbits.");
+    const rabbits = input.rabbits.map((ear) => ear.trim().toUpperCase());
+    if (new Set(rabbits).size !== rabbits.length || rabbits.some((ear) => !row.rabbits.some((rabbit) => earKey(rabbit) === ear))) {
+      throw new Error("Check in only rabbits from this registration, without duplicates.");
+    }
+    return { exhibitor: input.exhibitor, rabbits };
+  }
+  function saveEntryCheckIn(db, clubId, id, input) {
+    const row = db.registrations.find((r) => r.id === id && r.showClubId === clubId);
+    if (!row || row.status === "Withdrawn") throw new Error("Choose an active registration belonging to this host club.");
+    row.checkIn = checkInFields(row, input);
+    return row;
+  }
+  function hostEventPreview(db, clubId, eventId) {
+    const event = db.showCatalog.find((e) => e.id === eventId && e.showClubId === clubId);
+    if (!event) throw new Error("Choose an event belonging to this host club.");
+    const exhibitors = new Set(), checkedExhibitors = new Set(), rabbits = new Set(), checkedRabbits = new Set();
+    for (const row of db.registrations.filter((r) => r.showClubId === clubId && r.catalogId === eventId && r.status !== "Withdrawn")) {
+      const who = JSON.stringify([row.householdId, row.exhibitorId]);
+      exhibitors.add(who);
+      if (row.checkIn?.exhibitor) checkedExhibitors.add(who);
+      for (const rabbit of row.rabbits) {
+        const key = JSON.stringify([row.householdId, row.exhibitorId, earKey(rabbit)]);
+        rabbits.add(key);
+        if (row.checkIn?.rabbits.includes(earKey(rabbit))) checkedRabbits.add(key);
+      }
+    }
+    return { rabbits: rabbits.size, checkedRabbits: checkedRabbits.size, exhibitors: exhibitors.size, checkedExhibitors: checkedExhibitors.size };
   }
   function validateRegistrations(db) {
     if (!Array.isArray(db.registrations)) throw new Error("Invalid show registration records.");
@@ -874,6 +910,7 @@
       officeDate(r.date);
       officeText(r.reviewNote, "a review note", 2000, r.status !== "Needs correction");
       officeText(r.exhibitor, "an exhibitor name", 200);
+      if (r.checkIn !== undefined) checkInFields(r, r.checkIn);
       if (r.entryPayment !== undefined) {
         const p = r.entryPayment;
         if (!p || !Number.isFinite(p.amount) || p.amount <= 0 || !["Cash", "Check", "PayPal", "Venmo", "Zelle", "Stripe (demo)"].includes(p.method)) throw new Error("Invalid recorded entry payment.");
@@ -930,7 +967,7 @@
     });
   }
 
-  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, isRrca, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, updateRegistration, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
+  const api = { today, personName, contactEmail, contactPhone, PAYMENT_METHODS, paymentMethods, payOptions, paymentLinks, savePaymentSettings, SERVICE_PRICING, breedServiceFee, membershipFee, membershipPeopleError, POINT_CATEGORIES, RULE_SOURCES, isRrca, ageOn, ageEligibilityError, membershipClubs, clubApplications, findMembershipMatches, membershipExpiry, applicationAmount, submitMembership, reviewMembership, simulateCardPayment, savePointEntry, pointsLedger, standings, saveHostContact, addJudgingDate, saveHostSettings, entryBalance, recordEntryPayment, simulateStripeEntryPayment, ensureWorkspaces, reportBreedClubs, reportContext, validateDatabase, entryEvent, publishedHostEvents, openEntryEvents, setEntriesOpen, submitRegistration, reviewRegistration, withdrawRegistration, updateRegistration, saveEntryCheckIn, hostEventPreview, officeScope, officeRows, saveOfficeRecord, shareMinutes, resetDemoRecords, handoffReport, reportReceived, setReportHandoffStatus, feeFor, eventTotal, issueSanctions, addPayment, nextId, buildSeed };
   root.BCH = Object.assign(root.BCH || {}, api);
   Object.defineProperty(api, "TODAY", { enumerable: true, get: today });
   Object.defineProperty(root.BCH, "TODAY", { enumerable: true, configurable: true, get: today });

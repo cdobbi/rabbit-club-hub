@@ -8,7 +8,7 @@
 <meta name="rch-server" content="">
 <title>Rabbit Club Hub</title>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=17">
-<link rel="stylesheet" href="css/styles.css?v=green-reports-7">
+<link rel="stylesheet" href="css/styles.css?v=inline-who-9">
 </head>
 <body>
 <div id="app-error" class="app-error" role="alert" hidden>
@@ -49,26 +49,6 @@
  <div id="help-body"></div>
  <form method="dialog"><button class="btn" autofocus>Got it</button></form>
 </dialog>
-<dialog id="recipient-dialog" aria-labelledby="recipient-title">
- <form id="recipient-form">
-  <h2 id="recipient-title">Who is this for? <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h2>
-  <label><input type="radio" name="recipient" value="self" required> Me</label>
-  <label><input type="radio" name="recipient" value="other" required> Another individual</label>
-  <div id="recipient-other" hidden>
-   <label>Name<input name="name" maxlength="200" autocomplete="off"></label>
-   <div id="recipient-membership" hidden>
-    <label>Member's email (optional)<input name="memberEmail" type="email" maxlength="254"></label>
-    <label>Member's phone (optional, 10 digits)<input name="memberPhone" type="tel" maxlength="100"></label>
-    <label>Membership number (optional)<input name="number" maxlength="200"></label>
-    <label>Already a member?<select name="existing"><option value="">Choose one</option><option value="no">No</option><option value="yes">Yes</option><option value="unknown">Not sure</option></select></label>
-   </div>
-  </div>
-  <p id="recipient-status" role="status" hidden></p>
-  <p id="recipient-error" class="err" role="alert" hidden></p>
-  <button class="btn" type="submit">Continue</button>
-  <button class="btn ghost" type="button" data-act="cancelRecipient">Cancel</button>
- </form>
-</dialog>
 <dialog id="membership-email-dialog" aria-labelledby="membership-email-title">
  <h2><span id="membership-email-title">Membership renewal email</span> <button type="button" class="help-btn" data-act="showHelp" aria-label="How this page works" title="How this page works">💡</button></h2>
  <form id="membership-email-form" onsubmit="event.preventDefault();App.actions.sendMembershipReminder(this)">
@@ -88,7 +68,7 @@
   <div class="quick-actions"><button class="btn" type="submit">Draft for all judges</button><button class="btn ghost" type="button" data-act="closeJudgeEmail">Close</button></div>
  </form>
 </dialog>
-<script src="js/data.js?v=pricing-18-1"></script>
+<script src="js/data.js?v=inline-who-9"></script>
 <script src="js/breeds.js?v=sheets-15"></script>
 <script src="js/show-results.js?v=green-reports-6"></script>
 <script src="js/integrity.js?v=manual-handoff-1"></script>
@@ -97,14 +77,14 @@
 <script src="js/email.js?v=direct-email-1"></script>
 <script src="js/admin.js?v=billing-notice-1"></script>
 <script src="js/records.js?v=workspace-2"></script>
-<script src="js/public.js?v=admin-clubs-1"></script>
-<script src="js/workspaces.js?v=sheets-15"></script>
-<script src="js/entries.js?v=sheet-results-1"></script>
+<script src="js/public.js?v=inline-who-9"></script>
+<script src="js/workspaces.js?v=host-overview-8"></script>
+<script src="js/entries.js?v=host-overview-8"></script>
 <script src="js/portal.js?v=billing-notice-1"></script>
 <script src="js/shared.js?v=green-reports-6"></script>
 <script src="js/secretary-results.js?v=live-results-4"></script>
 <script src="js/opening.js?v=opening-10"></script>
-<script src="js/storage.js?v=live-results-4"></script>
+<script src="js/storage.js?v=host-overview-8"></script>
 <script>App.start();</script>
 </body>
 </html>

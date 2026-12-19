@@ -6,6 +6,67 @@
   const showView = (area, html, title) => ({ workspace: "show", admin: false, area, html, title });
   const currentClub = () => db().showClubs.find((c) => c.id === App.ui.showClubId) || db().showClubs[0];
   const clubPicker = () => `<p class="sub">Host club: ${esc(currentClub().name)}</p>`;
+  App.hostSummary = () => {
+    const c = currentClub(), registrations = db().registrations.filter((r) => r.showClubId === c.id && r.status !== "Withdrawn");
+    const applications = B.clubApplications(db(), c.id).filter((a) => a.status === "Pending review");
+    const requests = B.reportBreedClubs(db()).flatMap((breed) => breed.events.filter((e) => e.club === c.name).map((event) => ({ breedId: breed.id, event })));
+    const pending = requests.filter(({ event }) => event.status === "requested");
+    const issues = requests.filter(({ event }) => ["save-error", "invalid"].includes(App.ui.reportHandoffStates?.[event.id]) || event.reportHandoffOverride?.status === "issue");
+    const sent = new Set();
+    const deliveries = requests.filter(({ event }) => (event.reportDelivery || event.report === "processed") && !["save-error", "invalid"].includes(App.ui.reportHandoffStates?.[event.id]));
+    for (const { breedId, event } of deliveries) {
+      for (const show of event.shows) sent.add(JSON.stringify([event.date, show.arba, breedId]));
+    }
+    for (const result of (db().showResults || []).filter((r) => r.hostClubId === c.id)) {
+      const recipient = requests.find(({ event }) => event.id === result.requestId);
+      sent.add(JSON.stringify([result.date, result.arba, recipient?.breedId || result.breedClubId || result.requestId]));
+      if (recipient && !deliveries.includes(recipient)) deliveries.push(recipient);
+    }
+    const unconfirmed = db().showCatalog.filter((e) => e.showClubId === c.id && e.date <= App.today()).flatMap((e) =>
+      e.shows.filter((show) => registrations.some((r) => r.catalogId === e.id && r.rabbits.some((rabbit) => rabbit.shows.includes(show.arba))) &&
+        !(db().sheetResults || []).some((b) => b.showId === e.id && b.arba === show.arba)).map((show) => ({ event: e, show })));
+    const unpaidEntries = registrations.filter((r) => B.entryBalance(db(), r)?.due > 0);
+    const unpaidApplications = applications.filter((a) => a.amount > 0 && !["Recorded", "Partially refunded"].includes(a.paymentStatus));
+    const corrections = registrations.filter((r) => r.status === "Needs correction");
+    return { entries: registrations.filter((r) => r.status === "Pending review").length, applications: applications.length,
+      sanctions: pending.length, results: unconfirmed.length, reports: sent.size,
+      unpaid: unpaidEntries.length + unpaidApplications.length, issues: issues.length + corrections.length,
+      pending, deliveries, unconfirmed, reportIssues: issues, unpaidEntries };
+  };
+  const summaryCards = () => {
+    const counts = App.hostSummary();
+    return `<div class="host-summary-cards no-print">${[
+      ["entries", "Entries to review", "showentries"], ["applications", "Membership applications", "showapplications"],
+      ["sanctions", "Sanctions awaiting approval", "showadmin"], ["results", "Shows needing results", "secretarydesk"],
+      ["reports", "Reports sent", "showadmin"], ["unpaid", "Unpaid balances", "showentries"], ["issues", "Issues to resolve", "showadmin"],
+    ].map(([kind, label, route]) => `<a class="host-summary-card" href="#${route}" data-act="openHostSummary" data-kind="${kind}"><b>${counts[kind]}</b><span>${label}</span></a>`).join("")}</div>`;
+  };
+  const showPreview = () => {
+    const c = currentClub(), events = db().showCatalog.filter((e) => e.showClubId === c.id).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const event = events.find((e) => e.id === App.ui.hostPreviewShowId) || events.find((e) => e.date >= App.today()) || events[events.length - 1];
+    if (!event) return '<section class="host-show-preview no-print"><h2>Show preview</h2><p>No shows published.</p></section>';
+    App.ui.hostPreviewShowId = event.id;
+    const counts = B.hostEventPreview(db(), c.id, event.id);
+    return `<section class="host-show-preview no-print"><h2>Show preview</h2>
+<label>Event<select aria-label="Show preview event" onchange="App.ui.hostPreviewShowId=this.value;App.render()">${events.map((e) => `<option value="${esc(e.id)}" ${e.id === event.id ? "selected" : ""}>${App.fmt(e.date)} · ${esc(e.city)}, ${esc(e.state)} · ${e.shows.map((show) => esc(show.name)).join(", ")}</option>`).join("")}</select></label>
+<dl aria-live="polite">${[["rabbits", "Rabbits registered"], ["checkedRabbits", "Rabbits checked in"], ["exhibitors", "Exhibitors registered"], ["checkedExhibitors", "Exhibitors checked in"]].map(([key, label]) => `<div><dt>${label}</dt><dd>${counts[key]}</dd></div>`).join("")}</dl></section>`;
+  };
+  App.actions.openHostSummary = (button) => {
+    const kind = button.dataset.kind, counts = App.hostSummary();
+    if (kind === "entries") return App.go("showentries");
+    if (kind === "applications") return App.go("showapplications");
+    if (kind === "results") {
+      const next = counts.unconfirmed[0];
+      if (next) App.ui.sheetShow = `${next.event.id}|${next.show.arba}`;
+      return App.go("secretarydesk");
+    }
+    if (kind === "unpaid") return App.go(counts.unpaidEntries.length ? "showentries" : "showapplications");
+    if (kind === "issues" && !counts.reportIssues.length) return App.go("showentries");
+    const context = (kind === "sanctions" ? counts.pending : kind === "issues" ? counts.reportIssues : counts.deliveries)[0];
+    if (context) App.ui.hostBreedClubId = context.breedId;
+    App.ui.hostSummaryJump = true;
+    App.go("showadmin");
+  };
 
   V.welcome = () => {
     return { workspace: "entry", title: "Choose your workspace", html: `
@@ -56,13 +117,13 @@
     const eventRows = (events) => events.map((e) => `<tr><td>${App.fmt(e.date)}</td><td>${esc(e.city)}, ${esc(e.state)}</td><td>${e.shows.map((s) => `${esc(s.name)} · <span class="mono">${esc(s.arba)}</span>`).join("<br>")}</td><td>${entryCount(e)}</td><td>${e.entriesOpen && e.date >= App.today() ? "Open" : "Closed"}</td><td><button class="btn sm ghost" data-act="toggleShowEntries" data-id="${esc(e.id)}">${e.entriesOpen ? "Close entries" : "Open entries"}</button></td></tr>`).join("");
     const showHeadings = () => [["date", "Date"], ["location", "Location"], ["shows", "Shows / ARBA numbers"], ["entries", "Entries"]].map(([key, label]) =>
       `<th scope="col" aria-sort="${sort === key ? direction === 1 ? "ascending" : "descending" : "none"}"><button type="button" class="sort-heading" data-act="sortShows" data-key="${key}">${label}</button></th>`).join("") + "<th>Rabbit entries</th><th>Action</th>";
-    return showView("showadmin", `<h1>${esc(c.name)}</h1>${App.alertsCard?.() || ""}
+    const result = showView("showadmin", `<h1>${esc(c.name)}</h1>${showPreview()}${summaryCards()}${App.alertsCard?.() || ""}
 <div class="demo-instruction">Publish ARBA numbers for each show. Breed sanction numbers appear after approval.</div>
 <p class="showadmin-links"><a href="#showhistory" data-go="showhistory">Show history / entry totals</a></p>
 <div class="row section-heading"><h2>Shows &amp; Entries</h2><a href="#showentries" data-go="showentries">Review exhibitor entries (${db().registrations.filter((r) => r.showClubId === c.id && r.status === "Pending review").length} pending)</a></div>
 <div class="card scroll sheet"><table class="sortable-table"><thead><tr>${showHeadings()}</tr></thead><tbody>${eventRows(recent) || '<tr><td colspan="6">No shows published for the last year.</td></tr>'}</tbody></table></div>
 <details class="card" style="margin-top:12px" ${App.ui.showHistoryOpen ? "open" : ""} ontoggle="App.ui.showHistoryOpen=this.open"><summary><strong>Show history</strong></summary><div class="card scroll sheet" style="margin-top:8px"><table class="sortable-table"><thead><tr>${showHeadings()}</tr></thead><tbody>${eventRows(history) || '<tr><td colspan="6">No older show history.</td></tr>'}</tbody></table></div></details>
-<div class="row section-heading"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
+<div class="row section-heading" id="host-report-section"><h2>Breed sanctions &amp; report handoff</h2><a class="btn sm ghost" data-go="showpublish">+ Publish a show</a></div>
 ${App.breedClubToolbar?.(breed) || `<div class="toolbar"><label for="host-breed-club">BreedClub</label><select id="host-breed-club" onchange="App.ui.hostBreedClubId=this.value;App.render()"><option value=""${breed ? "" : " selected"}>Choose a BreedClub</option>${breedClubs.map((b) => `<option value="${esc(b.id)}"${b.id === breed?.id ? " selected" : ""}>${esc(b.name)} (${esc(b.abbr)})</option>`).join("")}</select></div>`}
 ${App.unlistedPanel?.() || ""}
 ${breed ? `<p>${[["Secretary", breed.secretary], ["President", breed.president]].map(([role, contact]) => `${role}: ${esc(contact?.name || "Not available")} · ${contact?.email && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : "Email not available"}`).join("<br>")}</p>` : ""}
@@ -82,6 +143,12 @@ ${events.map((e) => {
 </tbody></table></div>`}
 <dialog id="report-upload-dialog" aria-labelledby="report-upload-title" oncancel="if(App.ui.reportUpload?.sending)event.preventDefault()" onclose="App.actions.reportUploadClosed()"></dialog>
 `, "My shows");
+    result.after = () => {
+      if (!App.ui.hostSummaryJump) return;
+      App.ui.hostSummaryJump = false;
+      requestAnimationFrame(() => document.getElementById("host-report-section")?.scrollIntoView({ block: "start" }));
+    };
+    return result;
   };
   App.actions.sortShows = (el) => {
     const key = el.dataset.key;
@@ -242,7 +309,7 @@ ${president ? `Host club president: ${esc(president.name)} · <a href="mailto:${
   V.showworkflow = () => showView("showworkflow", `<h1>One show. One set of records.</h1>
 <p class="demo-instruction">The eventual goal: who entered, what won, which breeds were sanctioned, who received the reports, and what still needs attention?</p>
 <p class="demo-instruction">Publish ARBA numbers once; members select shows and the breed secretary confirms payment and adds the prefix. Members submit rabbits to participating shows; host secretaries review the same entries. Membership and sanctions remain separate.</p>
-<p class="demo-instruction">Judging, check-in, automated report generation and report parsing are future work. Hosts send show reports by entering the show outcomes or uploading a report file. Breed clubs review results and apply their approved points rules.</p>
+<p class="demo-instruction">Record exhibitor and rabbit check-in in Entries before judging. Hosts send show reports by entering the show outcomes or uploading a report file. Breed clubs review results and apply their approved points rules.</p>
 <div class="card scroll sheet"><table><thead><tr><th>Workflow</th><th>Status</th></tr></thead><tbody>
 <tr><td>Shows and sanctions</td><td><a data-go="showadmin">Shows</a></td></tr>
 <tr><td>Entries</td><td><a href="#showentries" data-go="showentries">Entries</a></td></tr>

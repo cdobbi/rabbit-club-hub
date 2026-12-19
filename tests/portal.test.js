@@ -80,6 +80,8 @@ test("other breed clubs do not require or display RRCA consent", () => {
   assert.equal(B.submitMembership(db, { ...application(db), consent: false }, B.TODAY).consent, false);
 
   const App = browser();
+  App.views.join("breed");
+  App.ui.join.recipientChoice = "self";
   assert.match(App.views.join("breed").html, /RRCA rules/);
   App.db.club.name = "Example Breed Club";
   assert.doesNotMatch(App.views.join("breed").html, /RRCA rules|Code of Conduct/);
@@ -105,8 +107,30 @@ test("unconfigured host dues fail explicitly instead of using RRCA fees or zero"
   assert.equal(db.applications.length, 0);
 });
 
+test("Join / renew asks who it is for as an inline first step, with Me preselected and no popup", () => {
+  const App = browser(), page = App.views.join("breed").html;
+  assert.match(page, /Who is this for\?/);
+  assert.match(page, /name="recipient" value="self" checked/);
+  assert.match(page, /class="join-other" hidden/);
+  assert.doesNotMatch(page, /id="join-steps"|<dialog/);
+  assert.equal(App.actions.cancelRecipient, undefined);
+  const field = (value) => ({ value });
+  const form = (recipient, name = "") => ({ elements: { recipient: field(recipient), name: field(name), memberEmail: field(""), memberPhone: field(""), number: field(""), existing: field("") } });
+  const errors = [];
+  assert.equal(App.applyRecipient("join", App.ui.join, form("other"), (message) => errors.push(message)), false);
+  assert.match(errors[0], /name/i);
+  assert.equal(App.ui.join.recipientChoice, undefined);
+  assert.equal(App.applyRecipient("join", App.ui.join, form("self"), (message) => errors.push(message)), true);
+  const next = App.views.join("breed").html;
+  assert.match(next, /id="join-steps"/);
+  assert.doesNotMatch(next, /name="recipient"/);
+});
+
 test("breed membership application uses the U.S. rate without a region dropdown", () => {
-  const App = browser(), html = App.views.join("breed").html;
+  const App = browser();
+  App.views.join("breed");
+  App.ui.join.recipientChoice = "self";
+  const html = App.views.join("breed").html;
   assert.doesNotMatch(html, /id="join-region"/);
   assert.equal(App.ui.join.region, "Domestic");
   assert.equal(B.applicationAmount(App.db, { ...App.ui.join, date: App.today() }), B.membershipFee(App.db.club, "Individual", 1, "new", "Domestic"));
@@ -225,8 +249,6 @@ function browser() {
   const element = (selector) => {
     if (!elements.has(selector)) {
       const el = { innerHTML: "", style: {}, dataset: {}, classList: { remove() {} }, insertAdjacentHTML() {} };
-      if (selector === "#recipient-form") el.reset = () => {};
-      if (selector === "#recipient-dialog") el.showModal = () => {};
       elements.set(selector, el);
     }
     return elements.get(selector);
@@ -242,7 +264,7 @@ function browser() {
   };
   context.window = context;
   vm.createContext(context);
-  for (const name of ["core", "admin", "records", "public", "workspaces", "entries", "portal", "shared"]) {
+  for (const name of ["breeds", "show-results", "core", "admin", "records", "public", "workspaces", "entries", "portal", "shared"]) {
     vm.runInContext(fs.readFileSync(require.resolve("../js/" + name + ".js"), "utf8"), context);
   }
   context.App.demoSessions.memberId = "H1";
@@ -874,6 +896,7 @@ test("payment settings and demo payment options appear where applicable", () => 
   App.demoSessions.member = true;
   for (const route of ["#join/breed", "#host"]) {
     App.testLocation.hash = route;
+    if (route === "#join/breed") { App.ui.join = App.newJoin("breed"); App.ui.join.recipientChoice = "self"; }
     App.render();
     assert.match(App.$("#app").innerHTML, /Card \(demo\)/, route);
     assert.match(App.$("#app").innerHTML, /Check/, route);

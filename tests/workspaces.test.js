@@ -3,6 +3,53 @@ const assert = require("node:assert/strict");
 require("./fixtures/sample-seed.js").install();
 const B = require("../js/data.js");
 const I = require("../js/integrity.js");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+test("host overview counts only this club's outstanding work and distinct show-to-club deliveries", () => {
+  const db = B.buildSeed(), club = db.showClubs[0], event = db.showCatalog[0], date = "2026-12-19";
+  event.showClubId = club.id;
+  event.date = date;
+  event.shows = [{ name: "Open A", arba: "ZOA1234" }, { name: "Open B", arba: "ZOB1234" }];
+  db.showCatalog = [event, { ...event, id: "FUTURE", date: "2027-01-01" }];
+  const registration = { catalogId: event.id, showClubId: club.id, householdId: "H1", exhibitorId: "P1",
+    status: "Pending review", rabbits: [{ ear: "A", shows: event.shows.map((s) => s.arba) }] };
+  db.registrations = [{ ...registration, id: "R1" }, { ...registration, id: "R2", status: "Needs correction" },
+    { ...registration, id: "WITHDRAWN", status: "Withdrawn" }, { ...registration, id: "FOREIGN", showClubId: "foreign" },
+    { ...registration, id: "FUTURE", catalogId: "FUTURE" }];
+  club.entryFee = 4;
+  db.applications = [{ clubKey: club.id, status: "Pending review", amount: 10 },
+    { clubKey: "foreign", status: "Pending review", amount: 20 }, { clubKey: club.id, status: "Approved", amount: 30 }];
+  const request = { id: "SENT", club: club.name, date, status: "sanctioned", shows: event.shows, reportDelivery: { on: date } };
+  db.events = [request, { ...request, id: "PENDING", status: "requested", reportDelivery: undefined },
+    { ...request, id: "ISSUE", reportDelivery: undefined, reportHandoffOverride: { status: "issue" } },
+    { ...request, id: "FOREIGN", club: "Foreign club", status: "requested" }];
+  db.demoBreedClubs = [];
+  db.sheetResults = [{ showId: event.id, arba: "ZOA1234" }];
+  db.showResults = ["1st Place", "BOB", "2nd Place"].map((award) => ({ hostClubId: club.id, requestId: "SENT", date, arba: "ZOA1234", award }));
+  const App = { db, views: {}, actions: {}, ui: { showClubId: club.id }, esc: (value) => String(value ?? ""),
+    today: () => date, fmt: (value) => value, addYears: () => "2025-12-19" };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../js/workspaces.js"), "utf8"), { App, window: { BCH: B } });
+  const summary = App.hostSummary();
+  assert.deepEqual(["entries", "applications", "sanctions", "results", "reports", "unpaid", "issues"].map((key) => summary[key]), [2, 1, 1, 1, 2, 4, 2]);
+  delete request.reportDelivery;
+  assert.equal(App.hostSummary().reports, 1);
+  const html = App.views.showadmin().html;
+  assert.equal((html.match(/class="host-summary-card"/g) || []).length, 7);
+  assert.match(html, /Rabbits checked in/);
+  assert.match(html, /Exhibitors checked in/);
+  assert.doesNotMatch(html, /secretary board/i);
+  let route;
+  App.go = (value) => { route = value; };
+  App.actions.openHostSummary({ dataset: { kind: "applications" } });
+  assert.equal(route, "showapplications");
+  App.actions.openHostSummary({ dataset: { kind: "results" } });
+  assert.equal(route, "secretarydesk");
+  assert.equal(App.ui.sheetShow, `${event.id}|ZOB1234`);
+  App.actions.openHostSummary({ dataset: { kind: "sanctions" } });
+  assert.equal(App.ui.hostBreedClubId, "breed");
+  assert.equal(route, "showadmin");
+});
 
 test("legacy browser records gain distinct host club rosters and a shared catalog without losing existing records", () => {
   const db = B.buildSeed();
