@@ -880,6 +880,9 @@ main:has(>.sd-bar) .sd-print :is(.sd-key, .card) tbody tr:nth-child(even){backgr
 }
 @media(max-width:760px){
 .rc-grid{grid-template-columns:1fr}
+.sd-bar label{width:100%;min-width:0}
+.sd-bar select{flex:1;min-width:0}
+.ctl-sheet .ctl-blank{min-width:0;width:min(100%,160px)}
 .sd-breeds a{border-bottom:0}
 .sd-print>.sd-key{min-width:0;overflow-x:auto}
 .sd-key table{min-width:360px}
